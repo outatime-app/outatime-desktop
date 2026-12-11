@@ -1,8 +1,11 @@
 name: CI
 
-# Runs on every pull request: tests and lints. No secrets are needed.
+# Runs on every pull request and on pushes to main: tests, lints, coverage and a
+# dependency audit. No secrets are needed.
 on:
   pull_request:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -24,3 +27,25 @@ jobs:
         run: cargo clippy --all-targets -- -D warnings
       - name: Test
         run: cargo test
+
+  coverage:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: llvm-tools-preview
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@cargo-llvm-cov
+      # Fails when line coverage drops below the floor; raise the floor as tests grow.
+      - name: Coverage
+        run: cargo llvm-cov --summary-only --fail-under-lines 45
+
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Known vulnerabilities (RustSec), yanked crates and banned sources, from Cargo.lock.
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check advisories bans sources

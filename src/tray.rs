@@ -5,7 +5,6 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use chrono::Utc;
 use slint::ComponentHandle;
 use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tray_icon::{Icon, MouseButton, Rect, TrayIcon, TrayIconBuilder, TrayIconEvent};
@@ -323,7 +322,7 @@ pub fn start_countdown(tray: &Tray, store: Arc<Mutex<Store>>, config: Rc<RefCell
     let shown: RefCell<Option<Shown>> = RefCell::new(None);
     let last_tip = RefCell::new(String::new());
     let update = move || {
-        let now = Utc::now().timestamp();
+        let now = jiff::Timestamp::now().as_second();
         let muted = alerts.muted_until() > now;
         if mute.is_checked() != muted {
             mute.set_checked(muted);
@@ -340,7 +339,7 @@ pub fn start_countdown(tray: &Tray, store: Arc<Mutex<Store>>, config: Rc<RefCell
         };
         let mut tail = String::new();
         // Quiet hours (or a quiet day) silence the alerts without the user muting anything.
-        let quiet_now = crate::alerts::params(&cfg).quiet.is_muted(chrono::Local::now().naive_local());
+        let quiet_now = crate::alerts::params(&cfg).quiet.is_muted(jiff::ZonedDateTime::now().datetime());
         if muted {
             tail.push_str(&format!("\n{}", t!("Alerts muted")));
         } else if quiet_now {
@@ -428,7 +427,7 @@ pub fn connect(popover: &TrayPopover, settings: &SettingsWindow, alerts: Rc<Aler
                 }
                 ID_MUTE => {
                     // The menu already flipped the check mark.
-                    let until = if mute.is_checked() { Utc::now().timestamp() + MUTE_SECS } else { 0 };
+                    let until = if mute.is_checked() { jiff::Timestamp::now().as_second() + MUTE_SECS } else { 0 };
                     alerts.set_muted_until(until);
                 }
                 ID_PRIVACY => on_privacy(privacy.is_checked()),

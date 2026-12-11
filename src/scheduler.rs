@@ -1,6 +1,7 @@
 //! Decides when an alert is due. Pure functions: no clock, no database, no UI.
 
-use chrono::{Local, TimeZone};
+use jiff::tz::TimeZone;
+use jiff::Timestamp;
 
 use crate::model::{AlertState, EventRec};
 use crate::quiet::Quiet;
@@ -38,8 +39,8 @@ pub struct Fire {
     pub clear_postpone: bool,
 }
 
-fn local_naive(ts: i64) -> chrono::NaiveDateTime {
-    Local.timestamp_opt(ts, 0).single().map(|t| t.naive_local()).unwrap_or_default()
+fn local_naive(ts: i64) -> jiff::civil::DateTime {
+    Timestamp::from_second(ts).map(|t| t.to_zoned_datetime(TimeZone::system()).datetime()).unwrap_or_else(|_| jiff::civil::date(1970, 1, 1).at(0, 0, 0, 0))
 }
 
 /// Events the user's filters rule out: they never alert (and the tray does not count down to them).

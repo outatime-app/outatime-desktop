@@ -31,6 +31,7 @@ pub enum Exit {
 pub fn run(cli: &Cli) -> Exit {
     let _log_guard = logging::init();
     tracing::info!("starting Outatime {}", env!("CARGO_PKG_VERSION"));
+    crate::live::log_time_zone();
 
     let instance = match SingleInstance::new("Outatime.App.SingleInstance") {
         Ok(i) => i,

@@ -1,10 +1,24 @@
 //! SQLite cache: accounts, calendars, events, attendees.
 
 use std::path::Path;
+use std::sync::{Mutex, MutexGuard};
 
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::model::*;
+
+/// Locking that survives a thread that panicked while holding the lock. A plain `lock().unwrap()`
+/// would make every later user of the store panic too, taking the whole app down; the data behind
+/// these locks (the SQLite cache, a pending list) stays usable after such a panic.
+pub trait LockExt<T> {
+    fn lock_recover(&self) -> MutexGuard<'_, T>;
+}
+
+impl<T> LockExt<T> for Mutex<T> {
+    fn lock_recover(&self) -> MutexGuard<'_, T> {
+        self.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+}
 
 const MIGRATIONS: &[&str] = &[r#"
 CREATE TABLE accounts (

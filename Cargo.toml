@@ -20,7 +20,7 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter", "fmt"] }
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "net", "time", "io-util", "sync", "macros"] }
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 serde_json = "1.0.157"
-chrono = { version = "0.4.45", features = ["serde", "unstable-locales"] }
+jiff = "1"
 open = "5.4.5"
 regex = "1.13.2"
 sha2 = "0.11.3"
@@ -29,7 +29,7 @@ rand = "0.10.5"
 reqwest = { version = "0.13.5", features = ["form", "json", "query"] }
 keyring = { version = "3", features = ["windows-native"] }
 url = "2.5.9"
-ed25519-dalek = "2"
+ed25519-dalek = "3"
 windows-sys = { version = "0.61", features = ["Win32_Media_Audio", "Win32_UI_Shell", "Win32_Globalization", "Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging", "Win32_System_Threading", "Win32_Security"] }
 
 [build-dependencies]
@@ -38,6 +38,10 @@ slint-build = "1.19"
 
 [target.'cfg(windows)'.build-dependencies]
 winresource = "0.1"
+
+[lints.clippy]
+# Every unsafe block must say why it is sound (a `// SAFETY:` comment).
+undocumented_unsafe_blocks = "warn"
 
 [profile.release]
 lto = true

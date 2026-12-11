@@ -6,7 +6,6 @@ use std::rc::{Rc, Weak};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use chrono::Utc;
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
 
 use crate::config::Config;
@@ -15,7 +14,7 @@ use crate::model::{AlertState, EventRec, MeetingLink, StoredEvent};
 use crate::platform;
 use crate::quiet::Quiet;
 use crate::scheduler::{self, Params};
-use crate::store::Store;
+use crate::store::{LockExt, Store};
 use crate::ui::{AlertPopup, Theme, Zoom};
 
 /// Postpone choices, in minutes from the moment of the click.
@@ -66,6 +65,48 @@ fn postpone_choices(c: &Config) -> Vec<i32> {
 /// An ignored alert repeats its sound this often, this many times.
 const SOUND_REPEAT_EVERY: Duration = Duration::from_secs(10);
 const SOUND_REPEATS: u8 = 6;
+
+/// How far ahead to look for events that may be due. Calendars may have longer lead times than
+/// the global ones; 30 min is the largest choice.
+fn horizon_secs(p: &Params) -> i64 {
+    i64::from(p.leads_minutes.iter().copied().max().unwrap_or(0).max(30)) * 60 + 60
+}
+
+/// What to do with an alert that just became due.
+#[derive(Debug, PartialEq, Eq)]
+enum Route {
+    /// Show it now: nothing is on screen, or it is the alert already on screen.
+    Show,
+    /// Another alert is on screen: wait for its turn.
+    Queue,
+    /// Already waiting in the queue.
+    Skip,
+}
+
+fn route(current: Option<&StoredEvent>, queue: &VecDeque<StoredEvent>, e: &StoredEvent) -> Route {
+    if current.is_none_or(|c| key(c) == key(e)) {
+        Route::Show
+    } else if queue.iter().any(|q| key(q) == key(e)) {
+        Route::Skip
+    } else {
+        Route::Queue
+    }
+}
+
+/// Take the next waiting alert that still matters: its event is not over and it was not dismissed.
+fn next_in_queue(queue: &mut VecDeque<StoredEvent>, now: i64, dismissed: impl Fn(&StoredEvent) -> bool) -> Option<StoredEvent> {
+    while let Some(next) = queue.pop_front() {
+        if next.event.end > now && !dismissed(&next) {
+            return Some(next);
+        }
+    }
+    None
+}
+
+/// An alert nobody reacted to plays its sound again, up to `repeats_left` more times.
+fn sound_repeat_due(repeats_left: u8, on_screen: bool, since_last_sound: Option<Duration>) -> bool {
+    repeats_left > 0 && on_screen && since_last_sound.is_some_and(|t| t >= SOUND_REPEAT_EVERY)
+}
 
 pub struct Alerts {
     popup: AlertPopup,
@@ -177,15 +218,14 @@ impl Alerts {
 
     /// Nothing on screen or waiting, and not muted from the tray menu.
     pub fn is_calm(&self) -> bool {
-        self.current.borrow().is_none() && self.queue.borrow().is_empty() && Utc::now().timestamp() >= self.muted_until.get()
+        self.current.borrow().is_none() && self.queue.borrow().is_empty() && jiff::Timestamp::now().as_second() >= self.muted_until.get()
     }
 
     /// Look for due alerts. Runs every few seconds.
     pub fn tick(&self) {
-        let now = Utc::now().timestamp();
+        let now = jiff::Timestamp::now().as_second();
         let p = params(&self.config.borrow());
-        // Calendars may have longer lead times than the global ones; 30 min is the largest choice.
-        let horizon = p.leads_minutes.iter().copied().max().unwrap_or(0).max(30) as i64 * 60 + 60;
+        let horizon = horizon_secs(&p);
         // While muted nothing is shown and nothing is marked as shown, so an alert that is still
         // relevant when the mute ends appears then.
         let hold_setting = self.config.borrow().hold_in_fullscreen;
@@ -193,7 +233,7 @@ impl Alerts {
         let events: Vec<(StoredEvent, Option<AlertState>)> = if now < self.muted_until.get() {
             Vec::new()
         } else {
-            let store = self.store.lock().unwrap();
+            let store = self.store.lock_recover();
             let events = store.events_between(now, now + horizon).unwrap_or_default();
             events
                 .into_iter()
@@ -213,7 +253,7 @@ impl Alerts {
             tracing::info!("alert due: {:?}", fire.trigger);
             let mut state = state;
             scheduler::apply_fire(&mut state, &e.event, &fire);
-            let _ = self.store.lock().unwrap().save_alert_state(e.calendar_id, &e.event.remote_id, &state);
+            let _ = self.store.lock_recover().save_alert_state(e.calendar_id, &e.event.remote_id, &state);
             if fire.trigger != scheduler::Trigger::Final {
                 let mut c = self.config.borrow_mut();
                 crate::support::count_alert(&mut c);
@@ -228,7 +268,7 @@ impl Alerts {
             self.place_again();
         }
         // The sound repeats while the alert stays on screen untouched (any button stops it).
-        if self.repeats_left.get() > 0 && self.current.borrow().is_some() && self.last_sound.get().is_some_and(|t| t.elapsed() >= SOUND_REPEAT_EVERY) {
+        if sound_repeat_due(self.repeats_left.get(), self.current.borrow().is_some(), self.last_sound.get().map(|t| t.elapsed())) {
             self.repeats_left.set(self.repeats_left.get() - 1);
             self.last_sound.set(Some(std::time::Instant::now()));
             crate::sound::play(self.config.borrow().sound);
@@ -245,7 +285,7 @@ impl Alerts {
     /// A sample alert for the Settings page, shown with the current position and size. It is not
     /// stored: no state is saved and its link is not opened.
     pub fn show_test(&self) {
-        let now = Utc::now().timestamp();
+        let now = jiff::Timestamp::now().as_second();
         let event = EventRec {
             remote_id: "test-alert".into(),
             title: crate::t!("Test alert"),
@@ -266,12 +306,11 @@ impl Alerts {
     }
 
     fn present(&self, e: StoredEvent, now: i64) {
-        let same = self.current.borrow().as_ref().is_some_and(|c| key(c) == key(&e));
-        let busy = self.current.borrow().is_some();
-        if same || !busy {
-            self.show(e, now);
-        } else if !self.queue.borrow().iter().any(|q| key(q) == key(&e)) {
-            self.queue.borrow_mut().push_back(e);
+        let decision = route(self.current.borrow().as_ref(), &self.queue.borrow(), &e);
+        match decision {
+            Route::Show => self.show(e, now),
+            Route::Queue => self.queue.borrow_mut().push_back(e),
+            Route::Skip => {}
         }
     }
 
@@ -358,7 +397,7 @@ impl Alerts {
     fn place_again(&self) {
         let current = self.current.borrow().clone();
         if let Some(e) = current {
-            self.show(e, Utc::now().timestamp());
+            self.show(e, jiff::Timestamp::now().as_second());
         }
     }
 
@@ -370,27 +409,23 @@ impl Alerts {
         self.each(|p| {
             p.window().hide().ok();
         });
-        let now = Utc::now().timestamp();
-        loop {
-            // Take it in its own statement so the queue is not borrowed while `show` runs.
-            let Some(next) = self.queue.borrow_mut().pop_front() else { break };
-            let dismissed = self.saved_state(&next).is_some_and(|s| s.dismissed);
-            if next.event.end > now && !dismissed {
-                self.show(next, now);
-                return;
-            }
+        let now = jiff::Timestamp::now().as_second();
+        // Take it in its own statement so the queue is not borrowed while `show` runs.
+        let next = next_in_queue(&mut self.queue.borrow_mut(), now, |e| self.saved_state(e).is_some_and(|s| s.dismissed));
+        if let Some(next) = next {
+            self.show(next, now);
         }
     }
 
     fn saved_state(&self, e: &StoredEvent) -> Option<AlertState> {
-        self.store.lock().unwrap().alert_state(e.calendar_id, &e.event.remote_id).ok().flatten()
+        self.store.lock_recover().alert_state(e.calendar_id, &e.event.remote_id).ok().flatten()
     }
 
     fn with_state(&self, e: &StoredEvent, f: impl FnOnce(&mut AlertState)) {
         if e.calendar_id == TEST_CALENDAR {
             return; // the Settings test alert leaves no trace
         }
-        let store = self.store.lock().unwrap();
+        let store = self.store.lock_recover();
         let mut s = store.alert_state(e.calendar_id, &e.event.remote_id).ok().flatten().filter(|s| s.start == e.event.start).unwrap_or_else(|| AlertState::fresh(e.event.start));
         f(&mut s);
         if let Err(err) = store.save_alert_state(e.calendar_id, &e.event.remote_id, &s) {
@@ -421,7 +456,7 @@ impl Alerts {
 
     fn snooze(&self) {
         if let Some(e) = self.current() {
-            let now = Utc::now().timestamp();
+            let now = jiff::Timestamp::now().as_second();
             let c = self.config.borrow();
             if let Some(secs) = scheduler::snooze_secs(e.event.start, now, c.snooze_minutes, c.final_alert_secs) {
                 self.with_state(&e, |s| s.snoozed_until = Some(now + secs));
@@ -432,7 +467,7 @@ impl Alerts {
 
     /// Clock times for the postpone menu, counted from now.
     fn show_postpone_times(&self) {
-        let now = Utc::now().timestamp();
+        let now = jiff::Timestamp::now().as_second();
         let choices = postpone_choices(&self.config.borrow());
         let times: Vec<SharedString> = choices.iter().map(|&m| fmt_time(now + i64::from(m) * 60).into()).collect();
         self.each(|p| p.set_postpone_times(ModelRc::new(VecModel::from(times.clone()))));
@@ -440,11 +475,154 @@ impl Alerts {
 
     fn postpone(&self, mins: i32) {
         if let Some(e) = self.current() {
-            let now = Utc::now().timestamp();
+            let now = jiff::Timestamp::now().as_second();
             let at = now + i64::from(mins.max(1)) * 60;
             let p = params_for(&params(&self.config.borrow()), &e);
             self.with_state(&e, |s| scheduler::postpone(s, &e.event, now, at, &p));
         }
         self.advance();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn stored(calendar_leads: Option<Vec<u32>>) -> StoredEvent {
+        StoredEvent {
+            event: EventRec { remote_id: "e1".into(), title: "Meeting".into(), start: 1000, end: 2800, status: "confirmed".into(), ..Default::default() },
+            calendar_id: 7,
+            calendar_name: "Work".into(),
+            calendar_color: "#336699".into(),
+            account_email: "a@example.com".into(),
+            calendar_leads,
+        }
+    }
+
+    #[test]
+    fn an_event_is_identified_by_calendar_and_remote_id() {
+        assert_eq!(key(&stored(None)), (7, "e1".to_string()));
+    }
+
+    #[test]
+    fn params_follow_the_config() {
+        let c = Config {
+            lead_minutes: vec![15, 5],
+            final_alert_secs: 60,
+            only_with_link: true,
+            skip_all_day: false,
+            skip_declined: false,
+            ..Config::default()
+        };
+        let p = params(&c);
+        assert_eq!(p.leads_minutes, vec![15, 5]);
+        assert_eq!(p.final_secs, 60);
+        assert!(p.only_with_link && !p.skip_all_day && !p.skip_declined);
+    }
+
+    #[test]
+    fn a_calendar_with_its_own_leads_overrides_the_global_ones() {
+        let base = params(&Config::default());
+        let p = params_for(&base, &stored(Some(vec![30, 1])));
+        assert_eq!(p.leads_minutes, vec![30, 1]);
+        assert_eq!(p.final_secs, base.final_secs, "the other settings stay global");
+    }
+
+    #[test]
+    fn a_calendar_without_leads_uses_the_global_ones() {
+        let base = params(&Config::default());
+        assert_eq!(params_for(&base, &stored(None)).leads_minutes, base.leads_minutes);
+    }
+
+    fn choices(mins: &[u32]) -> Vec<i32> {
+        postpone_choices(&Config { postpone_mins: mins.to_vec(), ..Config::default() })
+    }
+
+    fn with_id(id: &str, end: i64) -> StoredEvent {
+        let mut e = stored(None);
+        e.event.remote_id = id.into();
+        e.event.end = end;
+        e
+    }
+
+    #[test]
+    fn the_horizon_covers_the_longest_lead_but_at_least_30_minutes() {
+        let mut p = params(&Config::default());
+        p.leads_minutes = vec![10];
+        assert_eq!(horizon_secs(&p), 30 * 60 + 60);
+        p.leads_minutes = vec![5, 120];
+        assert_eq!(horizon_secs(&p), 120 * 60 + 60);
+        p.leads_minutes = vec![];
+        assert_eq!(horizon_secs(&p), 30 * 60 + 60);
+    }
+
+    #[test]
+    fn an_alert_is_shown_at_once_when_nothing_is_on_screen() {
+        assert_eq!(route(None, &VecDeque::new(), &with_id("a", 5000)), Route::Show);
+    }
+
+    #[test]
+    fn the_alert_on_screen_is_refreshed_not_queued() {
+        let a = with_id("a", 5000);
+        assert_eq!(route(Some(&a), &VecDeque::new(), &a), Route::Show);
+    }
+
+    #[test]
+    fn another_alert_waits_in_the_queue_once() {
+        let (a, b) = (with_id("a", 5000), with_id("b", 5000));
+        let mut queue = VecDeque::new();
+        assert_eq!(route(Some(&a), &queue, &b), Route::Queue);
+        queue.push_back(b.clone());
+        assert_eq!(route(Some(&a), &queue, &b), Route::Skip);
+    }
+
+    #[test]
+    fn the_same_remote_id_in_another_calendar_is_a_different_alert() {
+        let a = with_id("a", 5000);
+        let mut other = a.clone();
+        other.calendar_id = 8;
+        assert_eq!(route(Some(&a), &VecDeque::new(), &other), Route::Queue);
+    }
+
+    #[test]
+    fn the_queue_skips_finished_and_dismissed_alerts() {
+        let mut queue: VecDeque<StoredEvent> = [with_id("over", 900), with_id("dismissed", 5000), with_id("ok", 5000), with_id("later", 5000)].into();
+        let next = next_in_queue(&mut queue, 1000, |e| e.event.remote_id == "dismissed");
+        assert_eq!(next.map(|e| e.event.remote_id), Some("ok".to_string()));
+        assert_eq!(queue.len(), 1, "the rest keeps waiting");
+    }
+
+    #[test]
+    fn an_empty_or_useless_queue_gives_nothing() {
+        assert!(next_in_queue(&mut VecDeque::new(), 1000, |_| false).is_none());
+        let mut queue: VecDeque<StoredEvent> = [with_id("over", 900)].into();
+        assert!(next_in_queue(&mut queue, 1000, |_| false).is_none());
+        assert!(queue.is_empty());
+    }
+
+    #[test]
+    fn the_sound_repeats_only_for_an_untouched_alert_on_screen() {
+        let ten = Some(SOUND_REPEAT_EVERY);
+        assert!(sound_repeat_due(3, true, ten));
+        assert!(!sound_repeat_due(0, true, ten), "no repeats left");
+        assert!(!sound_repeat_due(3, false, ten), "nothing on screen");
+        assert!(!sound_repeat_due(3, true, Some(Duration::from_secs(3))), "too soon");
+        assert!(!sound_repeat_due(3, true, None), "never played");
+    }
+
+    #[test]
+    fn postpone_choices_are_longest_first() {
+        assert_eq!(choices(&[2, 10, 5]), vec![10, 5, 2]);
+    }
+
+    #[test]
+    fn postpone_choices_drop_zeros_and_duplicates() {
+        assert_eq!(choices(&[0, 5, 5, 2]), vec![5, 2]);
+    }
+
+    #[test]
+    fn postpone_choices_are_never_empty() {
+        assert_eq!(choices(&[]), vec![10, 5, 2]);
+        assert_eq!(choices(&[0]), vec![10, 5, 2]);
     }
 }

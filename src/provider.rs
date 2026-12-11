@@ -93,3 +93,45 @@ pub trait CalendarProvider {
     async fn list_calendars(&self, access_token: &str) -> Result<Vec<RemoteCalendar>, ApiError>;
     async fn fetch_events(&self, access_token: &str, calendar_id: &str, req: &EventsRequest) -> Result<EventsResult, ApiError>;
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn codes_have_a_stable_language_free_form() {
+        assert_eq!(ApiError::Gone.code(), "gone");
+        assert_eq!(ApiError::Unauthorized.code(), "unauthorized");
+        assert_eq!(ApiError::ReauthRequired.code(), REAUTH_CODE);
+        assert_eq!(ApiError::Network("boom".into()).code(), "network:boom");
+        assert_eq!(ApiError::Http(503, "down".into()).code(), "http:503:down");
+        assert_eq!(ApiError::Other("x".into()).code(), "other:x");
+    }
+
+    #[test]
+    fn codes_turn_back_into_the_same_text() {
+        for e in [
+            ApiError::Gone,
+            ApiError::Unauthorized,
+            ApiError::ReauthRequired,
+            ApiError::Network("boom".into()),
+            ApiError::Http(404, "not: found".into()),
+            ApiError::Other("odd".into()),
+        ] {
+            assert_eq!(describe_code(&e.code()), e.to_string());
+        }
+    }
+
+    #[test]
+    fn unknown_or_broken_codes_are_shown_as_they_are() {
+        assert_eq!(describe_code("Something old"), "Something old");
+        assert_eq!(describe_code("http:abc:oops"), "http:abc:oops");
+        assert_eq!(describe_code("http:nocolon"), "http:nocolon");
+    }
+
+    #[test]
+    fn the_http_status_and_message_reach_the_text() {
+        let text = describe_code("http:404:not found");
+        assert!(text.contains("404") && text.contains("not found"));
+    }
+}

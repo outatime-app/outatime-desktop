@@ -4,12 +4,14 @@
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
-use chrono::{DateTime, Days, Local, TimeZone, Utc};
+use jiff::civil::{Date, DateTime};
+use jiff::tz::TimeZone;
+use jiff::{Span, Timestamp, ZonedDateTime};
 use slint::{Color, ComponentHandle, Model, ModelRc, VecModel};
 
 use crate::model::{StoredEvent, STATUS_REAUTH};
 use crate::t;
-use crate::store::Store;
+use crate::store::{LockExt, Store};
 use crate::sync::{Cmd, Note, Service};
 use crate::ui::{AccountItem, AttendeeItem, CalendarItem, EventItem, SettingsWindow, TrayPopover};
 use crate::ui_build::{render_popover, DaySource, DayView, Source, Urls};
@@ -40,14 +42,23 @@ pub fn hex_from_rgb((r, g, b): (u8, u8, u8)) -> String {
     format!("#{r:02x}{g:02x}{b:02x}")
 }
 
-fn local(ts: i64) -> DateTime<Local> {
-    Local.timestamp_opt(ts, 0).single().unwrap_or_else(Local::now)
+/// Logs the time zone in use. When Windows does not tell it, jiff quietly behaves like UTC and every
+/// time on screen would be off by the user's offset, so this is worth a line in the log.
+pub fn log_time_zone() {
+    match TimeZone::try_system() {
+        Ok(tz) => tracing::info!("time zone: {}", tz.iana_name().unwrap_or("(no IANA name)")),
+        Err(err) => tracing::warn!("cannot read the system time zone, times fall back to UTC: {err}"),
+    }
+}
+
+fn local(ts: i64) -> DateTime {
+    Timestamp::from_second(ts).map(|t| t.to_zoned_datetime(TimeZone::system())).unwrap_or_else(|_| ZonedDateTime::now()).datetime()
 }
 
 /// "2:45 PM"
 pub fn fmt_time(ts: i64) -> String {
     let t = local(ts);
-    if crate::i18n::uses_12h() { t.format("%-I:%M %p").to_string() } else { t.format("%H:%M").to_string() }
+    if crate::i18n::uses_12h() { t.strftime("%-I:%M %p").to_string() } else { t.strftime("%H:%M").to_string() }
 }
 
 /// "45m", "2h", "1h 45m"
@@ -81,20 +92,21 @@ pub fn fmt_countdown(start: i64, now: i64) -> String {
 
 /// [start, end) of the local day `offset` days from today, as unix seconds.
 fn day_bounds(offset: usize) -> (i64, i64) {
-    let today = Local::now().date_naive();
-    let at = |d: chrono::NaiveDate| crate::google::local_day_start(d).unwrap_or_else(|| Utc.from_utc_datetime(&d.and_hms_opt(0, 0, 0).unwrap()).timestamp());
-    let d = today.checked_add_days(Days::new(offset as u64)).unwrap_or(today);
-    (at(d), at(d.checked_add_days(Days::new(1)).unwrap_or(d)))
+    let today = ZonedDateTime::now().date();
+    let at = |d: Date| crate::google::local_day_start(d).unwrap_or_else(|| d.to_zoned_datetime(TimeZone::UTC).map(|z| z.timestamp().as_second()).unwrap_or_default());
+    let d = today.checked_add(Span::new().days(offset as i64)).unwrap_or(today);
+    (at(d), at(d.checked_add(Span::new().days(1)).unwrap_or(d)))
 }
 
 fn day_labels(offset: usize) -> (String, String) {
-    let d = Local::now().date_naive().checked_add_days(Days::new(offset as u64)).unwrap_or_else(|| Local::now().date_naive());
+    let today = ZonedDateTime::now().date();
+    let d = today.checked_add(Span::new().days(offset as i64)).unwrap_or(today);
     let name = match offset {
         0 => t!("Today"),
         1 => t!("Tomorrow"),
-        _ => d.format_localized("%A", crate::i18n::chrono_locale()).to_string(),
+        _ => crate::i18n::weekday_name(d),
     };
-    (name, d.format_localized("%a %-d %b", crate::i18n::chrono_locale()).to_string())
+    (name, crate::i18n::short_date(d))
 }
 
 /// How many guests the details list shows before "+N more".
@@ -248,10 +260,10 @@ impl DaySource for LiveSource {
     }
 
     fn view(&self, day: usize) -> DayView {
-        let now = Utc::now().timestamp();
+        let now = jiff::Timestamp::now().as_second();
         let (start, end) = day_bounds(day);
         let from = if day == 0 { now.max(start) } else { start };
-        let events = self.store.lock().unwrap().events_between(from, end).unwrap_or_else(|e| {
+        let events = self.store.lock_recover().events_between(from, end).unwrap_or_else(|e| {
             tracing::error!("cannot read events: {e}");
             Vec::new()
         });
@@ -262,7 +274,7 @@ impl DaySource for LiveSource {
 /// Rebuild the account and calendar lists from the cache.
 pub fn refresh_settings(settings: &SettingsWindow, store: &Mutex<Store>) {
     let (accounts, calendars) = {
-        let s = store.lock().unwrap();
+        let s = store.lock_recover();
         (s.accounts().unwrap_or_default(), s.calendars().unwrap_or_default())
     };
     let account_rows: Vec<AccountItem> = accounts
@@ -271,7 +283,7 @@ pub fn refresh_settings(settings: &SettingsWindow, store: &Mutex<Store>) {
             let reauth = a.status == STATUS_REAUTH;
             let detail = match (&a.last_error, a.last_sync) {
                 (Some(err), _) => if err == "Sign-in expired" || err == crate::provider::REAUTH_CODE { t!("Sign-in expired") } else { crate::provider::describe_code(err) },
-                (None, Some(ts)) => t!("synced {}", local(ts).format("%H:%M")),
+                (None, Some(ts)) => t!("synced {}", local(ts).strftime("%H:%M")),
                 (None, None) => t!("not synced yet"),
             };
             AccountItem {
@@ -484,6 +496,10 @@ mod tests {
         assert_eq!(fmt_span(6300), "1h 45m");
         assert_eq!(fmt_span(23 * 3600 + 59 * 60), "23h 59m");
         assert_eq!(fmt_span(24 * 3600), "1d");
+        // From a day up the minutes are dropped, not rounded.
+        assert_eq!(fmt_span(24 * 3600 + 30 * 60), "1d");
+        assert_eq!(fmt_span(24 * 3600 + 59 * 60), "1d");
+        assert_eq!(fmt_span(25 * 3600 + 59 * 60), "1d 1h");
         assert_eq!(fmt_span(64 * 3600 + 29 * 60), "2d 16h");
         assert_eq!(fmt_countdown(1000 + 3 * 86_400, 1000), "in 3d");
         assert_eq!(fmt_countdown(1000 + 3600, 1000), "in 1h");
@@ -542,5 +558,40 @@ mod tests {
         let (c, _) = day_bounds(1);
         assert_eq!(b, c);
         assert!(b - a >= 23 * 3600 && b - a <= 25 * 3600);
+    }
+
+    #[test]
+    fn clock_times_use_the_12_or_24_hour_format() {
+        let t = jiff::civil::date(2026, 12, 11).at(14, 5, 0, 0);
+        assert_eq!(t.strftime("%-I:%M %p").to_string(), "2:05 PM");
+        assert_eq!(t.strftime("%H:%M").to_string(), "14:05");
+        let night = jiff::civil::date(2026, 12, 11).at(0, 5, 0, 0);
+        assert_eq!(night.strftime("%-I:%M %p").to_string(), "12:05 AM");
+        assert_eq!(night.strftime("%H:%M").to_string(), "00:05");
+    }
+
+    #[test]
+    fn local_time_round_trips_through_a_timestamp() {
+        let ts = 1_781_170_200;
+        let dt = local(ts);
+        let back = dt.to_zoned_datetime(TimeZone::system()).map(|z| z.timestamp().as_second()).unwrap();
+        assert_eq!(back, ts);
+    }
+
+    #[test]
+    fn the_system_time_zone_can_be_read() {
+        // If this fails, every time shown would be UTC; see `log_time_zone`.
+        assert!(TimeZone::try_system().is_ok());
+    }
+
+    #[test]
+    fn local_times_follow_the_system_offset() {
+        let ts = 1_781_170_200;
+        let zoned = Timestamp::from_second(ts).unwrap().to_zoned_datetime(TimeZone::system());
+        let utc = Timestamp::from_second(ts).unwrap().to_zoned_datetime(TimeZone::UTC).datetime();
+        let offset = i64::from(zoned.offset().seconds());
+        let shown = local(ts);
+        assert_eq!(shown, zoned.datetime());
+        assert_eq!(shown.to_zoned_datetime(TimeZone::UTC).unwrap().timestamp().as_second() - utc.to_zoned_datetime(TimeZone::UTC).unwrap().timestamp().as_second(), offset);
     }
 }
