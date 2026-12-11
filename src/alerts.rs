@@ -67,6 +67,48 @@ fn postpone_choices(c: &Config) -> Vec<i32> {
 const SOUND_REPEAT_EVERY: Duration = Duration::from_secs(10);
 const SOUND_REPEATS: u8 = 6;
 
+/// How far ahead to look for events that may be due. Calendars may have longer lead times than
+/// the global ones; 30 min is the largest choice.
+fn horizon_secs(p: &Params) -> i64 {
+    i64::from(p.leads_minutes.iter().copied().max().unwrap_or(0).max(30)) * 60 + 60
+}
+
+/// What to do with an alert that just became due.
+#[derive(Debug, PartialEq, Eq)]
+enum Route {
+    /// Show it now: nothing is on screen, or it is the alert already on screen.
+    Show,
+    /// Another alert is on screen: wait for its turn.
+    Queue,
+    /// Already waiting in the queue.
+    Skip,
+}
+
+fn route(current: Option<&StoredEvent>, queue: &VecDeque<StoredEvent>, e: &StoredEvent) -> Route {
+    if current.is_none_or(|c| key(c) == key(e)) {
+        Route::Show
+    } else if queue.iter().any(|q| key(q) == key(e)) {
+        Route::Skip
+    } else {
+        Route::Queue
+    }
+}
+
+/// Take the next waiting alert that still matters: its event is not over and it was not dismissed.
+fn next_in_queue(queue: &mut VecDeque<StoredEvent>, now: i64, dismissed: impl Fn(&StoredEvent) -> bool) -> Option<StoredEvent> {
+    while let Some(next) = queue.pop_front() {
+        if next.event.end > now && !dismissed(&next) {
+            return Some(next);
+        }
+    }
+    None
+}
+
+/// An alert nobody reacted to plays its sound again, up to `repeats_left` more times.
+fn sound_repeat_due(repeats_left: u8, on_screen: bool, since_last_sound: Option<Duration>) -> bool {
+    repeats_left > 0 && on_screen && since_last_sound.is_some_and(|t| t >= SOUND_REPEAT_EVERY)
+}
+
 pub struct Alerts {
     popup: AlertPopup,
     store: Arc<Mutex<Store>>,
@@ -184,8 +226,7 @@ impl Alerts {
     pub fn tick(&self) {
         let now = Utc::now().timestamp();
         let p = params(&self.config.borrow());
-        // Calendars may have longer lead times than the global ones; 30 min is the largest choice.
-        let horizon = p.leads_minutes.iter().copied().max().unwrap_or(0).max(30) as i64 * 60 + 60;
+        let horizon = horizon_secs(&p);
         // While muted nothing is shown and nothing is marked as shown, so an alert that is still
         // relevant when the mute ends appears then.
         let hold_setting = self.config.borrow().hold_in_fullscreen;
@@ -228,7 +269,7 @@ impl Alerts {
             self.place_again();
         }
         // The sound repeats while the alert stays on screen untouched (any button stops it).
-        if self.repeats_left.get() > 0 && self.current.borrow().is_some() && self.last_sound.get().is_some_and(|t| t.elapsed() >= SOUND_REPEAT_EVERY) {
+        if sound_repeat_due(self.repeats_left.get(), self.current.borrow().is_some(), self.last_sound.get().map(|t| t.elapsed())) {
             self.repeats_left.set(self.repeats_left.get() - 1);
             self.last_sound.set(Some(std::time::Instant::now()));
             crate::sound::play(self.config.borrow().sound);
@@ -266,12 +307,11 @@ impl Alerts {
     }
 
     fn present(&self, e: StoredEvent, now: i64) {
-        let same = self.current.borrow().as_ref().is_some_and(|c| key(c) == key(&e));
-        let busy = self.current.borrow().is_some();
-        if same || !busy {
-            self.show(e, now);
-        } else if !self.queue.borrow().iter().any(|q| key(q) == key(&e)) {
-            self.queue.borrow_mut().push_back(e);
+        let decision = route(self.current.borrow().as_ref(), &self.queue.borrow(), &e);
+        match decision {
+            Route::Show => self.show(e, now),
+            Route::Queue => self.queue.borrow_mut().push_back(e),
+            Route::Skip => {}
         }
     }
 
@@ -371,14 +411,10 @@ impl Alerts {
             p.window().hide().ok();
         });
         let now = Utc::now().timestamp();
-        loop {
-            // Take it in its own statement so the queue is not borrowed while `show` runs.
-            let Some(next) = self.queue.borrow_mut().pop_front() else { break };
-            let dismissed = self.saved_state(&next).is_some_and(|s| s.dismissed);
-            if next.event.end > now && !dismissed {
-                self.show(next, now);
-                return;
-            }
+        // Take it in its own statement so the queue is not borrowed while `show` runs.
+        let next = next_in_queue(&mut self.queue.borrow_mut(), now, |e| self.saved_state(e).is_some_and(|s| s.dismissed));
+        if let Some(next) = next {
+            self.show(next, now);
         }
     }
 
@@ -501,6 +537,78 @@ mod tests {
 
     fn choices(mins: &[u32]) -> Vec<i32> {
         postpone_choices(&Config { postpone_mins: mins.to_vec(), ..Config::default() })
+    }
+
+    fn with_id(id: &str, end: i64) -> StoredEvent {
+        let mut e = stored(None);
+        e.event.remote_id = id.into();
+        e.event.end = end;
+        e
+    }
+
+    #[test]
+    fn the_horizon_covers_the_longest_lead_but_at_least_30_minutes() {
+        let mut p = params(&Config::default());
+        p.leads_minutes = vec![10];
+        assert_eq!(horizon_secs(&p), 30 * 60 + 60);
+        p.leads_minutes = vec![5, 120];
+        assert_eq!(horizon_secs(&p), 120 * 60 + 60);
+        p.leads_minutes = vec![];
+        assert_eq!(horizon_secs(&p), 30 * 60 + 60);
+    }
+
+    #[test]
+    fn an_alert_is_shown_at_once_when_nothing_is_on_screen() {
+        assert_eq!(route(None, &VecDeque::new(), &with_id("a", 5000)), Route::Show);
+    }
+
+    #[test]
+    fn the_alert_on_screen_is_refreshed_not_queued() {
+        let a = with_id("a", 5000);
+        assert_eq!(route(Some(&a), &VecDeque::new(), &a), Route::Show);
+    }
+
+    #[test]
+    fn another_alert_waits_in_the_queue_once() {
+        let (a, b) = (with_id("a", 5000), with_id("b", 5000));
+        let mut queue = VecDeque::new();
+        assert_eq!(route(Some(&a), &queue, &b), Route::Queue);
+        queue.push_back(b.clone());
+        assert_eq!(route(Some(&a), &queue, &b), Route::Skip);
+    }
+
+    #[test]
+    fn the_same_remote_id_in_another_calendar_is_a_different_alert() {
+        let a = with_id("a", 5000);
+        let mut other = a.clone();
+        other.calendar_id = 8;
+        assert_eq!(route(Some(&a), &VecDeque::new(), &other), Route::Queue);
+    }
+
+    #[test]
+    fn the_queue_skips_finished_and_dismissed_alerts() {
+        let mut queue: VecDeque<StoredEvent> = [with_id("over", 900), with_id("dismissed", 5000), with_id("ok", 5000), with_id("later", 5000)].into();
+        let next = next_in_queue(&mut queue, 1000, |e| e.event.remote_id == "dismissed");
+        assert_eq!(next.map(|e| e.event.remote_id), Some("ok".to_string()));
+        assert_eq!(queue.len(), 1, "the rest keeps waiting");
+    }
+
+    #[test]
+    fn an_empty_or_useless_queue_gives_nothing() {
+        assert!(next_in_queue(&mut VecDeque::new(), 1000, |_| false).is_none());
+        let mut queue: VecDeque<StoredEvent> = [with_id("over", 900)].into();
+        assert!(next_in_queue(&mut queue, 1000, |_| false).is_none());
+        assert!(queue.is_empty());
+    }
+
+    #[test]
+    fn the_sound_repeats_only_for_an_untouched_alert_on_screen() {
+        let ten = Some(SOUND_REPEAT_EVERY);
+        assert!(sound_repeat_due(3, true, ten));
+        assert!(!sound_repeat_due(0, true, ten), "no repeats left");
+        assert!(!sound_repeat_due(3, false, ten), "nothing on screen");
+        assert!(!sound_repeat_due(3, true, Some(Duration::from_secs(3))), "too soon");
+        assert!(!sound_repeat_due(3, true, None), "never played");
     }
 
     #[test]
