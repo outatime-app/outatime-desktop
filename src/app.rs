@@ -158,7 +158,7 @@ pub fn run(cli: &Cli) -> Exit {
         });
     }
 
-    let _updates = update_ui::attach(&settings, config.clone());
+    let _updates = update_ui::attach(&settings, config.clone(), cli.updated);
 
     let alerts = Alerts::new(AlertPopup::new().expect("create alert popup"), store.clone(), config.clone());
     alerts.set_privacy(config.borrow().privacy_mode);

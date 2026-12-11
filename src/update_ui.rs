@@ -40,6 +40,7 @@ fn check(settings: &SettingsWindow, state: &State, manual: bool) {
     settings.set_update_busy(true);
     if manual {
         settings.set_update_status(t!("Checking...").into());
+        settings.set_update_tone(0);
     }
     let (weak, state) = (settings.as_weak(), state.clone());
     std::thread::spawn(move || {
@@ -54,17 +55,22 @@ fn check(settings: &SettingsWindow, state: &State, manual: bool) {
             match result {
                 Ok(list) if list.is_empty() => {
                     s.set_update_status(t!("You are up to date.").into());
+                    s.set_update_tone(1);
                     s.set_update_available(false);
                     s.set_update_notes("".into());
                     state.pending.lock_recover().clear();
                 }
                 Ok(list) => {
                     s.set_update_status(t!("Version {} is available.", list[0].tag.trim_start_matches('v')).into());
+                    s.set_update_tone(2);
                     s.set_update_available(true);
                     s.set_update_notes(update::notes_text(&list).into());
                     *state.pending.lock_recover() = list;
                 }
-                Err(err) if manual => s.set_update_status(t!("Check failed: {}", err).into()),
+                Err(err) if manual => {
+                    s.set_update_status(t!("Check failed: {}", err).into());
+                    s.set_update_tone(0);
+                }
                 Err(_) => {}
             }
         });
@@ -78,6 +84,7 @@ fn install(settings: &SettingsWindow, state: &State) {
     }
     settings.set_update_busy(true);
     settings.set_update_status(t!("Downloading and verifying...").into());
+    settings.set_update_tone(0);
     let (weak, state) = (settings.as_weak(), state.clone());
     std::thread::spawn(move || {
         let result = runtime().and_then(|rt| rt.block_on(update::download(&release))).and_then(|path| {
@@ -94,15 +101,21 @@ fn install(settings: &SettingsWindow, state: &State) {
                 tracing::error!("update failed: {err}");
                 s.set_update_busy(false);
                 s.set_update_status(t!("Update failed: {}", err).into());
+                s.set_update_tone(0);
             }
         });
     });
 }
 
-/// Wires the Updates card, checks shortly after start and then once a day.
-pub fn attach(settings: &SettingsWindow, config: Rc<RefCell<Config>>) -> slint::Timer {
+/// Wires the Updates card, checks shortly after start and then once a day. `just_updated` is set
+/// when the installer started this run after an update: Settings opens on General with a note.
+pub fn attach(settings: &SettingsWindow, config: Rc<RefCell<Config>>, just_updated: bool) -> slint::Timer {
     let state = State { pending: Arc::new(Mutex::new(Vec::new())), busy: Arc::new(AtomicBool::new(false)) };
     settings.set_app_version(update::current_version().into());
+    if just_updated {
+        settings.set_page(4);
+        settings.set_update_notice(t!("Updated to version {}. The update was installed successfully.", update::current_version()).into());
+    }
     settings.set_auto_update(config.borrow().check_updates);
     if !update::configured() {
         settings.set_update_status(t!("Updates are not available in this build.").into());

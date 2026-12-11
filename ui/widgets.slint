@@ -129,23 +129,25 @@ export component PrimaryButton inherits Rectangle {
     in property <color> on-fill: Theme.on-primary;
     // Meeting service ("Meet", "Teams", ...) whose logo is shown before the text.
     in property <string> icon-kind;
+    // Same height and type size as GhostButton, for rows that hold both.
+    in property <bool> compact: false;
     callback clicked();
-    height: 40px * Zoom.factor;
+    height: (root.compact ? 34px : 40px) * Zoom.factor;
     preferred-width: lay.preferred-width;
     min-width: lay.min-width;
     border-radius: 6px * Zoom.factor;
     background: ta.pressed ? root.fill.mix(Theme.bg, 0.72) : ta.has-hover ? root.fill.mix(Theme.bg, 0.88) : root.fill;
     animate background { duration: 120ms; }
     lay := HorizontalLayout {
-        padding-left: 18px * Zoom.factor;
-        padding-right: 18px * Zoom.factor;
+        padding-left: (root.compact ? 12px : 18px) * Zoom.factor;
+        padding-right: (root.compact ? 12px : 18px) * Zoom.factor;
         spacing: 10px * Zoom.factor;
         alignment: center;
         if root.icon-kind != "" : VerticalLayout { alignment: center; LinkLogo { kind: root.icon-kind; size: 20px * Zoom.factor; } }
         Text {
             text: root.text;
             color: root.on-fill;
-            font-size: 14px * Zoom.factor;
+            font-size: (root.compact ? 13px : 14px) * Zoom.factor;
             font-weight: 500;
             horizontal-alignment: center;
             vertical-alignment: center;
@@ -396,6 +398,7 @@ export component Card inherits Rectangle {
 export component SettingRow inherits Rectangle {
     in property <string> label;
     in property <string> hint;
+    in property <color> hint-color: Theme.text-muted;
     min-height: 56px;
     preferred-height: 60px;
     HorizontalLayout {
@@ -411,7 +414,7 @@ export component SettingRow inherits Rectangle {
             }
             if root.hint != "" : Text {
                 text: root.hint;
-                color: Theme.text-muted;
+                color: root.hint-color;
                 font-size: 12px;
                 wrap: word-wrap;
             }

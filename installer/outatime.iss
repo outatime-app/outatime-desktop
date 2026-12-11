@@ -75,9 +75,9 @@ Name: "autostart"; Description: "{cm:AutoStart}"
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Outatime"; ValueData: """{app}\outatime-desktop.exe"" --minimized"; Flags: uninsdeletevalue; Tasks: autostart
 
 [Run]
-; Normal install: offer to open the app. Silent update: start it again in the tray.
+; Normal install: offer to open the app. Silent update (started by the app): open Settings with an "updated" note.
 Filename: "{app}\outatime-desktop.exe"; Description: "{cm:OpenApp}"; Flags: nowait postinstall skipifsilent
-Filename: "{app}\outatime-desktop.exe"; Parameters: "--minimized"; Flags: nowait; Check: WizardSilent
+Filename: "{app}\outatime-desktop.exe"; Parameters: "--updated"; Flags: nowait; Check: WizardSilent
 
 [Code]
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

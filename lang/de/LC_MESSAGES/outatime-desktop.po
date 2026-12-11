@@ -372,6 +372,9 @@ msgstr "Updates sind in diesem Build nicht verfügbar."
 msgid "Use default"
 msgstr "Standard verwenden"
 
+msgid "Updated to version {}. The update was installed successfully."
+msgstr "Auf Version {} aktualisiert. Das Update wurde erfolgreich installiert."
+
 msgid "Version {} is available."
 msgstr "Version {} ist verfügbar."
 

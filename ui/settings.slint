@@ -677,6 +677,10 @@ component GeneralPage inherits VerticalLayout {
     in property <bool> update-available;
     in property <bool> update-busy;
     in property <string> update-notes;
+    // 1: up to date (green), 2: a new version is out (red), 0: anything else.
+    in property <int> update-tone;
+    // Shown after an update: "Updated to version ...".
+    in property <string> update-notice;
     callback check-now();
     callback install-update();
     callback restore();
@@ -735,16 +739,23 @@ component GeneralPage inherits VerticalLayout {
         }
     }
     Card {
+        if root.update-notice != "" : VerticalLayout {
+            padding: 14px;
+            Text { text: root.update-notice; color: Theme.success; font-size: 13px; font-weight: 600; wrap: word-wrap; }
+        }
+        if root.update-notice != "" : Divider { }
         SettingRow {
             label: "OUTATIME \{root.app-version}";
             hint: root.update-status;
+            hint-color: root.update-tone == 1 ? Theme.success : root.update-tone == 2 ? Theme.danger : Theme.text-muted;
             HorizontalLayout {
                 spacing: 8px;
                 alignment: end;
                 if !root.update-busy : GhostButton { text: @tr("Check for updates"); clicked => { root.check-now(); } }
-                if root.update-available && !root.update-busy : PrimaryButton { text: @tr("Install and restart"); clicked => { root.install-update(); } }
+                if root.update-available && !root.update-busy : PrimaryButton { text: @tr("Install and restart"); compact: true; clicked => { root.install-update(); } }
             }
         }
+
         Divider { }
         SettingRow {
             label: @tr("Check for updates automatically");
@@ -881,6 +892,8 @@ export component SettingsWindow inherits Window {
     in property <bool> update-available;
     in property <bool> update-busy;
     in property <string> update-notes;
+    in property <int> update-tone;
+    in property <string> update-notice;
     callback check-updates-now();
     callback install-update();
     // Tells Rust when the light/dark look changes, so the title bar can follow it.
@@ -1001,6 +1014,8 @@ export component SettingsWindow inherits Window {
                     update-available: root.update-available;
                     update-busy: root.update-busy;
                     update-notes: root.update-notes;
+                    update-tone: root.update-tone;
+                    update-notice: root.update-notice;
                     check-now => { root.check-updates-now(); }
                     install-update => { root.install-update(); }
                     theme-changed(i) => { root.theme-changed(i); }

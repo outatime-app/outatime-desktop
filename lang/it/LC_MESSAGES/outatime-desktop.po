@@ -372,6 +372,9 @@ msgstr "Gli aggiornamenti non sono disponibili in questa versione."
 msgid "Use default"
 msgstr "Usa predefinito"
 
+msgid "Updated to version {}. The update was installed successfully."
+msgstr "Aggiornato alla versione {}. L'aggiornamento è stato installato correttamente."
+
 msgid "Version {} is available."
 msgstr "La versione {} è disponibile."
 

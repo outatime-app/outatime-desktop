@@ -65,6 +65,7 @@ pub fn run(cli: &Cli) {
     if cli.tag.contains("update") {
         settings.set_update_status("Version 0.2.0 is available.".into());
         settings.set_update_available(true);
+        settings.set_update_tone(2);
         settings.set_update_notes("v0.2.0\nFixed\n\u{2022} Popup no longer covers full-screen apps\n\u{2022} Faster sync after wake from sleep\n\nv0.1.1\n\u{2022} Privacy mode".into());
     }
     let popover = build_popover(&settings, cli.day, std::sync::Arc::new(crate::demo::DemoSource));
