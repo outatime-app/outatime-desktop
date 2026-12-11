@@ -1,0 +1,11 @@
+# cargo-deny settings. CI runs `cargo deny check advisories bans sources`.
+
+[advisories]
+ignore = [
+    # chrono is marked unmaintained (no vulnerability). Slint depends on it (i-slint-core), so it
+    # stays in Cargo.lock whatever our own code uses.
+    # REVIEW: when a Slint release no longer depends on chrono, `cargo deny` prints
+    # "advisory was not encountered" for this entry: delete the entry then, and consider
+    # moving our own date code to `jiff`.
+    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained, pulled in by slint" },
+]
