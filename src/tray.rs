@@ -277,7 +277,7 @@ pub fn next_countdown(store: &Mutex<Store>, now: i64, privacy: bool, cfg: &Confi
         !ev.all_day && ev.start >= now - CATCHUP_SECS && ev.end > now && !crate::scheduler::is_filtered(ev, &params)
     })?;
     let secs = e.event.start - now;
-    let title = if privacy { t!("Next meeting") } else { e.event.title.clone() };
+    let title = if privacy { t!("Next event") } else { e.event.title.clone() };
     let tip = if secs <= 0 { format!("OUTATIME\n{}", t!("{} started", title)) } else { format!("OUTATIME\n{}", t!("{} in {}", title, fmt_span(secs))) };
     Some((countdown(secs), tip))
 }

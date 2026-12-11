@@ -53,6 +53,13 @@ pub fn fmt_time(ts: i64) -> String {
 /// "45m", "2h", "1h 45m"
 pub fn fmt_span(secs: i64) -> String {
     let m = secs.max(0) / 60;
+    // From a day up the minutes no longer matter: "2d 16h" reads better than "64h 29m".
+    if m >= 24 * 60 {
+        return match (m / (24 * 60), m % (24 * 60) / 60) {
+            (d, 0) => t!("{}d", d),
+            (d, h) => t!("{}d {}h", d, h),
+        };
+    }
     match (m / 60, m % 60) {
         (0, 0) => t!("<1m"),
         (0, m) => t!("{}m", m),
@@ -475,6 +482,10 @@ mod tests {
         assert_eq!(fmt_span(45 * 60), "45m");
         assert_eq!(fmt_span(2 * 3600), "2h");
         assert_eq!(fmt_span(6300), "1h 45m");
+        assert_eq!(fmt_span(23 * 3600 + 59 * 60), "23h 59m");
+        assert_eq!(fmt_span(24 * 3600), "1d");
+        assert_eq!(fmt_span(64 * 3600 + 29 * 60), "2d 16h");
+        assert_eq!(fmt_countdown(1000 + 3 * 86_400, 1000), "in 3d");
         assert_eq!(fmt_countdown(1000 + 3600, 1000), "in 1h");
         assert_eq!(fmt_countdown(1000, 1030), "now");
         assert_eq!(fmt_countdown(1000, 1000 + 300), "started 5m ago");

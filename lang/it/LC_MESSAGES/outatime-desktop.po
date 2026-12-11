@@ -180,8 +180,8 @@ msgstr "Non supera mai l'avviso finale."
 msgid "Next"
 msgstr "Prossimo"
 
-msgid "Next meeting"
-msgstr "Prossima riunione"
+msgid "Next event"
+msgstr "Prossimo evento"
 
 msgid "No account connected"
 msgstr "Nessun account collegato"
@@ -687,8 +687,8 @@ msgstr "nessun promemoria"
 msgid "No calendar connected yet"
 msgstr "Nessun calendario collegato"
 
-msgid "Add a Google account to get an alert before every meeting, with a Join button when there is a link."
-msgstr "Aggiungi un account Google per ricevere un avviso prima di ogni riunione, con il pulsante Partecipa quando c'è un link."
+msgid "Add a Google account to get an alert before every event, with a Join button when there is a link."
+msgstr "Aggiungi un account Google per ricevere un avviso prima di ogni evento, con il pulsante Partecipa quando c'è un link."
 
 msgid "Outatime has alerted you {} times"
 msgstr "Outatime ti ha avvisato {} volte"
@@ -716,3 +716,9 @@ msgstr "Ricordamelo ogni tanto"
 
 msgid "A small note near the tray after many alerts. It closes by itself after 15 seconds."
 msgstr "Una piccola nota vicino alla tray dopo molti avvisi. Si chiude da sola dopo 15 secondi."
+
+msgid "{}d"
+msgstr "{} g"
+
+msgid "{}d {}h"
+msgstr "{} g {} h"
