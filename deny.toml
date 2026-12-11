@@ -2,10 +2,11 @@
 
 [advisories]
 ignore = [
-    # chrono is marked unmaintained (no vulnerability). Slint depends on it (i-slint-core), so it
-    # stays in Cargo.lock whatever our own code uses.
-    # REVIEW: when a Slint release no longer depends on chrono, `cargo deny` prints
-    # "advisory was not encountered" for this entry: delete the entry then, and consider
-    # moving our own date code to `jiff`.
+    # chrono is marked unmaintained (no vulnerability). It is a direct dependency of ours and
+    # also of slint (i-slint-core), so it stays in Cargo.lock until BOTH stop using it.
+    # REVIEW by hand: nothing warns when this becomes removable. Check once in a while whether
+    # slint still depends on chrono (`cargo tree -i chrono`); once only our own code does,
+    # move our date code to `jiff` and delete this entry. If both are gone, `cargo deny` prints
+    # "advisory was not encountered" for this entry: delete it then.
     { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained, pulled in by slint" },
 ]
