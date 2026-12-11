@@ -1,6 +1,6 @@
 //! Quiet hours: days and a daily time window in which no alert is shown.
 
-use chrono::{Datelike, NaiveDateTime, Timelike};
+use jiff::civil::DateTime;
 
 use crate::config::Config;
 
@@ -37,14 +37,14 @@ impl Quiet {
         }
     }
 
-    pub fn is_muted(&self, t: NaiveDateTime) -> bool {
-        if self.days[t.weekday().num_days_from_monday() as usize] {
+    pub fn is_muted(&self, t: DateTime) -> bool {
+        if self.days[t.weekday().to_monday_zero_offset() as usize] {
             return true;
         }
         if !self.enabled || self.from == self.to {
             return false;
         }
-        let m = t.hour() * 60 + t.minute();
+        let m = t.hour() as u32 * 60 + t.minute() as u32;
         if self.from < self.to {
             m >= self.from && m < self.to
         } else {
@@ -56,10 +56,9 @@ impl Quiet {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::NaiveDate;
 
-    fn at(y: i32, mo: u32, d: u32, h: u32, mi: u32) -> NaiveDateTime {
-        NaiveDate::from_ymd_opt(y, mo, d).unwrap().and_hms_opt(h, mi, 0).unwrap()
+    fn at(y: i16, mo: i8, d: i8, h: i8, mi: i8) -> DateTime {
+        jiff::civil::date(y, mo, d).at(h, mi, 0, 0)
     }
 
     fn quiet() -> Quiet {

@@ -6,7 +6,6 @@ use std::rc::{Rc, Weak};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use chrono::Utc;
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
 
 use crate::config::Config;
@@ -219,12 +218,12 @@ impl Alerts {
 
     /// Nothing on screen or waiting, and not muted from the tray menu.
     pub fn is_calm(&self) -> bool {
-        self.current.borrow().is_none() && self.queue.borrow().is_empty() && Utc::now().timestamp() >= self.muted_until.get()
+        self.current.borrow().is_none() && self.queue.borrow().is_empty() && jiff::Timestamp::now().as_second() >= self.muted_until.get()
     }
 
     /// Look for due alerts. Runs every few seconds.
     pub fn tick(&self) {
-        let now = Utc::now().timestamp();
+        let now = jiff::Timestamp::now().as_second();
         let p = params(&self.config.borrow());
         let horizon = horizon_secs(&p);
         // While muted nothing is shown and nothing is marked as shown, so an alert that is still
@@ -286,7 +285,7 @@ impl Alerts {
     /// A sample alert for the Settings page, shown with the current position and size. It is not
     /// stored: no state is saved and its link is not opened.
     pub fn show_test(&self) {
-        let now = Utc::now().timestamp();
+        let now = jiff::Timestamp::now().as_second();
         let event = EventRec {
             remote_id: "test-alert".into(),
             title: crate::t!("Test alert"),
@@ -398,7 +397,7 @@ impl Alerts {
     fn place_again(&self) {
         let current = self.current.borrow().clone();
         if let Some(e) = current {
-            self.show(e, Utc::now().timestamp());
+            self.show(e, jiff::Timestamp::now().as_second());
         }
     }
 
@@ -410,7 +409,7 @@ impl Alerts {
         self.each(|p| {
             p.window().hide().ok();
         });
-        let now = Utc::now().timestamp();
+        let now = jiff::Timestamp::now().as_second();
         // Take it in its own statement so the queue is not borrowed while `show` runs.
         let next = next_in_queue(&mut self.queue.borrow_mut(), now, |e| self.saved_state(e).is_some_and(|s| s.dismissed));
         if let Some(next) = next {
@@ -457,7 +456,7 @@ impl Alerts {
 
     fn snooze(&self) {
         if let Some(e) = self.current() {
-            let now = Utc::now().timestamp();
+            let now = jiff::Timestamp::now().as_second();
             let c = self.config.borrow();
             if let Some(secs) = scheduler::snooze_secs(e.event.start, now, c.snooze_minutes, c.final_alert_secs) {
                 self.with_state(&e, |s| s.snoozed_until = Some(now + secs));
@@ -468,7 +467,7 @@ impl Alerts {
 
     /// Clock times for the postpone menu, counted from now.
     fn show_postpone_times(&self) {
-        let now = Utc::now().timestamp();
+        let now = jiff::Timestamp::now().as_second();
         let choices = postpone_choices(&self.config.borrow());
         let times: Vec<SharedString> = choices.iter().map(|&m| fmt_time(now + i64::from(m) * 60).into()).collect();
         self.each(|p| p.set_postpone_times(ModelRc::new(VecModel::from(times.clone()))));
@@ -476,7 +475,7 @@ impl Alerts {
 
     fn postpone(&self, mins: i32) {
         if let Some(e) = self.current() {
-            let now = Utc::now().timestamp();
+            let now = jiff::Timestamp::now().as_second();
             let at = now + i64::from(mins.max(1)) * 60;
             let p = params_for(&params(&self.config.borrow()), &e);
             self.with_state(&e, |s| scheduler::postpone(s, &e.event, now, at, &p));

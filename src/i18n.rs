@@ -68,14 +68,70 @@ pub fn uses_12h() -> bool {
     current() == "en"
 }
 
-pub fn chrono_locale() -> chrono::Locale {
-    match current() {
-        "it" => chrono::Locale::it_IT,
-        "es" => chrono::Locale::es_ES,
-        "fr" => chrono::Locale::fr_FR,
-        "de" => chrono::Locale::de_DE,
-        _ => chrono::Locale::en_US,
+/// Day and month names of one language: full weekday names and abbreviations (Monday first), and
+/// abbreviated months. They match what the system calendars of each language print.
+struct Names {
+    days: [&'static str; 7],
+    days_short: [&'static str; 7],
+    months_short: [&'static str; 12],
+}
+
+fn names_for(code: &str) -> &'static Names {
+    static EN: Names = Names {
+        days: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+        days_short: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+        months_short: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+    };
+    static IT: Names = Names {
+        days: ["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"],
+        days_short: ["lun", "mar", "mer", "gio", "ven", "sab", "dom"],
+        months_short: ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"],
+    };
+    static ES: Names = Names {
+        days: ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"],
+        days_short: ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"],
+        months_short: ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"],
+    };
+    static FR: Names = Names {
+        days: ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"],
+        days_short: ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."],
+        months_short: ["janv.", "févr.", "mars", "avril", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."],
+    };
+    static DE: Names = Names {
+        days: ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"],
+        days_short: ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"],
+        months_short: ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"],
+    };
+    match code {
+        "it" => &IT,
+        "es" => &ES,
+        "fr" => &FR,
+        "de" => &DE,
+        _ => &EN,
     }
+}
+
+fn weekday_index(d: jiff::civil::Date) -> usize {
+    d.weekday().to_monday_zero_offset() as usize
+}
+
+fn short_month_index(d: jiff::civil::Date) -> usize {
+    d.month() as usize - 1
+}
+
+/// "Thursday", "giovedì"
+pub fn weekday_name(d: jiff::civil::Date) -> String {
+    names_for(current()).days[weekday_index(d)].to_string()
+}
+
+/// "Thu 10 Dec", "gio 10 dic"
+pub fn short_date(d: jiff::civil::Date) -> String {
+    short_date_in(current(), d)
+}
+
+fn short_date_in(code: &str, d: jiff::civil::Date) -> String {
+    let n = names_for(code);
+    format!("{} {} {}", n.days_short[weekday_index(d)], d.day(), n.months_short[short_month_index(d)])
 }
 
 /// Entries of the language selector: "System default" first, then each language in its own name.
@@ -272,5 +328,26 @@ mod tests {
     fn unknown_text_falls_back_to_english() {
         assert_eq!(tr_in("it", "zzz not in catalog"), "zzz not in catalog");
         assert_eq!(tr_in("en", "Settings"), "Settings");
+    }
+
+    /// The tables replace chrono's localized names; the values were taken from chrono itself.
+    #[test]
+    fn day_and_month_names_match_what_chrono_printed() {
+        use jiff::civil::date;
+        // 2026-03-04 is a Wednesday.
+        let d = date(2026, 3, 4);
+        assert_eq!(short_date_in("en", d), "Wed 4 Mar");
+        assert_eq!(short_date_in("it", d), "mer 4 mar");
+        assert_eq!(short_date_in("es", d), "mié 4 mar");
+        assert_eq!(short_date_in("fr", d), "mer. 4 mars");
+        assert_eq!(short_date_in("de", d), "Mi 4 Mär");
+        assert_eq!(short_date_in("ja", d), "Wed 4 Mar", "unknown languages use English");
+        assert_eq!(names_for("it").days[2], "mercoledì");
+        assert_eq!(names_for("de").days[0], "Montag");
+        assert_eq!(names_for("fr").months_short[11], "déc.");
+        assert_eq!(names_for("it").months_short[11], "dic");
+        assert_eq!(names_for("de").days_short[6], "So");
+        assert_eq!(weekday_index(date(2026, 12, 7)), 0, "Monday");
+        assert_eq!(weekday_index(date(2026, 12, 13)), 6, "Sunday");
     }
 }

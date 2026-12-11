@@ -1,6 +1,8 @@
 //! Google Calendar API v3 (read-only).
 
-use chrono::{DateTime, Local, NaiveDate, TimeZone};
+use jiff::civil::Date;
+use jiff::tz::TimeZone;
+use jiff::Timestamp;
 use serde_json::Value;
 
 use crate::links::{self, EntryPoint};
@@ -102,7 +104,7 @@ impl CalendarProvider for GoogleProvider {
 }
 
 fn rfc3339(ts: i64) -> String {
-    DateTime::from_timestamp(ts, 0).unwrap_or_default().to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
+    Timestamp::from_second(ts).unwrap_or(Timestamp::UNIX_EPOCH).to_string()
 }
 
 /// Percent-encode a calendar id for use as a URL path segment ("@" and "#" are common in ids).
@@ -161,17 +163,17 @@ pub fn parse_events_page(v: &Value) -> (Vec<EventRec>, Vec<String>) {
 /// (unix seconds, all-day, time zone name)
 fn parse_when(w: &Value) -> Option<(i64, bool, String)> {
     if let Some(dt) = w["dateTime"].as_str() {
-        let ts = DateTime::parse_from_rfc3339(dt).ok()?.timestamp();
+        let ts = dt.parse::<Timestamp>().ok()?.as_second();
         return Some((ts, false, w["timeZone"].as_str().unwrap_or_default().to_string()));
     }
-    let d = NaiveDate::parse_from_str(w["date"].as_str()?, "%Y-%m-%d").ok()?;
+    let d: Date = w["date"].as_str()?.parse().ok()?;
     Some((local_day_start(d)?, true, w["timeZone"].as_str().unwrap_or_default().to_string()))
 }
 
 /// Unix time of the first moment of `d` in the local zone. Where a DST change skips midnight,
 /// the first hour that exists is used instead of dropping the event.
-pub(crate) fn local_day_start(d: NaiveDate) -> Option<i64> {
-    (0..4).find_map(|h| Local.from_local_datetime(&d.and_hms_opt(h, 0, 0)?).earliest()).map(|t| t.timestamp())
+pub(crate) fn local_day_start(d: Date) -> Option<i64> {
+    d.to_zoned_datetime(TimeZone::system()).ok().map(|z| z.timestamp().as_second())
 }
 
 pub fn parse_event(e: &Value) -> Option<EventRec> {
@@ -332,5 +334,38 @@ mod tests {
     fn path_encoding() {
         assert_eq!(encode_path("a@b.com"), "a%40b.com");
         assert_eq!(encode_path("x#holiday@group.v.calendar.google.com"), "x%23holiday%40group.v.calendar.google.com");
+    }
+
+    #[test]
+    fn rfc3339_has_whole_seconds_and_a_z() {
+        assert_eq!(rfc3339(0), "1970-01-01T00:00:00Z");
+        assert_eq!(rfc3339(1_781_170_200), "2026-06-11T09:30:00Z");
+    }
+
+    #[test]
+    fn times_parse_with_offsets_fractions_and_z() {
+        let w = |s: &str| parse_when(&json!({ "dateTime": s })).map(|r| r.0);
+        let base = w("2026-12-11T08:30:00Z").unwrap();
+        assert_eq!(w("2026-12-11T09:30:00+01:00"), Some(base));
+        assert_eq!(w("2026-12-11T03:30:00-05:00"), Some(base));
+        assert_eq!(w("2026-12-11T08:30:00.250Z"), Some(base), "fractions are dropped");
+        assert_eq!(w("2026-12-11 08:30"), None);
+        assert_eq!(w(""), None);
+    }
+
+    #[test]
+    fn all_day_dates_must_be_real_dates() {
+        let d = |s: &str| parse_when(&json!({ "date": s }));
+        assert!(d("2026-12-11").is_some_and(|r| r.1), "flagged all-day");
+        assert!(d("2026-02-30").is_none());
+        assert!(d("2026-13-01").is_none());
+        assert!(d("11/12/2026").is_none());
+    }
+
+    #[test]
+    fn a_local_day_starts_before_the_next_one() {
+        let a = local_day_start(jiff::civil::date(2026, 12, 11)).unwrap();
+        let b = local_day_start(jiff::civil::date(2026, 12, 12)).unwrap();
+        assert!((23 * 3600..=25 * 3600).contains(&(b - a)));
     }
 }

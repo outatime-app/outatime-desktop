@@ -5,7 +5,6 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use chrono::Utc;
 use tokio::sync::mpsc::{self, UnboundedSender};
 use tokio::task::AbortHandle;
 
@@ -90,7 +89,7 @@ struct Worker {
 }
 
 fn now() -> i64 {
-    Utc::now().timestamp()
+    jiff::Timestamp::now().as_second()
 }
 
 impl Worker {

@@ -81,7 +81,7 @@ impl Support {
 
     fn calm(&self) -> bool {
         let c = self.config.borrow();
-        self.alerts.is_calm() && !Quiet::from_config(&c).is_muted(chrono::Local::now().naive_local()) && !platform::fullscreen_busy()
+        self.alerts.is_calm() && !Quiet::from_config(&c).is_muted(jiff::ZonedDateTime::now().datetime()) && !platform::fullscreen_busy()
     }
 
     fn maybe_show(&self) {
