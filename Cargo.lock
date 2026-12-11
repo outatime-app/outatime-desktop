@@ -4129,7 +4129,7 @@ dependencies = [
 
 [[package]]
 name = "outatime-desktop"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 dependencies = [
  "auto-launch",
  "base64",
