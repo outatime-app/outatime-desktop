@@ -42,6 +42,15 @@ pub fn hex_from_rgb((r, g, b): (u8, u8, u8)) -> String {
     format!("#{r:02x}{g:02x}{b:02x}")
 }
 
+/// Logs the time zone in use. When Windows does not tell it, jiff quietly behaves like UTC and every
+/// time on screen would be off by the user's offset, so this is worth a line in the log.
+pub fn log_time_zone() {
+    match TimeZone::try_system() {
+        Ok(tz) => tracing::info!("time zone: {}", tz.iana_name().unwrap_or("(no IANA name)")),
+        Err(err) => tracing::warn!("cannot read the system time zone, times fall back to UTC: {err}"),
+    }
+}
+
 fn local(ts: i64) -> DateTime {
     Timestamp::from_second(ts).map(|t| t.to_zoned_datetime(TimeZone::system())).unwrap_or_else(|_| ZonedDateTime::now()).datetime()
 }
@@ -567,5 +576,22 @@ mod tests {
         let dt = local(ts);
         let back = dt.to_zoned_datetime(TimeZone::system()).map(|z| z.timestamp().as_second()).unwrap();
         assert_eq!(back, ts);
+    }
+
+    #[test]
+    fn the_system_time_zone_can_be_read() {
+        // If this fails, every time shown would be UTC; see `log_time_zone`.
+        assert!(TimeZone::try_system().is_ok());
+    }
+
+    #[test]
+    fn local_times_follow_the_system_offset() {
+        let ts = 1_781_170_200;
+        let zoned = Timestamp::from_second(ts).unwrap().to_zoned_datetime(TimeZone::system());
+        let utc = Timestamp::from_second(ts).unwrap().to_zoned_datetime(TimeZone::UTC).datetime();
+        let offset = i64::from(zoned.offset().seconds());
+        let shown = local(ts);
+        assert_eq!(shown, zoned.datetime());
+        assert_eq!(shown.to_zoned_datetime(TimeZone::UTC).unwrap().timestamp().as_second() - utc.to_zoned_datetime(TimeZone::UTC).unwrap().timestamp().as_second(), offset);
     }
 }
