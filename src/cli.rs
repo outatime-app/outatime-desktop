@@ -1,9 +1,12 @@
-//! Command line. Normal runs take no arguments (autostart passes `--minimized`).
+//! Command line. Normal runs take no arguments (autostart passes `--minimized`, the installer
+//! passes `--updated` after an in-app update).
 //! The preview flags show the UI with fake data and can save screenshots.
 
 #[derive(Debug, Default)]
 pub struct Cli {
     pub minimized: bool,
+    /// Started by the installer right after an in-app update.
+    pub updated: bool,
     pub cleanup: bool,
     pub lang: Option<String>,
     pub view: Option<String>,
@@ -26,6 +29,7 @@ impl Cli {
         let value = |flag: &str| args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1).cloned());
         Cli {
             minimized: args.iter().any(|a| a == "--minimized"),
+            updated: args.iter().any(|a| a == "--updated"),
             cleanup: args.iter().any(|a| a == "--cleanup"),
             lang: value("--lang"),
             view: value("--view"),
@@ -69,6 +73,8 @@ mod tests {
     #[test]
     fn autostart_and_uninstaller_flags() {
         assert!(cli(&["--minimized"]).minimized);
+        assert!(cli(&["--updated"]).updated && !cli(&["--updated"]).minimized);
+        assert!(!cli(&[]).updated);
         assert!(cli(&["--cleanup"]).cleanup);
     }
 
