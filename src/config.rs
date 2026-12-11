@@ -194,7 +194,7 @@ impl Default for Config {
             alerts_total: 0,
             support_at: crate::support::FIRST_AT,
             language: "system".into(),
-            lead_minutes: vec![10],
+            lead_minutes: vec![10, 2],
             final_alert_secs: 30,
             snooze_minutes: 2,
             quiet_enabled: true,
