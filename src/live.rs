@@ -9,7 +9,7 @@ use slint::{Color, ComponentHandle, Model, ModelRc, VecModel};
 
 use crate::model::{StoredEvent, STATUS_REAUTH};
 use crate::t;
-use crate::store::Store;
+use crate::store::{LockExt, Store};
 use crate::sync::{Cmd, Note, Service};
 use crate::ui::{AccountItem, AttendeeItem, CalendarItem, EventItem, SettingsWindow, TrayPopover};
 use crate::ui_build::{render_popover, DaySource, DayView, Source, Urls};
@@ -251,7 +251,7 @@ impl DaySource for LiveSource {
         let now = Utc::now().timestamp();
         let (start, end) = day_bounds(day);
         let from = if day == 0 { now.max(start) } else { start };
-        let events = self.store.lock().unwrap().events_between(from, end).unwrap_or_else(|e| {
+        let events = self.store.lock_recover().events_between(from, end).unwrap_or_else(|e| {
             tracing::error!("cannot read events: {e}");
             Vec::new()
         });
@@ -262,7 +262,7 @@ impl DaySource for LiveSource {
 /// Rebuild the account and calendar lists from the cache.
 pub fn refresh_settings(settings: &SettingsWindow, store: &Mutex<Store>) {
     let (accounts, calendars) = {
-        let s = store.lock().unwrap();
+        let s = store.lock_recover();
         (s.accounts().unwrap_or_default(), s.calendars().unwrap_or_default())
     };
     let account_rows: Vec<AccountItem> = accounts
@@ -484,6 +484,10 @@ mod tests {
         assert_eq!(fmt_span(6300), "1h 45m");
         assert_eq!(fmt_span(23 * 3600 + 59 * 60), "23h 59m");
         assert_eq!(fmt_span(24 * 3600), "1d");
+        // From a day up the minutes are dropped, not rounded.
+        assert_eq!(fmt_span(24 * 3600 + 30 * 60), "1d");
+        assert_eq!(fmt_span(24 * 3600 + 59 * 60), "1d");
+        assert_eq!(fmt_span(25 * 3600 + 59 * 60), "1d 1h");
         assert_eq!(fmt_span(64 * 3600 + 29 * 60), "2d 16h");
         assert_eq!(fmt_countdown(1000 + 3 * 86_400, 1000), "in 3d");
         assert_eq!(fmt_countdown(1000 + 3600, 1000), "in 1h");

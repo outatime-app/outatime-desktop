@@ -4,6 +4,8 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+
+use crate::store::LockExt;
 use std::time::Duration;
 
 use slint::ComponentHandle;
@@ -54,13 +56,13 @@ fn check(settings: &SettingsWindow, state: &State, manual: bool) {
                     s.set_update_status(t!("You are up to date.").into());
                     s.set_update_available(false);
                     s.set_update_notes("".into());
-                    state.pending.lock().expect("pending lock").clear();
+                    state.pending.lock_recover().clear();
                 }
                 Ok(list) => {
                     s.set_update_status(t!("Version {} is available.", list[0].tag.trim_start_matches('v')).into());
                     s.set_update_available(true);
                     s.set_update_notes(update::notes_text(&list).into());
-                    *state.pending.lock().expect("pending lock") = list;
+                    *state.pending.lock_recover() = list;
                 }
                 Err(err) if manual => s.set_update_status(t!("Check failed: {}", err).into()),
                 Err(_) => {}
@@ -70,7 +72,7 @@ fn check(settings: &SettingsWindow, state: &State, manual: bool) {
 }
 
 fn install(settings: &SettingsWindow, state: &State) {
-    let Some(release) = state.pending.lock().expect("pending lock").first().cloned() else { return };
+    let Some(release) = state.pending.lock_recover().first().cloned() else { return };
     if state.busy.swap(true, Ordering::SeqCst) {
         return;
     }

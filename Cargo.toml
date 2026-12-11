@@ -39,6 +39,10 @@ slint-build = "1.19"
 [target.'cfg(windows)'.build-dependencies]
 winresource = "0.1"
 
+[lints.clippy]
+# Every unsafe block must say why it is sound (a `// SAFETY:` comment).
+undocumented_unsafe_blocks = "warn"
+
 [profile.release]
 lto = true
 opt-level = "s"

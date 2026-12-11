@@ -14,7 +14,7 @@ use crate::auth::{self, Tokens};
 use crate::google::GoogleProvider;
 use crate::model::{Account, Calendar, STATUS_OK, STATUS_REAUTH};
 use crate::provider::{ApiError, CalendarProvider, EventsRequest};
-use crate::store::Store;
+use crate::store::{LockExt, Store};
 
 const POLL: Duration = Duration::from_secs(300);
 const BACKOFF_MIN: Duration = Duration::from_secs(30);
@@ -147,7 +147,7 @@ impl Worker {
 
     /// Handle a UI command. Returns true when a sync should run now.
     fn account(&self, id: i64) -> Option<Account> {
-        self.store.lock().unwrap().account(id).ok().flatten()
+        self.store.lock_recover().account(id).ok().flatten()
     }
 
     fn command(&mut self, cmd: Cmd, http: &reqwest::Client) -> bool {
@@ -165,7 +165,7 @@ impl Worker {
                 let acc = self.account(id);
                 if let Some(acc) = acc {
                     auth::delete_refresh_token(&acc.email);
-                    let _ = self.store.lock().unwrap().delete_account(id);
+                    let _ = self.store.lock_recover().delete_account(id);
                     self.tokens.remove(&id);
                     (self.notify)(Note::Changed);
                 }
@@ -176,17 +176,17 @@ impl Worker {
                 true
             }
             Cmd::CalendarEnabled(id, enabled) => {
-                let _ = self.store.lock().unwrap().set_calendar_enabled(id, enabled);
+                let _ = self.store.lock_recover().set_calendar_enabled(id, enabled);
                 (self.notify)(Note::Changed);
                 enabled
             }
             Cmd::CalendarLeads(id, leads) => {
-                let _ = self.store.lock().unwrap().set_calendar_leads(id, leads.as_deref());
+                let _ = self.store.lock_recover().set_calendar_leads(id, leads.as_deref());
                 (self.notify)(Note::Changed);
                 false
             }
             Cmd::CalendarColor(id, color) => {
-                let _ = self.store.lock().unwrap().set_calendar_color(id, color.as_deref());
+                let _ = self.store.lock_recover().set_calendar_color(id, color.as_deref());
                 (self.notify)(Note::Changed);
                 false
             }
@@ -244,7 +244,7 @@ impl Worker {
             (self.notify)(Note::Message(t!("Cannot store the sign-in securely: {}", e)));
             return false;
         }
-        match self.store.lock().unwrap().upsert_account("google", &email) {
+        match self.store.lock_recover().upsert_account("google", &email) {
             Ok(id) => {
                 self.tokens.insert(id, (tokens.access_token, Instant::now() + Duration::from_secs(tokens.expires_in)));
                 tracing::info!("account connected");
@@ -272,25 +272,25 @@ impl Worker {
 
     /// Sync every healthy account, or just `only`. Err(()) when something failed and a retry is due.
     async fn sync_all(&mut self, only: Option<i64>, provider: &GoogleProvider, http: &reqwest::Client) -> Result<(), ()> {
-        let accounts = self.store.lock().unwrap().accounts().unwrap_or_default();
+        let accounts = self.store.lock_recover().accounts().unwrap_or_default();
         let mut failed = false;
         for acc in accounts.iter().filter(|a| a.status == STATUS_OK && only.is_none_or(|id| id == a.id)) {
             if let Err(e) = self.sync_account(acc, provider, http).await {
                 match e {
                     ApiError::ReauthRequired => {
                         tracing::warn!("account needs sign-in again");
-                        let _ = self.store.lock().unwrap().set_account_status(acc.id, STATUS_REAUTH, Some(&ApiError::ReauthRequired.code()));
+                        let _ = self.store.lock_recover().set_account_status(acc.id, STATUS_REAUTH, Some(&ApiError::ReauthRequired.code()));
                         self.tokens.remove(&acc.id);
                     }
                     e => {
                         tracing::warn!("sync failed: {e}");
-                        let _ = self.store.lock().unwrap().set_account_error(acc.id, &e.code());
+                        let _ = self.store.lock_recover().set_account_error(acc.id, &e.code());
                         failed = true;
                     }
                 }
             }
         }
-        let _ = self.store.lock().unwrap().prune(now() - PAST_SECS);
+        let _ = self.store.lock_recover().prune(now() - PAST_SECS);
         if failed {
             Err(())
         } else {
@@ -308,8 +308,8 @@ impl Worker {
             }
             r => r?,
         };
-        self.store.lock().unwrap().sync_calendars(acc.id, &remote).map_err(|e| ApiError::Other(e.to_string()))?;
-        let calendars: Vec<Calendar> = self.store.lock().unwrap().enabled_calendars_of(acc.id).map_err(|e| ApiError::Other(e.to_string()))?;
+        self.store.lock_recover().sync_calendars(acc.id, &remote).map_err(|e| ApiError::Other(e.to_string()))?;
+        let calendars: Vec<Calendar> = self.store.lock_recover().enabled_calendars_of(acc.id).map_err(|e| ApiError::Other(e.to_string()))?;
         let mut first_err = None;
         let mut any_ok = calendars.is_empty();
         for cal in &calendars {
@@ -329,7 +329,7 @@ impl Worker {
         }
         // One calendar that keeps failing must not make the whole account look stale.
         if any_ok {
-            self.store.lock().unwrap().set_account_synced(acc.id, now()).map_err(|e| ApiError::Other(e.to_string()))?;
+            self.store.lock_recover().set_account_synced(acc.id, now()).map_err(|e| ApiError::Other(e.to_string()))?;
         }
         match first_err {
             Some(e) => Err(e),
@@ -351,8 +351,7 @@ pub async fn sync_calendar<P: CalendarProvider>(provider: &P, token: &str, store
         None => (provider.fetch_events(token, &cal.remote_id, &window).await?, true),
     };
     store
-        .lock()
-        .unwrap()
+        .lock_recover()
         .apply_events(cal.id, full, &res.upserts, &res.deleted, res.next_sync_token.as_deref())
         .map_err(|e| ApiError::Other(e.to_string()))
 }
@@ -374,11 +373,11 @@ mod tests {
             Ok(vec![])
         }
         async fn fetch_events(&self, _: &str, _: &str, req: &EventsRequest) -> Result<EventsResult, ApiError> {
-            self.seen.lock().unwrap().push(match req {
+            self.seen.lock_recover().push(match req {
                 EventsRequest::Window { .. } => "window".into(),
                 EventsRequest::Incremental { sync_token } => format!("inc:{sync_token}"),
             });
-            self.results.lock().unwrap().remove(0)
+            self.results.lock_recover().remove(0)
         }
     }
 
@@ -413,12 +412,12 @@ mod tests {
             seen: Mutex::new(vec![]),
         };
         block(sync_calendar(&fake, "tok", &store, &cal, 0)).unwrap();
-        let stored = store.lock().unwrap().calendars().unwrap().remove(0);
+        let stored = store.lock_recover().calendars().unwrap().remove(0);
         (cal.sync_token, cal.full_at) = (stored.sync_token, stored.full_at);
         assert_eq!(cal.sync_token.as_deref(), Some("t1"));
         block(sync_calendar(&fake, "tok", &store, &cal, 0)).unwrap();
-        assert_eq!(*fake.seen.lock().unwrap(), ["window", "inc:t1"]);
-        let evs = store.lock().unwrap().events_between(0, 10_000).unwrap();
+        assert_eq!(*fake.seen.lock_recover(), ["window", "inc:t1"]);
+        let evs = store.lock_recover().events_between(0, 10_000).unwrap();
         assert_eq!(evs.iter().map(|e| e.event.remote_id.as_str()).collect::<Vec<_>>(), ["b"]);
     }
 
@@ -429,16 +428,16 @@ mod tests {
         cal.full_at = Some(1_000);
         let fake = Fake { results: Mutex::new(vec![Ok(EventsResult { upserts: vec![ev("a")], deleted: vec![], next_sync_token: Some("t2".into()) })]), seen: Mutex::new(vec![]) };
         block(sync_calendar(&fake, "tok", &store, &cal, 1_000 + FULL_RESYNC_SECS + 1)).unwrap();
-        assert_eq!(*fake.seen.lock().unwrap(), ["window"]);
+        assert_eq!(*fake.seen.lock_recover(), ["window"]);
         let fresh = Fake { results: Mutex::new(vec![Ok(EventsResult::default())]), seen: Mutex::new(vec![]) };
         block(sync_calendar(&fresh, "tok", &store, &cal, 1_000 + FULL_RESYNC_SECS)).unwrap();
-        assert_eq!(*fresh.seen.lock().unwrap(), ["inc:t"]);
+        assert_eq!(*fresh.seen.lock_recover(), ["inc:t"]);
     }
 
     #[test]
     fn gone_falls_back_to_full_and_replaces_everything() {
         let (store, mut cal) = setup();
-        store.lock().unwrap().apply_events(cal.id, true, &[ev("stale")], &[], Some("old")).unwrap();
+        store.lock_recover().apply_events(cal.id, true, &[ev("stale")], &[], Some("old")).unwrap();
         cal.sync_token = Some("old".into());
         cal.full_at = Some(0);
         let fake = Fake {
@@ -446,8 +445,8 @@ mod tests {
             seen: Mutex::new(vec![]),
         };
         block(sync_calendar(&fake, "tok", &store, &cal, 0)).unwrap();
-        assert_eq!(*fake.seen.lock().unwrap(), ["inc:old", "window"]);
-        let evs = store.lock().unwrap().events_between(0, 10_000).unwrap();
+        assert_eq!(*fake.seen.lock_recover(), ["inc:old", "window"]);
+        let evs = store.lock_recover().events_between(0, 10_000).unwrap();
         assert_eq!(evs.len(), 1);
         assert_eq!(evs[0].event.remote_id, "fresh");
     }
@@ -455,11 +454,11 @@ mod tests {
     #[test]
     fn network_error_keeps_cache_untouched() {
         let (store, cal) = setup();
-        store.lock().unwrap().apply_events(cal.id, true, &[ev("keep")], &[], Some("t")).unwrap();
+        store.lock_recover().apply_events(cal.id, true, &[ev("keep")], &[], Some("t")).unwrap();
         let fake = Fake { results: Mutex::new(vec![Err(ApiError::Network("offline".into()))]), seen: Mutex::new(vec![]) };
         let mut c = cal.clone();
         c.sync_token = Some("t".into());
         assert!(block(sync_calendar(&fake, "tok", &store, &c, 0)).is_err());
-        assert_eq!(store.lock().unwrap().events_between(0, 10_000).unwrap().len(), 1);
+        assert_eq!(store.lock_recover().events_between(0, 10_000).unwrap().len(), 1);
     }
 }

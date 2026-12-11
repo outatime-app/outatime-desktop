@@ -15,7 +15,7 @@ use crate::model::{AlertState, EventRec, MeetingLink, StoredEvent};
 use crate::platform;
 use crate::quiet::Quiet;
 use crate::scheduler::{self, Params};
-use crate::store::Store;
+use crate::store::{LockExt, Store};
 use crate::ui::{AlertPopup, Theme, Zoom};
 
 /// Postpone choices, in minutes from the moment of the click.
@@ -193,7 +193,7 @@ impl Alerts {
         let events: Vec<(StoredEvent, Option<AlertState>)> = if now < self.muted_until.get() {
             Vec::new()
         } else {
-            let store = self.store.lock().unwrap();
+            let store = self.store.lock_recover();
             let events = store.events_between(now, now + horizon).unwrap_or_default();
             events
                 .into_iter()
@@ -213,7 +213,7 @@ impl Alerts {
             tracing::info!("alert due: {:?}", fire.trigger);
             let mut state = state;
             scheduler::apply_fire(&mut state, &e.event, &fire);
-            let _ = self.store.lock().unwrap().save_alert_state(e.calendar_id, &e.event.remote_id, &state);
+            let _ = self.store.lock_recover().save_alert_state(e.calendar_id, &e.event.remote_id, &state);
             if fire.trigger != scheduler::Trigger::Final {
                 let mut c = self.config.borrow_mut();
                 crate::support::count_alert(&mut c);
@@ -383,14 +383,14 @@ impl Alerts {
     }
 
     fn saved_state(&self, e: &StoredEvent) -> Option<AlertState> {
-        self.store.lock().unwrap().alert_state(e.calendar_id, &e.event.remote_id).ok().flatten()
+        self.store.lock_recover().alert_state(e.calendar_id, &e.event.remote_id).ok().flatten()
     }
 
     fn with_state(&self, e: &StoredEvent, f: impl FnOnce(&mut AlertState)) {
         if e.calendar_id == TEST_CALENDAR {
             return; // the Settings test alert leaves no trace
         }
-        let store = self.store.lock().unwrap();
+        let store = self.store.lock_recover();
         let mut s = store.alert_state(e.calendar_id, &e.event.remote_id).ok().flatten().filter(|s| s.start == e.event.start).unwrap_or_else(|| AlertState::fresh(e.event.start));
         f(&mut s);
         if let Err(err) = store.save_alert_state(e.calendar_id, &e.event.remote_id, &s) {
@@ -446,5 +446,76 @@ impl Alerts {
             self.with_state(&e, |s| scheduler::postpone(s, &e.event, now, at, &p));
         }
         self.advance();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn stored(calendar_leads: Option<Vec<u32>>) -> StoredEvent {
+        StoredEvent {
+            event: EventRec { remote_id: "e1".into(), title: "Meeting".into(), start: 1000, end: 2800, status: "confirmed".into(), ..Default::default() },
+            calendar_id: 7,
+            calendar_name: "Work".into(),
+            calendar_color: "#336699".into(),
+            account_email: "a@example.com".into(),
+            calendar_leads,
+        }
+    }
+
+    #[test]
+    fn an_event_is_identified_by_calendar_and_remote_id() {
+        assert_eq!(key(&stored(None)), (7, "e1".to_string()));
+    }
+
+    #[test]
+    fn params_follow_the_config() {
+        let c = Config {
+            lead_minutes: vec![15, 5],
+            final_alert_secs: 60,
+            only_with_link: true,
+            skip_all_day: false,
+            skip_declined: false,
+            ..Config::default()
+        };
+        let p = params(&c);
+        assert_eq!(p.leads_minutes, vec![15, 5]);
+        assert_eq!(p.final_secs, 60);
+        assert!(p.only_with_link && !p.skip_all_day && !p.skip_declined);
+    }
+
+    #[test]
+    fn a_calendar_with_its_own_leads_overrides_the_global_ones() {
+        let base = params(&Config::default());
+        let p = params_for(&base, &stored(Some(vec![30, 1])));
+        assert_eq!(p.leads_minutes, vec![30, 1]);
+        assert_eq!(p.final_secs, base.final_secs, "the other settings stay global");
+    }
+
+    #[test]
+    fn a_calendar_without_leads_uses_the_global_ones() {
+        let base = params(&Config::default());
+        assert_eq!(params_for(&base, &stored(None)).leads_minutes, base.leads_minutes);
+    }
+
+    fn choices(mins: &[u32]) -> Vec<i32> {
+        postpone_choices(&Config { postpone_mins: mins.to_vec(), ..Config::default() })
+    }
+
+    #[test]
+    fn postpone_choices_are_longest_first() {
+        assert_eq!(choices(&[2, 10, 5]), vec![10, 5, 2]);
+    }
+
+    #[test]
+    fn postpone_choices_drop_zeros_and_duplicates() {
+        assert_eq!(choices(&[0, 5, 5, 2]), vec![5, 2]);
+    }
+
+    #[test]
+    fn postpone_choices_are_never_empty() {
+        assert_eq!(choices(&[]), vec![10, 5, 2]);
+        assert_eq!(choices(&[0]), vec![10, 5, 2]);
     }
 }
