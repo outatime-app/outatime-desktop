@@ -180,8 +180,8 @@ msgstr "Geht nie über die letzte Erinnerung hinaus."
 msgid "Next"
 msgstr "Nächster"
 
-msgid "Next meeting"
-msgstr "Nächste Besprechung"
+msgid "Next event"
+msgstr "Nächster Termin"
 
 msgid "No account connected"
 msgstr "Kein Konto verbunden"
@@ -687,7 +687,7 @@ msgstr "keine Erinnerungen"
 msgid "No calendar connected yet"
 msgstr "Noch kein Kalender verbunden"
 
-msgid "Add a Google account to get an alert before every meeting, with a Join button when there is a link."
+msgid "Add a Google account to get an alert before every event, with a Join button when there is a link."
 msgstr "Füge ein Google-Konto hinzu, um vor jedem Termin eine Erinnerung zu erhalten, mit einer Beitreten-Schaltfläche, wenn es einen Link gibt."
 
 msgid "Outatime has alerted you {} times"
@@ -716,3 +716,9 @@ msgstr "Gelegentlich erinnern"
 
 msgid "A small note near the tray after many alerts. It closes by itself after 15 seconds."
 msgstr "Ein kleiner Hinweis neben dem Infobereich nach vielen Erinnerungen. Er schließt sich nach 15 Sekunden von selbst."
+
+msgid "{}d"
+msgstr "{} T"
+
+msgid "{}d {}h"
+msgstr "{} T {} Std."
