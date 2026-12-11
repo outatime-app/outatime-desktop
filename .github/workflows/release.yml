@@ -60,6 +60,22 @@ jobs:
           python -m pip install cryptography
           python tools/sign_update.py sign "installer/Output/Outatime-Setup-${{ steps.ver.outputs.version }}.exe"
 
+      - name: Release notes
+        id: notes
+        shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          # One bullet per change since the previous tag: just the PR title, no authors or links.
+          # Dependabot updates and the version bump commit are left out.
+          $prev = git describe --tags --abbrev=0 "$env:TAG^" 2>$null
+          $range = if ($LASTEXITCODE -eq 0 -and $prev) { "$prev..$env:TAG" } else { $env:TAG }
+          $lines = git log $range --no-merges --perl-regexp '--author=^((?!dependabot).)*$' '--format=%s' |
+            ForEach-Object { ($_ -replace '\s*\(#\d+\)$', '').Trim() } |
+            Where-Object { $_ -and $_ -notmatch '^Version \d' }
+          if (-not $lines) { $lines = @("Maintenance release.") }
+          ($lines | ForEach-Object { "- $_" }) -join "`n" | Set-Content -Path release-notes.md -Encoding utf8
+
       - name: Publish release
         shell: pwsh
         env:
@@ -71,4 +87,4 @@ jobs:
           # alpha, beta and rc versions are published as pre-releases
           $flags = @()
           if ($env:VERSION.Contains("-")) { $flags += "--prerelease" }
-          gh release create $env:TAG $exe "$exe.sig" --title "Outatime $env:VERSION" --generate-notes @flags
+          gh release create $env:TAG $exe "$exe.sig" --title "Outatime $env:VERSION" --notes-file release-notes.md @flags
