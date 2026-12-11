@@ -1,0 +1,1087 @@
+import { Theme } from "theme.slint";
+import { Card, SettingRow, StackedRow, Toggle, Chip, Segmented, ChoiceGrid, GhostButton, PrimaryButton, CoffeeButton, Divider, Dot, CalendarItem, AccountItem, GoogleLogo, AddMenuButton } from "widgets.slint";
+
+component NavItem inherits Rectangle {
+    in property <string> label;
+    in property <bool> active;
+    callback clicked();
+    height: 38px;
+    border-radius: 6px;
+    background: root.active ? Theme.selected : (ta.has-hover ? Theme.surface : transparent);
+    HorizontalLayout {
+        padding-left: 14px;
+        Text {
+            text: root.label;
+            color: root.active ? Theme.text : Theme.text-dim;
+            font-size: 14px;
+            font-weight: root.active ? 500 : 400;
+            vertical-alignment: center;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component PageTitle inherits VerticalLayout {
+    in property <string> title;
+    in property <string> subtitle;
+    spacing: 4px;
+    Text {
+        text: root.title;
+        color: Theme.text;
+        font-size: 24px;
+        font-weight: 500;
+    }
+    Text {
+        text: root.subtitle;
+        color: Theme.text-muted;
+        font-size: 13px;
+        wrap: word-wrap;
+    }
+}
+
+component TimeBox inherits Rectangle {
+    in-out property <string> value;
+    callback edited(string);
+    width: 84px;
+    height: 34px;
+    border-radius: 6px;
+    background: Theme.bg;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.text : Theme.border-strong;
+    input := TextInput {
+        width: parent.width;
+        height: parent.height;
+        text <=> root.value;
+        edited => { root.edited(self.text); }
+        color: Theme.text;
+        font-size: 14px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+component HexBox inherits Rectangle {
+    in-out property <string> value;
+    callback accepted(string);
+    width: 104px;
+    height: 30px;
+    border-radius: 6px;
+    background: Theme.bg;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.text : Theme.border-strong;
+    input := TextInput {
+        x: 8px;
+        width: parent.width - 16px;
+        height: parent.height;
+        text <=> root.value;
+        accepted => { root.accepted(self.text); }
+        color: Theme.text;
+        font-size: 13px;
+        vertical-alignment: center;
+    }
+    if root.value == "" : Text {
+        x: 8px;
+        height: parent.height;
+        text: "#rrggbb";
+        color: Theme.text-muted;
+        font-size: 13px;
+        vertical-alignment: center;
+    }
+}
+
+component CalendarsPage inherits VerticalLayout {
+    in property <[CalendarItem]> calendars;
+    in-out property <int> open-row: -1;
+    in property <[bool]> global-lead-on;
+    callback lead-toggled(int, int, bool);
+    callback lead-reset(int);
+    callback set-color(int, color);
+    callback custom-color(int, string);
+    callback reset-color(int);
+    property <[color]> palette: [#5b6bb5, #3f8a8a, #7d8a3c, #c08a2c, #b5527a, #8a5bb5, #6b7785, #8a6a4a, #3f78b0, #4f955a, #7a4a6e, #3b3f45];
+    callback toggled(int, bool);
+    spacing: 20px;
+    PageTitle {
+        title: @tr("Calendars");
+        subtitle: @tr("Choose which calendars alert you, and pick a color for each so you can tell them apart at a glance.");
+    }
+    Card {
+        for c[i] in root.calendars : VerticalLayout {
+            // The list is sorted by account: a header starts each group.
+            if i == 0 || root.calendars[i - 1].account != c.account : VerticalLayout {
+                if i > 0 : Rectangle { height: 8px; }
+                if i > 0 : Divider { }
+                Rectangle {
+                    height: 44px;
+                    HorizontalLayout {
+                        Text {
+                            text: c.account;
+                            color: Theme.text;
+                            font-size: 16px;
+                            font-weight: 600;
+                            horizontal-alignment: left;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                    }
+                }
+            }
+            if i > 0 && root.calendars[i - 1].account == c.account : Divider { }
+            Rectangle {
+                height: 56px;
+                HorizontalLayout {
+                    spacing: 12px;
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 20px;
+                            height: 20px;
+                            border-radius: 10px;
+                            background: c.tone;
+                            border-width: 1px;
+                            border-color: Theme.border-strong;
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.open-row = root.open-row == i ? -1 : i; }
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        Text { text: c.name; color: Theme.text; font-size: 14px; }
+                    }
+                    Text {
+                        text: c.lead;
+                        color: Theme.text-dim;
+                        font-size: 13px;
+                        vertical-alignment: center;
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Toggle {
+                            checked: c.enabled;
+                            toggled(v) => { root.toggled(i, v); }
+                        }
+                    }
+                }
+            }
+            if root.open-row == i : VerticalLayout {
+                padding-bottom: 14px;
+                spacing: 12px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    padding-left: 32px;
+                    for color in root.palette : Rectangle {
+                        width: 24px;
+                        height: 24px;
+                        border-radius: 12px;
+                        background: color;
+                        border-width: c.tone == color ? 3px : 1px;
+                        border-color: c.tone == color ? Theme.text : Theme.border-strong;
+                        TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.set-color(i, color); }
+                        }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                HorizontalLayout {
+                    spacing: 10px;
+                    padding-left: 32px;
+                    Text { text: @tr("Custom"); color: Theme.text-dim; font-size: 13px; vertical-alignment: center; }
+                    HexBox { accepted(t) => { root.custom-color(i, t); } }
+                    Rectangle { horizontal-stretch: 1; }
+                    GhostButton { text: @tr("Reset color"); clicked => { root.reset-color(i); } }
+                }
+                VerticalLayout {
+                    alignment: start;
+                    spacing: 6px;
+                    padding-left: 32px;
+                    Text { text: @tr("Reminders for this calendar"); color: Theme.text-dim; font-size: 13px; }
+                    Text {
+                        text: c.custom-lead ? @tr("Custom times, only for this calendar.") : @tr("Using the global times from Alerts. Pick other times to override them for this calendar.");
+                        color: Theme.text-muted;
+                        font-size: 12px;
+                        wrap: word-wrap;
+                    }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        for label[j] in [@tr("{}m", 1), @tr("{}m", 2), @tr("{}m", 5), @tr("{}m", 10), @tr("{}m", 30)] : Chip {
+                            text: label;
+                            controlled: true;
+                            checked: c.custom-lead ? c.leads[j] : root.global-lead-on[j];
+                            toggled(v) => { root.lead-toggled(i, j, v); }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                        if c.custom-lead : GhostButton { text: @tr("Use global times"); clicked => { root.lead-reset(i); } }
+                    }
+                }
+            }
+        }
+    }
+    Rectangle { vertical-stretch: 1; }
+}
+
+component AccountsPage inherits VerticalLayout {
+    in property <[AccountItem]> accounts;
+    in property <bool> login-pending;
+    in property <string> note;
+    callback add();
+    callback cancel-login();
+    callback reconnect(int);
+    callback remove(int);
+    callback sync-account(int);
+    in property <int> sync-id;
+    in property <int> sync-state;
+    spacing: 20px;
+    PageTitle {
+        title: @tr("Accounts");
+        subtitle: @tr("Connect the accounts that hold your calendars. Read-only access.");
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        Text {
+            text: root.login-pending ? @tr("Waiting for the browser to finish signing in…") : @tr("More providers (Outlook and others) are planned.");
+            color: Theme.text-muted;
+            font-size: 12px;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            overflow: elide;
+        }
+        if !root.login-pending : AddMenuButton {
+            text: @tr("Add account");
+            google-label: "Google";
+            google => { root.add(); }
+        }
+        if root.login-pending : GhostButton {
+            text: @tr("Cancel");
+            clicked => { root.cancel-login(); }
+        }
+    }
+    if root.accounts.length == 0 : Card {
+        // Every piece sits in a box without a size of its own: a fixed-width child would cap
+        // the width of the whole page.
+        VerticalLayout {
+            alignment: center;
+            spacing: 14px;
+            padding-top: 28px;
+            padding-bottom: 28px;
+            padding-left: 32px;
+            padding-right: 32px;
+            Rectangle {
+                height: 60px;
+                Rectangle {
+                    x: (parent.width - self.width) / 2;
+                    width: 60px;
+                    height: 60px;
+                    border-radius: 30px;
+                    background: Theme.bg;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    // A calendar page with a plus: add a calendar to start.
+                    Path {
+                        x: 16px;
+                        y: 16px;
+                        width: 28px;
+                        height: 28px;
+                        viewbox-width: 24;
+                        viewbox-height: 24;
+                        stroke: Theme.accent;
+                        stroke-width: 1.7px;
+                        stroke-line-cap: round;
+                        stroke-line-join: round;
+                        commands: "M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M3 10h18 M8 2v4 M16 2v4 M12 13v5 M9.5 15.5h5";
+                    }
+                }
+            }
+            Rectangle {
+                height: 24px;
+                Text {
+                    width: parent.width;
+                    height: parent.height;
+                    text: @tr("No calendar connected yet");
+                    color: Theme.text;
+                    font-size: 16px;
+                    font-weight: 500;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+            Rectangle {
+                height: 56px;
+                Text {
+                    width: parent.width;
+                    height: parent.height;
+                    text: @tr("Add a Google account to get an alert before every meeting, with a Join button when there is a link.");
+                    color: Theme.text-muted;
+                    font-size: 13px;
+                    horizontal-alignment: center;
+                    vertical-alignment: top;
+                    wrap: word-wrap;
+                }
+            }
+            Rectangle {
+                height: 40px;
+                if !root.login-pending : PrimaryButton {
+                    x: (parent.width - self.width) / 2;
+                    width: self.preferred-width;
+                    text: @tr("Add Google account");
+                    clicked => { root.add(); }
+                }
+            }
+        }
+    }
+    if root.accounts.length > 0 : Card {
+        for a[i] in root.accounts : VerticalLayout {
+            if i > 0 : Divider { }
+            Rectangle {
+                height: 68px;
+                HorizontalLayout {
+                    spacing: 14px;
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 38px;
+                            height: 38px;
+                            border-radius: 19px;
+                            background: Theme.bg;
+                            border-width: 1px;
+                            border-color: Theme.border;
+                            GoogleLogo { size: 20px; x: 9px; y: 9px; }
+                        }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: 2px;
+                        Text { text: a.email; color: Theme.text; font-size: 14px; overflow: elide; }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            alignment: start;
+                            VerticalLayout { alignment: center; Dot { tone: a.needs-reauth ? Theme.accent : Theme.success; } }
+                            Text { text: a.status; color: a.needs-reauth ? Theme.accent : Theme.text-dim; font-size: 12px; vertical-alignment: center; }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        VerticalLayout {
+                            alignment: center;
+                            if a.needs-reauth : PrimaryButton {
+                                text: @tr("Reconnect");
+                                height: 32px;
+                                width: 110px;
+                                clicked => { root.reconnect(i); }
+                            }
+                            if !a.needs-reauth : GhostButton {
+                                text: !(root.sync-id == a.id && root.sync-state != 0) ? @tr("Sync now") : root.sync-state == 1 ? @tr("Syncing…") : root.sync-state == 2 ? @tr("Updated") : @tr("Failed");
+                                tone: root.sync-id == a.id && root.sync-state == 2 ? Theme.success : root.sync-id == a.id && root.sync-state == 3 ? Theme.accent : Theme.text;
+                                enabled: root.sync-state == 0;
+                                width: 130px;
+                                height: 32px;
+                                clicked => { root.sync-account(i); }
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            GhostButton {
+                                text: @tr("Remove");
+                                height: 32px;
+                                tone: Theme.accent;
+                                clicked => { root.remove(i); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if root.note != "" : Text {
+        text: root.note;
+        color: Theme.accent;
+        font-size: 13px;
+        wrap: word-wrap;
+    }
+    Rectangle { vertical-stretch: 1; }
+}
+
+component AlertsPage inherits VerticalLayout {
+    callback test-alert();
+    in-out property <[bool]> lead-on;
+    in-out property <int> snooze-index;
+    in-out property <int> final-index;
+    in-out property <int> show-index;
+    in-out property <int> position-index;
+    in-out property <int> size-index;
+    in-out property <int> sound-index;
+    in-out property <[bool]> postpone-on;
+    in-out property <bool> only-link;
+    in-out property <bool> skip-all-day;
+    in-out property <bool> skip-declined;
+    in-out property <bool> hold-fullscreen;
+    callback postpone-toggled(int, bool);
+    in property <[string]> monitor-labels;
+    in-out property <int> monitor-index;
+    callback monitors-requested();
+    callback lead-toggled(int, bool);
+    callback changed();
+    init => { root.monitors-requested(); }
+    callback restore();
+    spacing: 20px;
+    PageTitle {
+        title: @tr("Alerts");
+        subtitle: @tr("When and where reminders appear.");
+    }
+    Card {
+        SettingRow {
+            label: @tr("Remind me before");
+            hint: @tr("Pick several to get more than one reminder.");
+            HorizontalLayout {
+                spacing: 6px;
+                for label[i] in [@tr("{}m", 1), @tr("{}m", 2), @tr("{}m", 5), @tr("{}m", 10), @tr("{}m", 30)] : Chip {
+                    text: label;
+                    controlled: true;
+                    checked: root.lead-on[i];
+                    toggled(v) => { root.lead-toggled(i, v); }
+                }
+            }
+        }
+        Divider { }
+        SettingRow {
+            label: @tr("Snooze for");
+            hint: @tr("Never goes past the final alert.");
+            Segmented {
+                options: [@tr("{} min", 1), @tr("{} min", 2), @tr("{} min", 5), @tr("{} min", 10)];
+                index <=> root.snooze-index;
+                selected(i) => { root.changed(); }
+            }
+        }
+        Divider { }
+        SettingRow {
+            label: @tr("Final alert");
+            hint: @tr("Reopens before the start unless you dismiss the event.");
+            Segmented {
+                options: [@tr("Off"), @tr("{} s", 15), @tr("{} s", 30), @tr("{} s", 60)];
+                index <=> root.final-index;
+                selected(i) => { root.changed(); }
+            }
+        }
+        Divider { }
+        SettingRow {
+            label: @tr("Postpone choices");
+            hint: @tr("Minutes from the click. Choices that end after the event disappear.");
+            HorizontalLayout {
+                spacing: 6px;
+                for label[i] in [@tr("{}m", 2), @tr("{}m", 5), @tr("{}m", 10), @tr("{}m", 15), @tr("{}m", 30)] : Chip {
+                    text: label;
+                    controlled: true;
+                    checked: root.postpone-on[i];
+                    toggled(v) => { root.postpone-toggled(i, v); }
+                }
+            }
+        }
+        Divider { }
+        SettingRow {
+            label: @tr("Show alert on");
+            Segmented {
+                options: [@tr("Primary"), @tr("All screens"), @tr("Choose")];
+                index <=> root.show-index;
+                selected(i) => {
+                    root.monitors-requested();
+                    root.changed();
+                }
+            }
+        }
+        if root.show-index == 2 : Divider { }
+        if root.show-index == 2 : SettingRow {
+            label: @tr("Screen");
+            hint: root.monitor-labels.length == 0 ? @tr("No screens found.") : @tr("Primary first, then left to right.");
+            Segmented {
+                options: root.monitor-labels;
+                index <=> root.monitor-index;
+                selected(i) => { root.changed(); }
+            }
+        }
+        Divider { }
+        StackedRow {
+            label: @tr("Popup position");
+            Segmented {
+                options: [@tr("Center"), @tr("Top left"), @tr("Top right"), @tr("Bottom left"), @tr("Bottom right")];
+                index <=> root.position-index;
+                selected(i) => { root.changed(); }
+            }
+        }
+        Divider { }
+        SettingRow {
+            label: @tr("Popup size");
+            Segmented {
+                options: [@tr("Normal"), @tr("Large"), @tr("Huge"), @tr("Random") + " xD"];
+                index <=> root.size-index;
+                selected(i) => { root.changed(); }
+            }
+        }
+        Divider { }
+        SettingRow {
+            label: @tr("Test alert");
+            hint: @tr("Shows a sample popup with the position and size above.");
+            GhostButton {
+                text: @tr("Show");
+                clicked => { root.test-alert(); }
+            }
+        }
+        Divider { }
+        StackedRow {
+            label: @tr("Sound");
+            hint: @tr("Click a sound to hear it.");
+            preferred-height: 56px + 3 * 38px + 12px;
+            ChoiceGrid {
+                options: [@tr("Chirp"), @tr("Chime"), @tr("Pulse"), @tr("Bell"), @tr("Marimba"), @tr("Harp"), @tr("Alarm"), @tr("Sonar"), @tr("Silent")];
+                index <=> root.sound-index;
+                selected(i) => { root.changed(); }
+            }
+        }
+    }
+    Card {
+        SettingRow {
+            label: @tr("Only events with a meeting link");
+            hint: @tr("Meet, Zoom, Teams and Webex links are detected.");
+            Toggle {
+                checked <=> root.only-link;
+                toggled(v) => { root.changed(); }
+            }
+        }
+        Divider { }
+        SettingRow {
+            label: @tr("Skip all-day events");
+            Toggle {
+                checked <=> root.skip-all-day;
+                toggled(v) => { root.changed(); }
+            }
+        }
+        Divider { }
+        SettingRow {
+            label: @tr("Skip declined events");
+            Toggle {
+                checked <=> root.skip-declined;
+                toggled(v) => { root.changed(); }
+            }
+        }
+        Divider { }
+        SettingRow {
+            label: @tr("Hold reminders in full screen");
+            hint: @tr("While a full-screen app or presentation is active. The final alert still shows.");
+            Toggle {
+                checked <=> root.hold-fullscreen;
+                toggled(v) => { root.changed(); }
+            }
+        }
+    }
+    HorizontalLayout {
+        GhostButton { text: @tr("Restore defaults"); clicked => { root.restore(); } }
+        Rectangle { horizontal-stretch: 1; }
+    }
+    Rectangle { vertical-stretch: 1; }
+}
+
+component QuietPage inherits VerticalLayout {
+    in-out property <bool> enabled;
+    in-out property <string> from-time;
+    in-out property <string> to-time;
+    in-out property <[bool]> days;
+    callback changed();
+    callback day-toggled(int, bool);
+    callback restore();
+    spacing: 20px;
+    PageTitle {
+        title: @tr("Quiet hours");
+        subtitle: @tr("No popups or sounds during quiet hours or on quiet days. The tray icon keeps updating.");
+    }
+    Card {
+        SettingRow {
+            label: @tr("Mute overnight");
+            hint: @tr("Applies every day, across midnight.");
+            Toggle {
+                checked <=> root.enabled;
+                toggled(v) => { root.changed(); }
+            }
+        }
+        Divider { }
+        SettingRow {
+            label: @tr("From");
+            TimeBox {
+                value <=> root.from-time;
+                edited(t) => { root.changed(); }
+            }
+        }
+        Divider { }
+        SettingRow {
+            label: @tr("Until");
+            TimeBox {
+                value <=> root.to-time;
+                edited(t) => { root.changed(); }
+            }
+        }
+    }
+    Card {
+        VerticalLayout {
+            padding-top: 14px;
+            padding-bottom: 14px;
+            spacing: 12px;
+            VerticalLayout {
+                spacing: 2px;
+                Text { text: @tr("Quiet days"); color: Theme.text; font-size: 14px; }
+                Text { text: @tr("No notifications at all on the selected days."); color: Theme.text-muted; font-size: 12px; }
+                if root.days[5] && root.days[6] && root.enabled : Text {
+                    text: @tr("Together with the overnight quiet hours, Saturday and Sunday make one continuous silence: from Friday evening to Monday morning.");
+                    color: Theme.text-muted;
+                    font-size: 12px;
+                    wrap: word-wrap;
+                }
+            }
+            HorizontalLayout {
+                spacing: 6px;
+                for label[i] in [@tr("Mon"), @tr("Tue"), @tr("Wed"), @tr("Thu"), @tr("Fri"), @tr("Sat"), @tr("Sun")] : Chip {
+                    text: label;
+                    controlled: true;
+                    checked: root.days[i];
+                    toggled(v) => { root.day-toggled(i, v); }
+                }
+                Rectangle { horizontal-stretch: 1; }
+            }
+        }
+    }
+    HorizontalLayout {
+        GhostButton { text: @tr("Restore defaults"); clicked => { root.restore(); } }
+        Rectangle { horizontal-stretch: 1; }
+    }
+    Rectangle { vertical-stretch: 1; }
+}
+
+component GeneralPage inherits VerticalLayout {
+    callback theme-changed(int);
+    callback changed();
+    in-out property <bool> start-with-windows;
+    in-out property <bool> tray-countdown;
+    in-out property <bool> privacy-mode;
+    in-out property <bool> auto-update;
+    in-out property <bool> support-reminders;
+    callback support();
+    in property <[string]> language-options;
+    in-out property <int> language-index;
+    callback language-changed(int);
+    in property <string> app-version;
+    in property <string> update-status;
+    in property <bool> update-available;
+    in property <bool> update-busy;
+    in property <string> update-notes;
+    callback check-now();
+    callback install-update();
+    callback restore();
+    spacing: 20px;
+    PageTitle {
+        title: @tr("General");
+        subtitle: @tr("App behavior and appearance.");
+    }
+    Card {
+        SettingRow {
+            label: @tr("Theme");
+            hint: @tr("System follows the Windows light or dark setting.");
+            Segmented {
+                options: [@tr("System"), @tr("Light"), @tr("Dark")];
+                index <=> Theme.mode;
+                selected(i) => { root.theme-changed(i); }
+            }
+        }
+        Divider { }
+        SettingRow {
+            label: @tr("Start with Windows");
+            Toggle {
+                checked <=> root.start-with-windows;
+                toggled(v) => { root.changed(); }
+            }
+        }
+        Divider { }
+        SettingRow {
+            label: @tr("Show time remaining on tray icon");
+            hint: @tr("Hours when far away, minutes when close.");
+            Toggle {
+                checked <=> root.tray-countdown;
+                toggled(v) => { root.changed(); }
+            }
+        }
+        Divider { }
+        SettingRow {
+            label: @tr("Privacy mode");
+            hint: @tr("Hides event titles and details in popups until you click the eye.");
+            Toggle {
+                checked <=> root.privacy-mode;
+                toggled(v) => { root.changed(); }
+            }
+        }
+        Divider { }
+        VerticalLayout {
+            padding-top: 12px;
+            padding-bottom: 14px;
+            spacing: 10px;
+            Text { text: @tr("Language"); color: Theme.text; font-size: 14px; }
+            Segmented {
+                options: root.language-options;
+                index <=> root.language-index;
+                selected(i) => { root.language-changed(i); }
+            }
+        }
+    }
+    Card {
+        SettingRow {
+            label: "OUTATIME \{root.app-version}";
+            hint: root.update-status;
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                if !root.update-busy : GhostButton { text: @tr("Check for updates"); clicked => { root.check-now(); } }
+                if root.update-available && !root.update-busy : PrimaryButton { text: @tr("Install and restart"); clicked => { root.install-update(); } }
+            }
+        }
+        Divider { }
+        SettingRow {
+            label: @tr("Check for updates automatically");
+            hint: @tr("Looks on GitHub at start and once a day. Nothing installs without your click.");
+            Toggle {
+                checked <=> root.auto-update;
+                toggled(v) => { root.changed(); }
+            }
+        }
+        if root.update-notes != "" : Divider { }
+        if root.update-notes != "" : VerticalLayout {
+            padding: 16px;
+            spacing: 8px;
+            Text { text: @tr("What's new"); color: Theme.text; font-size: 14px; font-weight: 600; }
+            Text { text: root.update-notes; color: Theme.text-dim; font-size: 13px; wrap: word-wrap; }
+        }
+    }
+    Card {
+        SettingRow {
+            label: @tr("Support Outatime");
+            hint: @tr("Free and open source. If it keeps you on time, you can buy me a coffee.");
+            HorizontalLayout {
+                alignment: end;
+                CoffeeButton { text: @tr("Buy me a coffee"); clicked => { root.support(); } }
+            }
+        }
+        Divider { }
+        SettingRow {
+            label: @tr("Remind me now and then");
+            hint: @tr("A small note near the tray after many alerts. It closes by itself after 15 seconds.");
+            Toggle {
+                checked <=> root.support-reminders;
+                toggled(v) => { root.changed(); }
+            }
+        }
+    }
+    HorizontalLayout {
+        GhostButton { text: @tr("Restore defaults"); clicked => { root.restore(); } }
+        Rectangle { horizontal-stretch: 1; }
+    }
+    Rectangle { vertical-stretch: 1; }
+}
+
+export component SettingsWindow inherits Window {
+    // The tagline changes every minute; Rust picks it.
+    in-out property <string> tagline;
+    callback tagline-tick();
+    title: root.tagline == "" ? "OUTATIME" : "OUTATIME  \u{2014}  " + root.tagline;
+    Timer {
+        interval: 60s;
+        running: true;
+        triggered => { root.tagline-tick(); }
+    }
+    // One-off account sync: 0 idle, 1 running, 2 done, 3 failed. The button stays locked for a few
+    // seconds after the result so it cannot be hammered.
+    in-out property <int> sync-id: -1;
+    in-out property <int> sync-state: 0;
+    in-out property <string> sync-email;
+    Timer {
+        interval: 4s;
+        running: root.sync-state >= 2;
+        triggered => { root.sync-state = 0; }
+    }
+    Timer {
+        interval: 45s;
+        running: root.sync-state == 1;
+        triggered => { root.sync-state = 3; }
+    }
+    icon: @image-url("../assets/icon/icon-64.png");
+    background: Theme.bg;
+    preferred-width: 880px;
+    preferred-height: 700px;
+    min-width: 760px;
+    min-height: 560px;
+
+    in property <[AccountItem]> accounts;
+    in property <[CalendarItem]> calendars;
+    in property <bool> login-pending;
+    in property <string> note;
+    in-out property <int> page: 0;
+    callback theme-changed(int);
+    in-out property <int> open-calendar-row: -1;
+    callback set-calendar-color(int, color);
+    callback custom-calendar-color(int, string);
+    callback reset-calendar-color(int);
+    callback calendar-toggled(int, bool);
+    callback add-account();
+    callback cancel-login();
+    callback reconnect-account(int);
+    callback remove-account(int);
+    callback sync-account(int);
+    callback general-changed();
+    in-out property <[bool]> lead-on;
+    in-out property <int> snooze-index: 1;
+    in-out property <int> final-index: 2;
+    in-out property <int> show-index;
+    in-out property <int> position-index;
+    in-out property <int> size-index;
+    in-out property <int> sound-index;
+    in-out property <[bool]> postpone-on;
+    in-out property <bool> only-link;
+    in-out property <bool> skip-all-day: true;
+    in-out property <bool> skip-declined: true;
+    in-out property <bool> hold-fullscreen;
+    callback postpone-toggled(int, bool);
+    callback calendar-lead-toggled(int, int, bool);
+    callback calendar-lead-reset(int);
+    in property <[string]> monitor-labels;
+    in-out property <int> monitor-index;
+    callback monitors-requested();
+    callback lead-toggled(int, bool);
+    callback alerts-changed();
+    callback restore-alerts();
+    callback test-alert();
+    in-out property <bool> quiet-enabled: true;
+    in-out property <string> quiet-from: "19:00";
+    in-out property <string> quiet-to: "08:00";
+    in-out property <[bool]> quiet-days;
+    callback quiet-changed();
+    callback quiet-day-toggled(int, bool);
+    callback restore-quiet();
+    callback restore-general();
+    in-out property <bool> privacy-mode;
+    in-out property <bool> start-with-windows;
+    in-out property <bool> tray-countdown;
+    in-out property <bool> auto-update;
+    in-out property <bool> support-reminders: true;
+    callback open-support();
+    in property <[string]> language-options;
+    in-out property <int> language-index;
+    callback language-changed(int);
+    in property <string> app-version;
+    in property <string> update-status;
+    in property <bool> update-available;
+    in property <bool> update-busy;
+    in property <string> update-notes;
+    callback check-updates-now();
+    callback install-update();
+    // Tells Rust when the light/dark look changes, so the title bar can follow it.
+    out property <bool> dark-now: Theme.dark;
+    callback dark-changed(bool);
+    changed dark-now => { root.dark-changed(root.dark-now); }
+
+    HorizontalLayout {
+        Rectangle {
+            width: 210px;
+            background: Theme.surface;
+            VerticalLayout {
+                padding: 20px;
+                padding-top: 26px;
+                spacing: 4px;
+                HorizontalLayout {
+                    spacing: 10px;
+                    VerticalLayout {
+                        alignment: center;
+                        Image { source: @image-url("../assets/icon/icon-48.png"); width: 30px; height: 30px; }
+                    }
+                    Text {
+                        text: "OUTATIME";
+                        color: Theme.text;
+                        font-size: 17px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                    }
+                }
+                Rectangle { height: 22px; }
+                NavItem { label: @tr("Accounts"); active: root.page == 0; clicked => { root.page = 0; } }
+                NavItem { label: @tr("Calendars"); active: root.page == 1; clicked => { root.page = 1; } }
+                NavItem { label: @tr("Alerts"); active: root.page == 2; clicked => { root.page = 2; } }
+                NavItem { label: @tr("Quiet hours"); active: root.page == 3; clicked => { root.page = 3; } }
+                NavItem { label: root.update-available ? @tr("General") + "  \u{2022}" : @tr("General"); active: root.page == 4; clicked => { root.page = 4; } }
+                Rectangle { vertical-stretch: 1; }
+            }
+        }
+        Rectangle { width: 1px; background: Theme.border; }
+        Rectangle {
+            horizontal-stretch: 1;
+            fl := Flickable {
+                content-height: max(content.preferred-height, self.height);
+                content := VerticalLayout {
+                width: parent.width;
+                padding: 32px;
+                if root.page == 0 : AccountsPage {
+                    accounts: root.accounts;
+                    sync-id: root.sync-id;
+                    sync-state: root.sync-state;
+                    login-pending: root.login-pending;
+                    note: root.note;
+                    add => { root.add-account(); }
+                    cancel-login => { root.cancel-login(); }
+                    reconnect(i) => { root.reconnect-account(i); }
+                    remove(i) => { root.remove-account(i); }
+                    sync-account(i) => {
+                        root.sync-id = root.accounts[i].id;
+                        root.sync-email = root.accounts[i].email;
+                        root.sync-state = 1;
+                        root.sync-account(i);
+                    }
+                }
+                if root.page == 1 : CalendarsPage {
+                    open-row <=> root.open-calendar-row;
+                    calendars: root.calendars;
+                    global-lead-on: root.lead-on;
+                    lead-toggled(i, j, v) => { root.calendar-lead-toggled(i, j, v); }
+                    lead-reset(i) => { root.calendar-lead-reset(i); }
+                    set-color(i, c) => { root.set-calendar-color(i, c); }
+                    custom-color(i, t) => { root.custom-calendar-color(i, t); }
+                    reset-color(i) => { root.reset-calendar-color(i); }
+                    toggled(i, v) => { root.calendar-toggled(i, v); }
+                }
+                if root.page == 2 : AlertsPage {
+                    lead-on <=> root.lead-on;
+                    snooze-index <=> root.snooze-index;
+                    final-index <=> root.final-index;
+                    show-index <=> root.show-index;
+                    position-index <=> root.position-index;
+                    size-index <=> root.size-index;
+                    test-alert => { root.test-alert(); }
+                    sound-index <=> root.sound-index;
+                    postpone-on <=> root.postpone-on;
+                    only-link <=> root.only-link;
+                    skip-all-day <=> root.skip-all-day;
+                    skip-declined <=> root.skip-declined;
+                    hold-fullscreen <=> root.hold-fullscreen;
+                    postpone-toggled(i, v) => { root.postpone-toggled(i, v); }
+                    monitor-labels: root.monitor-labels;
+                    monitor-index <=> root.monitor-index;
+                    monitors-requested => { root.monitors-requested(); }
+                    lead-toggled(i, v) => { root.lead-toggled(i, v); }
+                    changed => { root.alerts-changed(); }
+                    restore => { root.restore-alerts(); }
+                }
+                if root.page == 3 : QuietPage {
+                    enabled <=> root.quiet-enabled;
+                    from-time <=> root.quiet-from;
+                    to-time <=> root.quiet-to;
+                    days <=> root.quiet-days;
+                    changed => { root.quiet-changed(); }
+                    day-toggled(i, v) => { root.quiet-day-toggled(i, v); }
+                    restore => { root.restore-quiet(); }
+                }
+                if root.page == 4 : GeneralPage {
+                    start-with-windows <=> root.start-with-windows;
+                    tray-countdown <=> root.tray-countdown;
+                    privacy-mode <=> root.privacy-mode;
+                    auto-update <=> root.auto-update;
+                    support-reminders <=> root.support-reminders;
+                    support => { root.open-support(); }
+                    language-options: root.language-options;
+                    language-index <=> root.language-index;
+                    language-changed(i) => { root.language-changed(i); }
+                    app-version: root.app-version;
+                    update-status: root.update-status;
+                    update-available: root.update-available;
+                    update-busy: root.update-busy;
+                    update-notes: root.update-notes;
+                    check-now => { root.check-updates-now(); }
+                    install-update => { root.install-update(); }
+                    theme-changed(i) => { root.theme-changed(i); }
+                    changed => { root.general-changed(); }
+                    restore => { root.restore-general(); }
+                }
+                }
+            }
+            // Scrollbar: shown only when the page is taller than the window. Drag the thumb, or click
+            // the track to jump there. The wheel scrolls the page itself.
+            Rectangle {
+                visible: fl.content-height > fl.height + 1px;
+                x: parent.width - 14px;
+                y: 0;
+                width: 14px;
+                height: parent.height;
+                property <length> thumb-h: min(max(self.height * self.height / fl.content-height, 36px), self.height);
+                property <length> travel: self.height - self.thumb-h;
+                property <length> range: fl.content-height - fl.height;
+                property <length> thumb-y: self.range > 0px ? self.travel * min(max(-fl.content-y / self.range, 0), 1) : 0px;
+                property <length> grab: 0px;
+                Rectangle {
+                    x: parent.width - self.width - 3px;
+                    y: parent.thumb-y;
+                    width: (bar.has-hover || bar.pressed) ? 8px : 4px;
+                    height: parent.thumb-h;
+                    border-radius: self.width / 2;
+                    background: bar.pressed ? Theme.text-muted : bar.has-hover ? Theme.text-muted.with-alpha(0.7) : Theme.border-strong;
+                    animate width { duration: 100ms; }
+                }
+                bar := TouchArea {
+                    mouse-cursor: pointer;
+                    pointer-event(e) => {
+                        if e.kind == PointerEventKind.down && e.button == PointerEventButton.left {
+                            if self.mouse-y >= parent.thumb-y && self.mouse-y <= parent.thumb-y + parent.thumb-h {
+                                parent.grab = self.mouse-y - parent.thumb-y;
+                            } else {
+                                parent.grab = parent.thumb-h / 2;
+                                fl.content-y = -parent.range * min(max((self.mouse-y - parent.grab) / parent.travel, 0), 1);
+                            }
+                        }
+                    }
+                    moved => {
+                        if self.pressed && parent.travel > 0px {
+                            fl.content-y = -parent.range * min(max((self.mouse-y - parent.grab) / parent.travel, 0), 1);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Result of an account sync.
+    Rectangle {
+        visible: root.sync-state >= 2;
+        width: min(toast-lay.preferred-width + 32px, root.width - 40px);
+        height: 40px;
+        x: (root.width - self.width) / 2;
+        y: root.height - 64px;
+        border-radius: 8px;
+        background: Theme.text;
+        toast-lay := HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 16px;
+            spacing: 10px;
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 8px;
+                    height: 8px;
+                    border-radius: 4px;
+                    background: root.sync-state == 2 ? Theme.success : Theme.accent;
+                }
+            }
+            Text {
+                text: root.sync-state == 2 ? @tr("{} is up to date", root.sync-email) : @tr("Could not sync {}", root.sync-email);
+                color: Theme.bg;
+                font-size: 13px;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+    }
+}

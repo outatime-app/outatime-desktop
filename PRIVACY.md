@@ -1,0 +1,42 @@
+# Outatime privacy policy
+
+Outatime is a Windows desktop app that shows alerts before your calendar events.
+
+## What the app accesses
+
+When you sign in with Google, Outatime asks for read-only access to your calendars
+(`calendar.readonly`) and for your email address (`openid`, `email`). It reads your calendar
+list and your events, including titles, times, locations, descriptions, attendees and meeting
+links. It never creates, changes or deletes anything in your calendars.
+
+## Where the data goes
+
+All data stays on your computer.
+
+- Calendar data is cached in a local database in `%APPDATA%\Outatime`.
+- The sign-in token is stored in the Windows Credential Manager.
+- Outatime has no server. Your data is not sent to the developer or to any third party, and
+  the app contains no analytics or advertising.
+- The app talks to Google's APIs (`googleapis.com`, `accounts.google.com`) and, to look for
+  updates, to the GitHub releases of this project (`api.github.com`, `github.com`). The update
+  check sends no personal data and can be turned off in Settings, General.
+- A link to a donation page can open in your browser, only when you click it.
+
+## Google API Services User Data Policy
+
+Outatime's use and transfer of information received from Google APIs adheres to the
+[Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy),
+including the Limited Use requirements.
+
+## Your control
+
+- Remove an account in the app (Settings, Accounts, Remove) to delete its sign-in token and its
+  cached data from your computer.
+- You can revoke Outatime's access at any time at https://myaccount.google.com/permissions.
+- Uninstalling the app and deleting `%APPDATA%\Outatime` removes everything it stored.
+
+## Contact
+
+Questions about this policy: open an issue in the project's GitHub repository.
+
+_Last updated: 10 December 2026._

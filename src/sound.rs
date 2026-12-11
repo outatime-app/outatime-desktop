@@ -1,0 +1,200 @@
+//! Alert sounds. The tones are generated here (no audio files to ship) and played from memory.
+
+use std::sync::OnceLock;
+
+use crate::config::Sound;
+
+const RATE: u32 = 22_050;
+
+/// A sine tone with a fast attack and an exponential decay, as 16-bit samples. `bright` adds a
+/// soft second harmonic (a bell-like color).
+fn tone(freq: f32, secs: f32, volume: f32, bright: bool) -> Vec<i16> {
+    let n = (RATE as f32 * secs) as usize;
+    (0..n)
+        .map(|i| {
+            let t = i as f32 / RATE as f32;
+            let attack = (t / 0.005).min(1.0);
+            let decay = (-4.0 * t / secs).exp();
+            let phase = t * freq * std::f32::consts::TAU;
+            let wave = if bright { phase.sin() + 0.3 * (phase * 2.0).sin() } else { phase.sin() };
+            (wave * attack * decay * volume * f32::from(i16::MAX)) as i16
+        })
+        .collect()
+}
+
+/// A tone that glides from `from` to `to` Hz, with a quick attack and release.
+fn sweep(from: f32, to: f32, secs: f32, volume: f32) -> Vec<i16> {
+    let n = (RATE as f32 * secs) as usize;
+    let mut phase = 0.0f32;
+    (0..n)
+        .map(|i| {
+            let t = i as f32 / n as f32;
+            phase += (from + (to - from) * t) * std::f32::consts::TAU / RATE as f32;
+            let env = (t / 0.08).min(1.0) * ((1.0 - t) / 0.3).min(1.0);
+            (phase.sin() * env * volume * f32::from(i16::MAX)) as i16
+        })
+        .collect()
+}
+
+/// A struck bell: partials that are not whole multiples of the base note, higher ones dying first.
+fn bell(freq: f32, secs: f32, volume: f32) -> Vec<i16> {
+    let n = (RATE as f32 * secs) as usize;
+    const PARTIALS: [(f32, f32, f32); 4] = [(1.0, 1.0, 1.0), (2.76, 0.5, 1.8), (5.4, 0.25, 3.0), (8.93, 0.12, 4.5)];
+    (0..n)
+        .map(|i| {
+            let t = i as f32 / RATE as f32;
+            let attack = (t / 0.003).min(1.0);
+            let wave: f32 = PARTIALS.iter().map(|&(m, a, d)| a * (-d * 2.2 * t / secs * 2.0).exp() * (t * freq * m * std::f32::consts::TAU).sin()).sum();
+            (wave * attack * volume * f32::from(i16::MAX)) as i16
+        })
+        .collect()
+}
+
+fn silence(secs: f32) -> Vec<i16> {
+    vec![0; (RATE as f32 * secs) as usize]
+}
+
+/// Parts played together, each starting at its offset in seconds.
+fn mix(parts: &[(f32, Vec<i16>)]) -> Vec<i16> {
+    let len = parts.iter().map(|(at, s)| (*at * RATE as f32) as usize + s.len()).max().unwrap_or(0);
+    let mut out = vec![0i32; len];
+    for (at, s) in parts {
+        let start = (*at * RATE as f32) as usize;
+        for (i, v) in s.iter().enumerate() {
+            out[start + i] += i32::from(*v);
+        }
+    }
+    out.into_iter().map(|v| v.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16).collect()
+}
+
+/// Samples for a sound; None for `Silent`. Every sound lasts two to three seconds.
+pub fn samples(kind: Sound) -> Option<Vec<i16>> {
+    match kind {
+        // Three bell notes, rising, left to ring out.
+        Sound::Chime => Some(mix(&[(0.0, tone(659.3, 1.9, 0.3, true)), (0.45, tone(784.0, 1.9, 0.3, true)), (0.9, tone(987.8, 1.8, 0.3, true))])),
+        // Three groups of three short beeps.
+        Sound::Pulse => {
+            let beeps = [tone(523.3, 0.11, 0.45, false), silence(0.07), tone(523.3, 0.11, 0.45, false), silence(0.07), tone(523.3, 0.11, 0.45, false)].concat();
+            Some([beeps.clone(), silence(0.5), beeps.clone(), silence(0.5), beeps].concat())
+        }
+        // Two deep bell strikes.
+        Sound::Bell => Some(mix(&[(0.0, bell(523.3, 2.2, 0.3)), (1.3, bell(392.0, 1.6, 0.3))])),
+        // A rising little melody, played twice: short woody notes.
+        Sound::Marimba => {
+            let run = |at: f32| [523.3, 659.3, 784.0, 1046.5].iter().enumerate().map(|(i, &f)| (at + i as f32 * 0.22, tone(f, 0.45, 0.4, true))).collect::<Vec<_>>();
+            let mut parts = run(0.0);
+            parts.extend(run(1.5));
+            Some(mix(&parts))
+        }
+        // A fast arpeggio up, and another down, each note ringing.
+        Sound::Harp => {
+            let up = [392.0, 493.9, 587.3, 784.0, 987.8, 1174.7];
+            let mut parts: Vec<(f32, Vec<i16>)> = up.iter().enumerate().map(|(i, &f)| (i as f32 * 0.12, tone(f, 1.3, 0.22, true))).collect();
+            parts.extend(up.iter().rev().enumerate().map(|(i, &f)| (1.2 + i as f32 * 0.12, tone(f, 1.3, 0.22, true))));
+            Some(mix(&parts))
+        }
+        // Two alternating tones, like an old alarm clock.
+        Sound::Alarm => {
+            let hi = tone(880.0, 0.2, 0.4, true);
+            let lo = tone(660.0, 0.2, 0.4, true);
+            Some((0..6).flat_map(|_| [hi.clone(), silence(0.05), lo.clone(), silence(0.05)].concat()).collect::<Vec<_>>())
+        }
+        // A sonar ping, three times.
+        Sound::Sonar => Some(mix(&[(0.0, tone(1046.5, 1.1, 0.35, false)), (0.95, tone(1046.5, 1.1, 0.35, false)), (1.9, tone(1046.5, 1.1, 0.35, false))])),
+        // Two groups of four little bird chirps.
+        Sound::Chirp => {
+            let chirp = [sweep(1500.0, 2700.0, 0.13, 0.32), silence(0.07)].concat();
+            let group = [chirp.clone(), chirp.clone(), chirp.clone(), chirp].concat();
+            Some([group.clone(), silence(0.6), group].concat())
+        }
+        Sound::Silent => None,
+    }
+}
+
+/// A mono 16-bit PCM WAV file.
+pub fn wav(samples: &[i16]) -> Vec<u8> {
+    let data_len = (samples.len() * 2) as u32;
+    let mut out = Vec::with_capacity(44 + data_len as usize);
+    out.extend_from_slice(b"RIFF");
+    out.extend_from_slice(&(36 + data_len).to_le_bytes());
+    out.extend_from_slice(b"WAVEfmt ");
+    out.extend_from_slice(&16u32.to_le_bytes());
+    out.extend_from_slice(&1u16.to_le_bytes()); // PCM
+    out.extend_from_slice(&1u16.to_le_bytes()); // mono
+    out.extend_from_slice(&RATE.to_le_bytes());
+    out.extend_from_slice(&(RATE * 2).to_le_bytes());
+    out.extend_from_slice(&2u16.to_le_bytes());
+    out.extend_from_slice(&16u16.to_le_bytes());
+    out.extend_from_slice(b"data");
+    out.extend_from_slice(&data_len.to_le_bytes());
+    for s in samples {
+        out.extend_from_slice(&s.to_le_bytes());
+    }
+    out
+}
+
+/// The WAV bytes stay alive for the whole run: Windows reads them while playing in the background.
+fn cached(kind: Sound) -> Option<&'static [u8]> {
+    static CACHE: [OnceLock<Vec<u8>>; Sound::ALL.len()] = [const { OnceLock::new() }; Sound::ALL.len()];
+    if kind == Sound::Silent {
+        return None;
+    }
+    let cell = &CACHE[kind.index() as usize];
+    Some(cell.get_or_init(|| wav(&samples(kind).unwrap_or_default())).as_slice())
+}
+
+/// Stop whatever sound is playing.
+pub fn stop() {
+    use windows_sys::Win32::Media::Audio::PlaySoundW;
+    // SAFETY: a null sound name stops the current playback.
+    unsafe { PlaySoundW(std::ptr::null(), std::ptr::null_mut(), 0) };
+}
+
+/// Play a sound in the background, at once replacing any sound still playing. `Silent` just stops.
+pub fn play(kind: Sound) {
+    use windows_sys::Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_MEMORY, SND_NODEFAULT};
+    let Some(bytes) = cached(kind) else {
+        stop();
+        return;
+    };
+    // SAFETY: `bytes` is a complete WAV file kept in a static cache, so it outlives the playback.
+    let ok = unsafe { PlaySoundW(bytes.as_ptr().cast(), std::ptr::null_mut(), SND_MEMORY | SND_ASYNC | SND_NODEFAULT) };
+    if ok == 0 {
+        tracing::warn!("cannot play sound {kind:?}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn known_sounds_have_audio_and_silent_has_none() {
+        assert!(samples(Sound::Chime).is_some_and(|s| s.len() as f32 / RATE as f32 >= 2.5));
+        for kind in Sound::ALL.into_iter().filter(|&k| k != Sound::Silent) {
+            let secs = samples(kind).map_or(0.0, |s| s.len() as f32 / RATE as f32);
+            assert!((2.0..=3.5).contains(&secs), "{kind:?} lasts {secs} s");
+            assert!(samples(kind).is_some_and(|s| s.iter().any(|v| v.abs() > 3000)), "{kind:?} is audible");
+        }
+        assert!(samples(Sound::Silent).is_none());
+    }
+
+    #[test]
+    fn tones_are_audible_and_not_clipped() {
+        let s = samples(Sound::Chime).unwrap();
+        let peak = s.iter().map(|v| v.unsigned_abs()).max().unwrap();
+        assert!(peak > 5_000 && peak < 30_000, "peak {peak}");
+        // Fades out instead of ending with a click.
+        assert!(s[s.len() - 1].unsigned_abs() < 500);
+    }
+
+    #[test]
+    fn wav_header_is_consistent() {
+        let w = wav(&[1, -1, 2, -2]);
+        assert_eq!(&w[0..4], b"RIFF");
+        assert_eq!(&w[8..16], b"WAVEfmt ");
+        assert_eq!(u32::from_le_bytes(w[4..8].try_into().unwrap()) as usize, w.len() - 8);
+        assert_eq!(u32::from_le_bytes(w[40..44].try_into().unwrap()), 8);
+        assert_eq!(w.len(), 44 + 8);
+    }
+}

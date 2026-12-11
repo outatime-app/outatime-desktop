@@ -1,0 +1,668 @@
+import { Theme, Zoom } from "theme.slint";
+
+export struct AttendeeItem {
+    name: string,
+    // 0 no reply, 1 accepted, 2 declined, 3 maybe
+    status: int,
+    status-text: string,
+}
+
+export struct EventItem {
+    start: string,
+    end: string,
+    duration: string,
+    title: string,
+    calendar: string,
+    tone: color,
+    link: string,
+    live: bool,
+    // Shown in the expandable details.
+    location: string,
+    description: string,
+    organizer: string,
+    attendees: [AttendeeItem],
+    more-attendees: int,
+}
+
+export struct CalendarItem {
+    id: int,
+    name: string,
+    account: string,
+    tone: color,
+    enabled: bool,
+    lead: string,
+    // The calendar has its own reminder times (`leads`, one flag per choice); otherwise the global ones apply.
+    custom-lead: bool,
+    leads: [bool],
+}
+
+export struct AccountItem {
+    id: int,
+    email: string,
+    provider: string,
+    status: string,
+    needs-reauth: bool,
+}
+
+export component Dot inherits Rectangle {
+    in property <color> tone: Theme.text-muted;
+    width: 8px * Zoom.factor;
+    height: 8px * Zoom.factor;
+    border-radius: 4px * Zoom.factor;
+    background: root.tone;
+}
+
+export component Divider inherits Rectangle {
+    height: 1px;
+    background: Theme.border;
+}
+
+// Logo of a meeting service: "Meet", "Teams", "Zoom", "Webex" (official artwork in assets/logos);
+// anything else gets a link arrow.
+export component LinkLogo inherits Rectangle {
+    in property <string> kind;
+    in property <length> size: 18px * Zoom.factor;
+    in property <color> tone: Theme.text-dim;
+    width: root.size;
+    height: root.size;
+    if root.kind == "Meet" : Image { width: parent.width; height: parent.height; source: @image-url("../assets/logos/meet.svg"); image-fit: contain; }
+    if root.kind == "Teams" : Image { width: parent.width; height: parent.height; source: @image-url("../assets/logos/teams.svg"); image-fit: contain; }
+    if root.kind == "Zoom" : Image { width: parent.width; height: parent.height; source: @image-url("../assets/logos/zoom.svg"); image-fit: contain; }
+    if root.kind == "Webex" : Image { width: parent.width; height: parent.height; source: @image-url("../assets/logos/webex.svg"); image-fit: contain; }
+    if root.kind != "Meet" && root.kind != "Teams" && root.kind != "Zoom" && root.kind != "Webex" : Text {
+        width: parent.width;
+        height: parent.height;
+        text: "\u{2197}";
+        color: root.tone;
+        font-size: root.size * 0.9;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+// The yellow "Buy me a coffee" button, in the colors of the official badge (same in light and dark).
+export component CoffeeButton inherits Rectangle {
+    in property <string> text;
+    callback clicked();
+    height: 34px;
+    preferred-width: lay.preferred-width;
+    min-width: lay.min-width;
+    border-radius: 8px;
+    background: ta.pressed ? #e6c800 : ta.has-hover ? #f5d400 : #ffdd00;
+    animate background { duration: 120ms; }
+    lay := HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 8px;
+        alignment: center;
+        VerticalLayout {
+            alignment: center;
+            Path {
+                width: 18px;
+                height: 18px;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                stroke: #000000;
+                stroke-width: 1.8px;
+                stroke-line-cap: round;
+                stroke-line-join: round;
+                commands: "M4 10h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z M17 11h1.5a2.5 2.5 0 0 1 0 5H17 M8 3v3 M12 3v3";
+            }
+        }
+        Text {
+            text: root.text;
+            color: #000000;
+            font-size: 13px;
+            font-weight: 500;
+            vertical-alignment: center;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component PrimaryButton inherits Rectangle {
+    in property <string> text;
+    in property <color> fill: Theme.primary;
+    in property <color> on-fill: Theme.on-primary;
+    // Meeting service ("Meet", "Teams", ...) whose logo is shown before the text.
+    in property <string> icon-kind;
+    callback clicked();
+    height: 40px * Zoom.factor;
+    preferred-width: lay.preferred-width;
+    min-width: lay.min-width;
+    border-radius: 6px * Zoom.factor;
+    background: ta.pressed ? root.fill.mix(Theme.bg, 0.72) : ta.has-hover ? root.fill.mix(Theme.bg, 0.88) : root.fill;
+    animate background { duration: 120ms; }
+    lay := HorizontalLayout {
+        padding-left: 18px * Zoom.factor;
+        padding-right: 18px * Zoom.factor;
+        spacing: 10px * Zoom.factor;
+        alignment: center;
+        if root.icon-kind != "" : VerticalLayout { alignment: center; LinkLogo { kind: root.icon-kind; size: 20px * Zoom.factor; } }
+        Text {
+            text: root.text;
+            color: root.on-fill;
+            font-size: 14px * Zoom.factor;
+            font-weight: 500;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Small line icon for buttons: "snooze", "postpone", "close", "dismiss", "check".
+export component ButtonIcon inherits Rectangle {
+    in property <string> name;
+    in property <color> tone: Theme.text;
+    width: 16px * Zoom.factor;
+    height: 16px * Zoom.factor;
+    if root.name == "snooze" : Path { width: parent.width; height: parent.height; viewbox-width: 24; viewbox-height: 24;
+        stroke: root.tone; stroke-width: 1.8px * Zoom.factor; stroke-line-cap: round; stroke-line-join: round;
+        commands: "M3.5 11h9l-9 10h9"; }
+    if root.name == "snooze" : Path { width: parent.width; height: parent.height; viewbox-width: 24; viewbox-height: 24;
+        stroke: root.tone; stroke-width: 1.8px * Zoom.factor; stroke-line-cap: round; stroke-line-join: round;
+        commands: "M14.5 3h6l-6 7h6"; }
+    if root.name == "postpone" : Path { width: parent.width; height: parent.height; viewbox-width: 24; viewbox-height: 24;
+        stroke: root.tone; stroke-width: 1.7px * Zoom.factor; stroke-line-cap: round; stroke-line-join: round;
+        commands: "M3 5v14l8 -7z"; }
+    if root.name == "postpone" : Path { width: parent.width; height: parent.height; viewbox-width: 24; viewbox-height: 24;
+        stroke: root.tone; stroke-width: 1.7px * Zoom.factor; stroke-line-cap: round; stroke-line-join: round;
+        commands: "M14 5v14l8 -7z"; }
+    if root.name == "close" : Path { width: parent.width; height: parent.height; viewbox-width: 24; viewbox-height: 24;
+        stroke: root.tone; stroke-width: 1.7px * Zoom.factor; stroke-line-cap: round; stroke-line-join: round;
+        commands: "M18 6l-12 12"; }
+    if root.name == "close" : Path { width: parent.width; height: parent.height; viewbox-width: 24; viewbox-height: 24;
+        stroke: root.tone; stroke-width: 1.7px * Zoom.factor; stroke-line-cap: round; stroke-line-join: round;
+        commands: "M6 6l12 12"; }
+    if root.name == "dismiss" : Path { width: parent.width; height: parent.height; viewbox-width: 24; viewbox-height: 24;
+        stroke: root.tone; stroke-width: 1.7px * Zoom.factor; stroke-line-cap: round; stroke-line-join: round;
+        commands: "M10 5a2 2 0 0 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6"; }
+    if root.name == "dismiss" : Path { width: parent.width; height: parent.height; viewbox-width: 24; viewbox-height: 24;
+        stroke: root.tone; stroke-width: 1.7px * Zoom.factor; stroke-line-cap: round; stroke-line-join: round;
+        commands: "M9 17v1a3 3 0 0 0 6 0v-1"; }
+    if root.name == "dismiss" : Path { width: parent.width; height: parent.height; viewbox-width: 24; viewbox-height: 24;
+        stroke: root.tone; stroke-width: 1.7px * Zoom.factor; stroke-line-cap: round; stroke-line-join: round;
+        commands: "M3 3l18 18"; }
+    if root.name == "check" : Path { width: parent.width; height: parent.height; viewbox-width: 24; viewbox-height: 24;
+        stroke: root.tone; stroke-width: 1.7px * Zoom.factor; stroke-line-cap: round; stroke-line-join: round;
+        commands: "M5 12l5 5l10 -10"; }
+}
+
+export component GhostButton inherits Rectangle {
+    in property <string> text;
+    // Line icon shown before the text (see ButtonIcon); empty for none.
+    in property <string> icon;
+    in property <color> tone: Theme.text;
+    in property <bool> enabled: true;
+    in property <brush> fill: transparent;
+    in property <color> edge: Theme.border-strong;
+    callback clicked();
+    height: 34px * Zoom.factor;
+    preferred-width: lay.preferred-width;
+    min-width: lay.min-width;
+    border-radius: 6px * Zoom.factor;
+    border-width: 1px * Zoom.factor;
+    border-color: root.edge;
+    background: root.fill != transparent ? root.fill : !root.enabled ? transparent : ta.pressed ? Theme.surface-2 : ta.has-hover ? Theme.surface : transparent;
+    opacity: root.enabled ? 1 : 0.55;
+    animate background { duration: 120ms; }
+    lay := HorizontalLayout {
+        padding-left: (root.icon != "" ? 6px : 12px) * Zoom.factor;
+        padding-right: (root.icon != "" ? 6px : 12px) * Zoom.factor;
+        spacing: 4px * Zoom.factor;
+        alignment: center;
+        if root.icon != "" : VerticalLayout {
+            alignment: center;
+            ButtonIcon { name: root.icon; tone: root.tone; }
+        }
+        Text {
+            text: root.text;
+            color: root.tone;
+            font-size: 13px * Zoom.factor;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component Chip inherits Rectangle {
+    in property <string> text;
+    in-out property <bool> checked;
+    // When controlled, a click only reports the wanted state; the owner updates `checked`.
+    in property <bool> controlled: false;
+    callback toggled(bool);
+    height: 30px;
+    preferred-width: lay.preferred-width;
+    min-width: lay.min-width;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: root.checked ? Theme.text : Theme.border-strong;
+    background: root.checked ? Theme.selected : (ta.has-hover ? Theme.surface : transparent);
+    lay := HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        Text {
+            text: root.text;
+            color: root.checked ? Theme.text : Theme.text-dim;
+            font-size: 13px;
+            font-weight: root.checked ? 500 : 400;
+            vertical-alignment: center;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            if (root.controlled) {
+                root.toggled(!root.checked);
+            } else {
+                root.checked = !root.checked;
+                root.toggled(root.checked);
+            }
+        }
+    }
+}
+
+export component Toggle inherits Rectangle {
+    in-out property <bool> checked;
+    callback toggled(bool);
+    width: 38px;
+    height: 22px;
+    border-radius: 11px;
+    background: root.checked ? Theme.primary : Theme.border-strong;
+    animate background { duration: 140ms; }
+    Rectangle {
+        x: root.checked ? root.width - self.width - 3px : 3px;
+        y: 3px;
+        width: 16px;
+        height: 16px;
+        border-radius: 8px;
+        background: root.checked ? Theme.on-primary : Theme.bg;
+        animate x { duration: 140ms; easing: ease-out; }
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.checked = !root.checked;
+            root.toggled(root.checked);
+        }
+    }
+}
+
+export component Segmented inherits Rectangle {
+    in property <[string]> options;
+    in-out property <int> index;
+    // For a choice split over several rows: this row shows items `offset`, `offset + 1`, ...
+    in property <int> offset: 0;
+    callback selected(int);
+    height: 34px;
+    preferred-width: lay.preferred-width;
+    min-width: lay.min-width;
+    border-radius: 7px;
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: Theme.border;
+    lay := HorizontalLayout {
+        padding: 3px;
+        spacing: 2px;
+        for opt[i] in root.options : Rectangle {
+            border-radius: 5px;
+            background: root.index == i + root.offset ? Theme.bg : (seg-ta.has-hover ? Theme.surface-2 : transparent);
+            border-width: root.index == i + root.offset ? 1px : 0px;
+            border-color: Theme.border-strong;
+            preferred-width: seg-l.preferred-width + 26px;
+            seg-l := HorizontalLayout {
+                alignment: center;
+                spacing: 6px;
+                seg-t := Text {
+                    text: opt;
+                    color: root.index == i + root.offset ? Theme.text : Theme.text-dim;
+                    font-size: 13px;
+                    font-weight: root.index == i + root.offset ? 500 : 400;
+                    vertical-alignment: center;
+                }
+            }
+            seg-ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.index = i + root.offset;
+                    root.selected(i + root.offset);
+                }
+            }
+        }
+    }
+}
+
+// Pick one of several options laid out in a grid of `columns` columns.
+export component ChoiceGrid inherits Rectangle {
+    in property <[string]> options;
+    in-out property <int> index;
+    in property <int> columns: 3;
+    callback selected(int);
+    preferred-height: (Math.ceil(root.options.length / root.columns) * 38px);
+    preferred-width: 462px;
+    for opt[i] in root.options : Rectangle {
+        x: Math.mod(i, root.columns) * (root.width / root.columns);
+        y: Math.floor(i / root.columns) * 38px;
+        width: root.width / root.columns - 6px;
+        height: 32px;
+        border-radius: 6px;
+        background: root.index == i ? Theme.bg : (cg-ta.has-hover ? Theme.surface-2 : Theme.surface);
+        border-width: 1px;
+        border-color: root.index == i ? Theme.border-strong : Theme.border;
+        Text {
+            text: opt;
+            color: root.index == i ? Theme.text : Theme.text-dim;
+            font-size: 13px;
+            font-weight: root.index == i ? 500 : 400;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        cg-ta := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                root.index = i;
+                root.selected(i);
+            }
+        }
+    }
+}
+
+export component Card inherits Rectangle {
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: Theme.border;
+    border-radius: 10px;
+    preferred-height: card-lay.preferred-height;
+    card-lay := VerticalLayout {
+        padding: 18px;
+        padding-top: 8px;
+        padding-bottom: 8px;
+        @children
+    }
+}
+
+export component SettingRow inherits Rectangle {
+    in property <string> label;
+    in property <string> hint;
+    min-height: 56px;
+    preferred-height: 60px;
+    HorizontalLayout {
+        spacing: 16px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            Text {
+                text: root.label;
+                color: Theme.text;
+                font-size: 14px;
+            }
+            if root.hint != "" : Text {
+                text: root.hint;
+                color: Theme.text-muted;
+                font-size: 12px;
+                wrap: word-wrap;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+            @children
+        }
+    }
+}
+
+/// A setting whose control is wide: the label sits above it instead of beside it.
+export component StackedRow inherits Rectangle {
+    in property <string> label;
+    in property <string> hint;
+    min-height: 56px;
+    preferred-height: 92px;
+    VerticalLayout {
+        alignment: center;
+        spacing: 8px;
+        VerticalLayout {
+            spacing: 2px;
+            Text {
+                text: root.label;
+                color: Theme.text;
+                font-size: 14px;
+            }
+            if root.hint != "" : Text {
+                text: root.hint;
+                color: Theme.text-muted;
+                font-size: 12px;
+                wrap: word-wrap;
+            }
+        }
+        HorizontalLayout {
+            Rectangle { horizontal-stretch: 1; }
+            @children
+        }
+    }
+}
+
+export component ProgressBar inherits Rectangle {
+    in property <float> value: 0.5;
+    in property <color> tone: Theme.accent;
+    in property <length> thickness: 4px * Zoom.factor;
+    height: root.thickness;
+    border-radius: root.thickness / 2;
+    background: Theme.border;
+    Rectangle {
+        x: 0;
+        height: parent.height;
+        width: parent.width * Math.clamp(root.value, 0, 1);
+        border-radius: parent.border-radius;
+        background: root.tone;
+    }
+}
+
+/// Shows or hides details in privacy mode. `shown` is true while the details are visible.
+// A small label that appears above its parent after the pointer rests on it. Put it inside the
+// element it describes and bind `active` to that element's hover state.
+export component HoverTip inherits Rectangle {
+    in property <string> text;
+    in property <bool> active;
+    in property <length> host-width: 28px;
+    property <bool> armed: false;
+    Timer {
+        interval: 450ms;
+        running: root.active && root.text != "";
+        triggered => { root.armed = true; }
+    }
+    changed active => {
+        if !root.active {
+            root.armed = false;
+        }
+    }
+    visible: root.active && root.armed;
+    width: label.preferred-width + 20px;
+    height: 26px;
+    x: root.host-width - self.width;
+    y: -self.height - 6px;
+    border-radius: 6px;
+    background: Theme.text;
+    label := Text {
+        text: root.text;
+        color: Theme.bg;
+        font-size: 12px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+// An icon button of the popover footer (glyph from the Segoe MDL2 Assets icon font).
+export component FooterIcon inherits Rectangle {
+    in property <string> glyph;
+    in property <string> tip;
+    callback clicked();
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    background: ta.pressed ? Theme.surface-2 : ta.has-hover ? Theme.surface : transparent;
+    Text {
+        width: parent.width;
+        height: parent.height;
+        text: root.glyph;
+        font-family: "Segoe MDL2 Assets";
+        font-size: 15px;
+        color: Theme.text-dim;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    HoverTip { text: root.tip; active: ta.has-hover; }
+}
+
+export component EyeButton inherits Rectangle {
+    in property <bool> shown;
+    in property <string> tip;
+    callback clicked();
+    width: 28px * Zoom.factor;
+    height: 28px * Zoom.factor;
+    border-radius: 6px * Zoom.factor;
+    background: ta.has-hover ? Theme.surface : transparent;
+    Path {
+        x: 5px * Zoom.factor;
+        y: 8px * Zoom.factor;
+        width: 18px * Zoom.factor;
+        height: 12px * Zoom.factor;
+        viewbox-width: 18;
+        viewbox-height: 12;
+        commands: "M 1 6 Q 9 -2 17 6 Q 9 14 1 6 Z";
+        stroke: Theme.text-dim;
+        stroke-width: 1.5px * Zoom.factor;
+        fill: transparent;
+    }
+    Rectangle {
+        x: 11.5px * Zoom.factor;
+        y: 11.5px * Zoom.factor;
+        width: 5px * Zoom.factor;
+        height: 5px * Zoom.factor;
+        border-radius: 2.5px * Zoom.factor;
+        background: Theme.text-dim;
+    }
+    if !root.shown : Path {
+        width: 28px * Zoom.factor;
+        height: 28px * Zoom.factor;
+        viewbox-width: 28;
+        viewbox-height: 28;
+        commands: "M 6 22 L 22 6";
+        stroke: Theme.text-dim;
+        stroke-width: 1.8px * Zoom.factor;
+        stroke-line-cap: round;
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    HoverTip { text: root.tip; active: ta.has-hover; }
+    }
+}
+
+// A thin strip along an edge or corner that starts a native resize drag.
+export component ResizeZone inherits TouchArea {
+    in property <int> dir;
+    callback start(int);
+    pointer-event(e) => {
+        if e.kind == PointerEventKind.down && e.button == PointerEventButton.left {
+            root.start(root.dir);
+        }
+    }
+}
+
+// The multicolor Google "G".
+export component GoogleLogo inherits Rectangle {
+    in property <length> size: 20px;
+    width: root.size;
+    height: root.size;
+    Path { width: parent.width; height: parent.height; viewbox-width: 48; viewbox-height: 48; fill: #FF4E3D;
+        commands: "M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"; }
+    Path { width: parent.width; height: parent.height; viewbox-width: 48; viewbox-height: 48; fill: #3B82FF;
+        commands: "M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"; }
+    Path { width: parent.width; height: parent.height; viewbox-width: 48; viewbox-height: 48; fill: #FFC21A;
+        commands: "M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"; }
+    Path { width: parent.width; height: parent.height; viewbox-width: 48; viewbox-height: 48; fill: #1DBE5B;
+        commands: "M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"; }
+}
+
+// A dropdown button: opens a small menu with one entry per provider (for now only Google).
+export component AddMenuButton inherits Rectangle {
+    in property <string> text;
+    in property <string> google-label;
+    callback google();
+    height: 36px;
+    preferred-width: lay.preferred-width;
+    max-width: lay.preferred-width;
+    border-radius: 6px;
+    background: ta.pressed ? Theme.primary.brighter(0.2) : Theme.primary;
+    animate background { duration: 120ms; }
+    lay := HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 12px;
+        spacing: 8px;
+        Text { text: root.text; color: Theme.on-primary; font-size: 13px; font-weight: 500; vertical-alignment: center; }
+        VerticalLayout {
+            alignment: center;
+            Path {
+                width: 10px;
+                height: 6px;
+                viewbox-width: 10;
+                viewbox-height: 6;
+                commands: "M 1 1 L 5 5 L 9 1";
+                stroke: Theme.on-primary;
+                stroke-width: 1.5px;
+                fill: transparent;
+            }
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { menu.show(); }
+    }
+    menu := PopupWindow {
+        x: root.width - 220px;
+        y: root.height + 6px;
+        width: 220px;
+        close-policy: close-on-click-outside;
+        Rectangle {
+            background: Theme.bg;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: Theme.border-strong;
+            VerticalLayout {
+                padding: 6px;
+                Rectangle {
+                    height: 40px;
+                    border-radius: 6px;
+                    background: item.has-hover ? Theme.surface : transparent;
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        spacing: 12px;
+                        VerticalLayout { alignment: center; GoogleLogo { size: 20px; } }
+                        Text { text: root.google-label; color: Theme.text; font-size: 14px; vertical-alignment: center; }
+                    }
+                    item := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.google(); }
+                    }
+                }
+            }
+        }
+    }
+}

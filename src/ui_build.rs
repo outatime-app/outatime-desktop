@@ -1,0 +1,173 @@
+//! Builds the three windows and wires the callbacks that do not depend on app state.
+
+use std::sync::Arc;
+
+use slint::{ComponentHandle, ModelRc, VecModel};
+
+use crate::platform;
+use crate::ui::{AlertPopup, EventItem, SettingsWindow, TrayPopover};
+
+/// Where a row in the popover leads.
+#[derive(Debug, Clone, Default)]
+pub struct Urls {
+    /// Event page in the calendar (opened by a click on the row).
+    pub details: String,
+    /// Meeting link for the Join button.
+    pub join: String,
+}
+
+/// Everything the popover shows for one day.
+pub struct DayView {
+    pub label: String,
+    pub sub: String,
+    /// The "Next" card with its countdown text; only for today.
+    pub next: Option<(EventItem, String, Urls)>,
+    pub list: Vec<(EventItem, Urls)>,
+}
+
+/// Supplies popover content: fake data in preview mode, the local cache in the real app.
+pub trait DaySource: Send + Sync {
+    fn days(&self) -> usize;
+    fn view(&self, day: usize) -> DayView;
+}
+
+pub type Source = Arc<dyn DaySource>;
+
+pub fn build_popup() -> AlertPopup {
+    let popup = AlertPopup::new().unwrap();
+    popup.set_calendar_tone(crate::demo::pal(0));
+    popup.on_join(|| tracing::info!("popup: join"));
+    popup.on_snooze(|| tracing::info!("popup: snooze"));
+    popup.on_postpone(|m| tracing::info!("popup: postpone {m} min"));
+    popup.on_dismiss(|| tracing::info!("popup: dismiss"));
+    let weak = popup.as_weak();
+    popup.on_close_alert(move || {
+        if let Some(p) = weak.upgrade() {
+            p.hide().ok();
+        }
+    });
+    popup
+}
+
+fn current_day(p: &TrayPopover, source: &dyn DaySource) -> usize {
+    (p.get_day_index().max(0) as usize).min(source.days().saturating_sub(1))
+}
+
+/// Show the selected day. Safe to call whenever the data or the clock changes.
+pub fn render_popover(p: &TrayPopover, source: &dyn DaySource) {
+    let v = source.view(current_day(p, source));
+    p.set_day_label(v.label.into());
+    p.set_day_sub(v.sub.into());
+    p.set_has_next(v.next.is_some());
+    if let Some((ev, next_in, _)) = v.next {
+        p.set_next(ev);
+        p.set_next_in(next_in.into());
+    }
+    p.set_events(ModelRc::new(VecModel::from(v.list.into_iter().map(|(e, _)| e).collect::<Vec<_>>())));
+}
+
+pub fn build_popover(settings: &SettingsWindow, start_day: usize, source: Source) -> TrayPopover {
+    let popover = TrayPopover::new().unwrap();
+    popover.set_day_index(start_day.min(source.days().saturating_sub(1)) as i32);
+    render_popover(&popover, source.as_ref());
+
+    let step = |delta: i32| {
+        let (weak, source) = (popover.as_weak(), source.clone());
+        move || {
+            if let Some(p) = weak.upgrade() {
+                let d = (current_day(&p, source.as_ref()) as i32 + delta).clamp(0, source.days() as i32 - 1);
+                p.set_day_index(d);
+                p.set_expanded(-1);
+                p.set_next_expanded(false);
+                render_popover(&p, source.as_ref());
+            }
+        }
+    };
+    popover.on_next_day(step(1));
+    popover.on_prev_day(step(-1));
+
+    {
+        let (weak, source) = (popover.as_weak(), source.clone());
+        popover.on_join(move || {
+            if let Some(p) = weak.upgrade() {
+                if let Some((_, _, urls)) = source.view(current_day(&p, source.as_ref())).next {
+                    crate::links::open(&urls.join);
+                }
+            }
+        });
+    }
+    {
+        let (weak, source) = (popover.as_weak(), source.clone());
+        popover.on_open_next(move || {
+            if let Some(p) = weak.upgrade() {
+                if let Some((_, _, urls)) = source.view(current_day(&p, source.as_ref())).next {
+                    crate::links::open(&urls.details);
+                }
+            }
+        });
+    }
+    {
+        let (weak, source) = (popover.as_weak(), source.clone());
+        popover.on_open_event(move |i| {
+            if let Some(p) = weak.upgrade() {
+                if let Some((_, urls)) = source.view(current_day(&p, source.as_ref())).list.get(i as usize) {
+                    crate::links::open(&urls.details);
+                }
+            }
+        });
+    }
+
+    {
+        let (weak, source) = (popover.as_weak(), source.clone());
+        popover.on_join_event(move |i| {
+            if let Some(p) = weak.upgrade() {
+                if let Some((_, urls)) = source.view(current_day(&p, source.as_ref())).list.get(i as usize) {
+                    crate::links::open(&urls.join);
+                }
+            }
+        });
+    }
+
+    {
+        let weak = popover.as_weak();
+        popover.on_start_resize(move |dir| {
+            if let Some(p) = weak.upgrade() {
+                platform::start_resize(p.window(), dir);
+            }
+        });
+        let weak = popover.as_weak();
+        popover.on_reset_size(move || {
+            if let Some(p) = weak.upgrade() {
+                let (w, h) = crate::config::POPOVER_DEFAULT;
+                let window = p.window();
+                window.set_size(slint::LogicalSize::new(w as f32, h as f32));
+                // The size changes around the top-left corner: bring it back next to the tray icon.
+                let scale = f64::from(window.scale_factor());
+                platform::place_popover(window, crate::tray::last_rect(), Some((f64::from(w) * scale, f64::from(h) * scale)));
+            }
+        });
+    }
+
+    let settings_weak = settings.as_weak();
+    popover.on_open_settings(move || {
+        if let Some(s) = settings_weak.upgrade() {
+            platform::show_and_focus(s.window());
+        }
+    });
+    popover
+}
+
+/// An empty settings window; the caller fills it with demo or real data.
+pub fn build_settings() -> SettingsWindow {
+    let s = SettingsWindow::new().unwrap();
+    platform::setup_frame_theme(&s);
+    s.set_tagline(crate::brand::pick("").into());
+    let weak = s.as_weak();
+    s.on_tagline_tick(move || {
+        if let Some(s) = weak.upgrade() {
+            let next = crate::brand::pick(s.get_tagline().as_str());
+            s.set_tagline(next.into());
+        }
+    });
+    s
+}

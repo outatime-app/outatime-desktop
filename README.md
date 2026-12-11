@@ -1,0 +1,95 @@
+# ![OUTATIME](assets/icon/icon-48.png) OUTATIME
+
+*Never be late in any timeline.*
+
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4)
+![Status: alpha](https://img.shields.io/badge/status-alpha-orange)
+![Made with Rust](https://img.shields.io/badge/made%20with-Rust-b7410e?logo=rust&logoColor=white)
+[![Made with Slint](https://img.shields.io/badge/made%20with-Slint-2379F4)](https://slint.dev)
+[![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/mattesf)
+
+**Calendar alerts you can't miss, with one-click join for your online meetings.**
+A small, multilingual Windows tray app written in Rust.
+
+| | |
+|---|---|
+| ![Alert popup](docs/images/popup-light.png) | ![Final alert, dark theme](docs/images/popup-final-dark.png) |
+
+## Why
+
+Calendar notifications are easy to ignore: a small toast, a sound you muted, a tab you never open.
+OUTATIME puts a real popup on your screen before each event and, if the event has a meeting link,
+gives you a big **Join** button. Then it gets out of the way and lives in the tray.
+
+## Features
+
+- **Alert popup** before every event, with one-click **Join** for Google Meet. More providers are planned.
+- **Several reminders per event** (1, 2, 5, 10, 30 min), also per calendar.
+- **Final alert** a few seconds before the start, with a countdown that is hard to miss.
+- **Snooze, Postpone, Close, Dismiss** right from the popup.
+- **Live tray icon** showing the time left to your next event (`2h`, `45m`, `<1m`).
+- **Day popover** on tray double-click: next event, the rest of the day, arrows to browse other days.
+- **Multiple Google accounts** and per-calendar colors.
+- **Quiet hours and mute**: silent days, a nightly mute window, a quick "mute 1 h" from the tray menu.
+- **Privacy mode** to hide event titles while you share your screen.
+- **Filters**: only events with a meeting link, skip all-day, skip declined.
+- **Multi-monitor**: show the alert on the primary screen, on all, or on one you choose.
+- **Multilingual**: English, Italiano, Español, Français and Deutsch, following your Windows language or your choice.
+- **Light, dark or system theme**.
+- **Starts with Windows**, minimized in the tray.
+
+| | |
+|---|---|
+| ![Day popover](docs/images/popover.png) | ![Settings](docs/images/settings-alerts.png) |
+
+## Privacy
+
+Outatime asks Google for **read-only** access to your calendars. Everything stays on your computer:
+there is no server, no analytics and no ads. Sign-in tokens live in the Windows Credential Manager.
+Read the full [privacy policy](PRIVACY.md).
+
+## Support
+
+Outatime is free and open source. If it keeps you on time, you can
+[buy me a coffee](https://buymeacoffee.com/mattesf). The app also shows a small note about it
+now and then, close to the tray; turn it off in Settings, General.
+
+## Install
+
+Download the latest installer from the [Releases](../../releases) page and run it.
+Requires Windows 10 or 11.
+
+The installer is not code-signed yet, so Windows SmartScreen may warn on the first run: click
+**More info**, then **Run anyway**. Updates are signed, checked by the app before they are
+installed, and never installed without your click.
+
+## Build from source
+
+You need a recent Rust toolchain and a Google OAuth client of type "Desktop app".
+
+1. Save the client JSON as `secrets/google_client.json`, or set `OUTATIME_GOOGLE_CLIENT_ID` and
+   `OUTATIME_GOOGLE_CLIENT_SECRET`.
+2. Build and run:
+
+   ```powershell
+   cargo run --release
+   ```
+
+Preview the UI with fake data, no sign-in needed:
+
+```powershell
+cargo run -- --view all
+```
+
+## Status
+
+**Alpha.** Versions like `0.1.0-alpha.N` are pre-releases: they work, but expect rough edges.
+People running an alpha get the next alpha (and the stable release) as updates; people on a
+stable version only get stable releases. Google Calendar is the only provider for now; other
+calendars and meeting providers are on the roadmap.
+
+## License
+
+[MIT](LICENSE). The interface is built with [Slint](https://slint.dev), used under its
+royalty-free license.

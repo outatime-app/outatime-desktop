@@ -1,0 +1,49 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod alerts;
+mod app;
+mod auth;
+mod brand;
+mod autostart;
+mod cleanup;
+mod cli;
+mod config;
+mod demo;
+mod google;
+mod i18n;
+mod links;
+mod live;
+mod logging;
+mod model;
+mod platform;
+mod prefs;
+mod preview;
+mod provider;
+mod quiet;
+mod renderer;
+mod scheduler;
+mod sound;
+mod support;
+mod store;
+mod sync;
+mod tray;
+mod ui;
+mod ui_build;
+mod update;
+mod update_ui;
+
+fn main() {
+    let cli = cli::Cli::parse();
+    if cli.cleanup {
+        cleanup::run();
+        return;
+    }
+    if cli.is_preview() {
+        preview::run(&cli);
+    } else {
+        renderer::prepare();
+        if app::run(&cli) == app::Exit::NeedsSoftwareRenderer {
+            renderer::relaunch_with_software();
+        }
+    }
+}

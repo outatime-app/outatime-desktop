@@ -1,0 +1,162 @@
+//! Preview mode: shows the windows with fake data, optionally saving screenshots.
+//! Used to review the UI without tray, config or single-instance handling.
+
+use slint::Model as _;
+use std::time::Duration;
+
+use slint::{ComponentHandle, PhysicalPosition, Timer};
+
+use crate::cli::Cli;
+use crate::ui::{Theme, Zoom};
+use crate::ui_build::{build_popover, build_popup, build_settings};
+
+/// Save a window snapshot to `dir/name.png`.
+fn snapshot(window: &slint::Window, dir: &str, name: &str) {
+    match window.take_snapshot() {
+        Ok(buf) => {
+            let (w, h) = (buf.width(), buf.height());
+            if let Some(img) = image::RgbaImage::from_raw(w, h, buf.as_bytes().to_vec()) {
+                let path = format!("{dir}/{name}.png");
+                img.save(&path).ok();
+                println!("saved {path}");
+            }
+        }
+        Err(e) => eprintln!("snapshot {name} failed: {e}"),
+    }
+}
+
+pub fn run(cli: &Cli) {
+    let view = cli.view.clone().unwrap_or_else(|| "all".into());
+
+    let settings = build_settings();
+    settings.set_open_calendar_row(if cli.tag.contains("picker") { 0 } else { -1 });
+    crate::demo::fill_settings(&settings);
+    crate::prefs::show(&settings, &crate::config::Config::default());
+    if cli.tag.contains("choose") {
+        settings.set_show_index(2);
+    }
+    settings.set_page(cli.page);
+    // Tag "tall" opens the window high enough to see long pages whole.
+    if cli.tag.contains("tall") {
+        settings.window().set_size(slint::LogicalSize::new(880.0, 1000.0));
+    }
+    // Tag "noaccounts" shows the empty Accounts page.
+    if cli.tag.contains("noaccounts") {
+        settings.set_accounts(slint::ModelRc::new(slint::VecModel::default()));
+    }
+    // Tags "syncing" / "synced" / "syncfail" show the account sync button states.
+    for (tag, state) in [("syncing", 1), ("synced", 2), ("syncfail", 3)] {
+        if cli.tag.contains(tag) {
+            settings.set_sync_id(settings.get_accounts().row_data(0).map_or(-1, |a| a.id));
+            settings.set_sync_email(settings.get_accounts().row_data(0).map(|a| a.email).unwrap_or_default());
+            settings.set_sync_state(state);
+        }
+    }
+    if let Some(setting) = &cli.lang {
+        let code = crate::i18n::resolve(setting);
+        crate::i18n::set_current(code);
+        let _ = slint::select_bundled_translation(code);
+        settings.set_language_options(slint::ModelRc::new(slint::VecModel::from(
+            crate::i18n::options().into_iter().map(Into::into).collect::<Vec<slint::SharedString>>(),
+        )));
+        settings.set_language_index(crate::i18n::index_of(setting));
+    }
+    settings.set_app_version(env!("CARGO_PKG_VERSION").into());
+    if cli.tag.contains("update") {
+        settings.set_update_status("Version 0.2.0 is available.".into());
+        settings.set_update_available(true);
+        settings.set_update_notes("v0.2.0\nFixed\n\u{2022} Popup no longer covers full-screen apps\n\u{2022} Faster sync after wake from sleep\n\nv0.1.1\n\u{2022} Privacy mode".into());
+    }
+    let popover = build_popover(&settings, cli.day, std::sync::Arc::new(crate::demo::DemoSource));
+    popover.set_privacy(cli.tag.contains("priv"));
+    popover.set_revealed(cli.tag.contains("shown"));
+    let popup = build_popup();
+    if let Some(secs) = cli.secs {
+        popup.set_secs(secs);
+    }
+    popup.set_running(!cli.freeze);
+    // Tags "large" / "huge" show the bigger popup sizes.
+    popup.global::<Zoom>().set_factor(if cli.tag.contains("huge") { 1.7 } else if cli.tag.contains("large") { 1.3 } else { 1.0 });
+    // Tags containing "menu" / "picker" open the postpone menu and the first color picker.
+    popup.set_postpone_open(cli.tag.contains("menu"));
+    popup.set_privacy(cli.tag.contains("priv"));
+    popup.set_revealed(cli.tag.contains("shown"));
+    // Tags containing "expand" / "nextexp" open the details of the first row / the Next card.
+    popover.set_expanded(if cli.tag.contains("expand") { 0 } else { -1 });
+    popover.set_next_expanded(cli.tag.contains("nextexp"));
+    // A tag containing "resized" shows a bigger popover with the reset link.
+    if cli.tag.contains("resized") {
+        popover.window().set_size(slint::LogicalSize::new(480.0, 700.0));
+        popover.set_custom_size(true);
+    }
+
+    // Appearance: System / Light / Dark applies to every window.
+    let apply_theme = {
+        let (a, b, c) = (popup.as_weak(), popover.as_weak(), settings.as_weak());
+        move |mode: i32| {
+            if let Some(w) = a.upgrade() {
+                w.global::<Theme>().set_mode(mode);
+            }
+            if let Some(w) = b.upgrade() {
+                w.global::<Theme>().set_mode(mode);
+            }
+            if let Some(w) = c.upgrade() {
+                w.global::<Theme>().set_mode(mode);
+            }
+        }
+    };
+    apply_theme(cli.theme);
+    settings.on_theme_changed(apply_theme);
+
+    let toast = crate::ui::SupportToast::new().unwrap();
+    crate::support::fill(&toast, 50);
+    toast.set_progress(0.62);
+    toast.global::<Theme>().set_mode(cli.theme);
+
+    let all = view == "all";
+    if view == "toast" {
+        toast.window().set_position(PhysicalPosition::new(40, 60));
+        toast.show().unwrap();
+    }
+    if all || view == "popup" {
+        popup.window().set_position(PhysicalPosition::new(40, 60));
+        popup.show().unwrap();
+    }
+    if all || view == "popover" {
+        popover.window().set_position(PhysicalPosition::new(520, 60));
+        popover.show().unwrap();
+    }
+    if all || view == "settings" {
+        settings.window().set_position(PhysicalPosition::new(40, 480));
+        settings.show().unwrap();
+        let monitors = crate::platform::monitors(settings.window()); // the window exists now
+        crate::prefs::show_monitors(&settings, &crate::config::Config::default(), &monitors);
+    }
+
+    let timer = Timer::default();
+    if let Some(dir) = cli.shot.clone() {
+        std::fs::create_dir_all(&dir).ok();
+        let tag = cli.tag.clone();
+        let (popup_w, popover_w, settings_w) = (popup.as_weak(), popover.as_weak(), settings.as_weak());
+        let toast_w = toast.clone_strong();
+        timer.start(slint::TimerMode::SingleShot, Duration::from_millis(900), move || {
+            if let Some(w) = popup_w.upgrade().filter(|w| w.window().is_visible()) {
+                snapshot(w.window(), &dir, &format!("popup{tag}"));
+            }
+            if let Some(w) = popover_w.upgrade().filter(|w| w.window().is_visible()) {
+                snapshot(w.window(), &dir, &format!("popover{tag}"));
+            }
+            if let Some(w) = settings_w.upgrade().filter(|w| w.window().is_visible()) {
+                snapshot(w.window(), &dir, &format!("settings{tag}"));
+            }
+            if toast_w.window().is_visible() {
+                snapshot(toast_w.window(), &dir, &format!("toast{tag}"));
+            }
+            slint::quit_event_loop().ok();
+        });
+    }
+
+    slint::run_event_loop().unwrap();
+    // Keep the windows alive until the event loop ends.
+    drop((popup, popover, settings, toast));
+}

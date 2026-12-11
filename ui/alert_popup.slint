@@ -1,0 +1,286 @@
+import { Theme, Zoom } from "theme.slint";
+import { PrimaryButton, GhostButton, ProgressBar, Dot, EyeButton } from "widgets.slint";
+
+export component AlertPopup inherits Window {
+    title: @tr("OUTATIME alert");
+    no-frame: true;
+    background: transparent;
+    width: 440px * Zoom.factor;
+    height: 336px * Zoom.factor;
+
+    in property <string> event-title: "Product sync";
+    in property <string> time-range: "2:45 - 4:30 PM  ·  1h 45m";
+    in property <color> calendar-tone: #5b6bb5;
+    in property <string> calendar: "Work";
+    in property <string> account: "matteo@example.com";
+    in property <string> link-label: "Join Google Meet";
+    in property <string> link-kind: "Meet";
+    property <bool> confirm-dismiss: false;
+    Timer {
+        interval: 4s;
+        running: root.confirm-dismiss;
+        triggered => { root.confirm-dismiss = false; }
+    }
+    in property <bool> has-link: true;
+    // Privacy mode hides the details until the eye is clicked.
+    in property <bool> privacy: false;
+    in-out property <bool> revealed: false;
+    property <bool> masked: root.privacy && !root.revealed;
+    // Seconds before start when the final alert appears (unless dismissed).
+    in property <int> final-seconds: 30;
+    // Configured snooze length; the real snooze never goes past the final alert.
+    in property <int> snooze-minutes: 2;
+    in property <bool> running: true;
+    in-out property <int> secs: 116;
+
+    callback join();
+    callback close-alert();
+    callback dismiss();
+    callback snooze();
+    // Postpone by this many minutes from now (the choices come from `postpone-mins`).
+    callback postpone(int);
+    callback postpone-menu-opened();
+    in property <[int]> postpone-mins: [10, 5, 2];
+    // Clock time each choice leads to; filled by the owner when the menu opens.
+    in property <[string]> postpone-times: ["2:36 PM", "2:31 PM", "2:28 PM"];
+    in property <int> duration-secs: 3600;
+    in-out property <bool> postpone-open: false;
+
+    pure function pad(n: int) -> string {
+        n < 10 ? "0\{n}" : "\{n}"
+    }
+
+    property <int> abs-secs: root.secs < 0 ? -root.secs : root.secs;
+    // How long ago the event started, in the largest sensible unit.
+    property <string> elapsed: root.abs-secs < 60 ? @tr("{} s", root.abs-secs) : root.abs-secs < 3600 ? @tr("{} min", Math.floor(root.abs-secs / 60)) : @tr("{} h {} min", Math.floor(root.abs-secs / 3600), Math.floor(Math.mod(root.abs-secs, 3600) / 60));
+    property <bool> started: root.secs <= 0;
+    property <bool> is-final: root.secs <= root.final-seconds;
+    property <float> snooze-secs: Math.min(root.snooze-minutes * 60, root.secs - root.final-seconds);
+    property <bool> can-snooze: !root.is-final && root.snooze-secs >= 30;
+    property <string> snooze-label: root.snooze-secs >= 60 ? @tr("Snooze {} min", Math.floor(root.snooze-secs / 60)) : @tr("Snooze {} s", Math.floor(root.snooze-secs));
+    // A postpone must end before the event does.
+    property <bool> can-postpone: root.postpone-mins.length > 0 && root.postpone-mins[root.postpone-mins.length - 1] * 60 < root.secs + root.duration-secs;
+    property <string> clock: "\{Math.floor(root.abs-secs / 60)}:\{pad(Math.mod(root.abs-secs, 60))}";
+
+    Timer {
+        interval: 1s;
+        running: root.running;
+        triggered => { root.secs -= 1; }
+    }
+
+    Rectangle {
+        background: root.is-final ? Theme.accent.mix(Theme.bg, 0.1) : Theme.bg;
+        border-radius: 12px * Zoom.factor;
+        // Always 4 px: brick red for the final alert, the calendar's colour otherwise.
+        border-width: 4px * Zoom.factor;
+        border-color: root.is-final ? Theme.accent : root.calendar-tone;
+
+        if root.postpone-open : TouchArea {
+            clicked => { root.postpone-open = false; }
+        }
+
+        VerticalLayout {
+            padding: 24px * Zoom.factor;
+            spacing: 14px * Zoom.factor;
+
+            // header
+            HorizontalLayout {
+                spacing: 8px * Zoom.factor;
+                if root.is-final : Rectangle {
+                    width: 20px * Zoom.factor;
+                    height: 20px * Zoom.factor;
+                    border-radius: 10px * Zoom.factor;
+                    background: Theme.accent;
+                    Text {
+                        width: parent.width;
+                        height: parent.height;
+                        text: "!";
+                        color: Theme.on-accent;
+                        font-size: 13px * Zoom.factor;
+                        font-weight: 700;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+                if !root.is-final : VerticalLayout {
+                    alignment: center;
+                    Dot { tone: root.calendar-tone; }
+                }
+                Text {
+                    text: root.is-final ? (root.started ? @tr("Started") : @tr("Starting now")) : root.masked ? @tr("Details hidden") : root.calendar + "  ·  " + root.account;
+                    color: root.is-final ? Theme.accent : Theme.text-muted;
+                    font-size: root.is-final ? 14px * Zoom.factor : 12px * Zoom.factor;
+                    font-weight: root.is-final ? 600 : 400;
+                    vertical-alignment: center;
+                }
+                Rectangle { horizontal-stretch: 1; }
+                Text {
+                    text: root.masked ? "" : root.time-range;
+                    color: Theme.text-muted;
+                    font-size: 12px * Zoom.factor;
+                    vertical-alignment: center;
+                }
+                if root.privacy : EyeButton {
+                    shown: root.revealed;
+                    clicked => { root.revealed = !root.revealed; }
+                }
+            }
+
+            // title
+            VerticalLayout {
+                spacing: 2px * Zoom.factor;
+                Text {
+                    text: root.masked ? @tr("Meeting") : root.event-title;
+                    color: Theme.text;
+                    font-size: 24px * Zoom.factor;
+                    font-weight: 500;
+                    overflow: elide;
+                }
+                Text {
+                    text: root.masked ? "" : root.is-final || !root.has-link ? root.calendar + "  ·  " + root.account : @tr("Meeting link detected");
+                    color: Theme.text-muted;
+                    font-size: 12px * Zoom.factor;
+                }
+            }
+
+            // countdown
+            if !root.is-final : VerticalLayout {
+                spacing: 0px * Zoom.factor;
+                Rectangle { height: 1px * Zoom.factor; background: Theme.border; }
+                HorizontalLayout {
+                    padding-top: 10px * Zoom.factor;
+                    padding-bottom: 10px * Zoom.factor;
+                    Text {
+                        text: @tr("Starts in");
+                        color: Theme.text-muted;
+                        font-size: 14px * Zoom.factor;
+                        vertical-alignment: center;
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                    Text {
+                        text: root.clock;
+                        color: root.secs <= 120 ? Theme.accent : Theme.text;
+                        font-size: 32px * Zoom.factor;
+                        font-weight: 500;
+                        vertical-alignment: center;
+                    }
+                }
+                Rectangle { height: 1px * Zoom.factor; background: Theme.border; }
+            }
+            if root.is-final : VerticalLayout {
+                spacing: 10px * Zoom.factor;
+                HorizontalLayout {
+                    Text {
+                        text: root.started ? @tr("Started") : @tr("Starts in");
+                        color: Theme.text-dim;
+                        font-size: 14px * Zoom.factor;
+                        vertical-alignment: center;
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                    Text {
+                        text: root.started ? @tr("{} ago", root.elapsed) : @tr("{} s", root.secs);
+                        color: Theme.accent;
+                        font-size: 36px * Zoom.factor;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                    }
+                }
+                ProgressBar {
+                    thickness: 8px * Zoom.factor;
+                    tone: Theme.accent;
+                    value: root.final-seconds > 0 ? Math.max(0, root.secs) / root.final-seconds : 0;
+                }
+            }
+
+            if root.has-link : PrimaryButton {
+                icon-kind: root.masked ? "" : root.link-kind;
+                text: root.masked ? @tr("Join meeting") : root.link-label;
+                fill: root.is-final ? Theme.accent : Theme.primary;
+                on-fill: root.is-final ? Theme.on-accent : Theme.on-primary;
+                clicked => { root.join(); }
+            }
+
+            HorizontalLayout {
+                spacing: 8px * Zoom.factor;
+                if root.can-snooze : GhostButton {
+                    icon: "snooze";
+                    text: root.snooze-label;
+                    clicked => { root.snooze(); }
+                }
+                pp := Rectangle {
+                    visible: root.can-postpone;
+                    width: root.can-postpone ? btn.preferred-width : 0px * Zoom.factor;
+                    btn := GhostButton {
+                        icon: "postpone";
+                        text: @tr("Postpone");
+                        clicked => {
+                            root.postpone-menu-opened();
+                            root.postpone-open = !root.postpone-open;
+                        }
+                    }
+                    if root.postpone-open && root.can-postpone : Rectangle {
+                        width: 210px * Zoom.factor;
+                        height: menu.preferred-height;
+                        x: Math.min(0px * Zoom.factor, 440px * Zoom.factor - 12px * Zoom.factor - self.width - (24px * Zoom.factor + pp.x));
+                        y: -self.height - 8px * Zoom.factor;
+                        background: Theme.bg;
+                        border-radius: 10px * Zoom.factor;
+                        border-width: 1px * Zoom.factor;
+                        border-color: Theme.border-strong;
+                        drop-shadow-blur: 14px * Zoom.factor;
+                        drop-shadow-color: #00000033;
+                        drop-shadow-offset-y: 3px * Zoom.factor;
+                        menu := VerticalLayout {
+                            padding: 8px * Zoom.factor;
+                            spacing: 2px * Zoom.factor;
+                            Text {
+                                text: @tr("Remind me again in");
+                                color: Theme.text-muted;
+                                font-size: 12px * Zoom.factor;
+                                height: 24px * Zoom.factor;
+                                vertical-alignment: center;
+                            }
+                            for m[i] in root.postpone-mins : Rectangle {
+                                visible: m * 60 < root.secs + root.duration-secs;
+                                height: self.visible ? 34px * Zoom.factor : 0px * Zoom.factor;
+                                border-radius: 6px * Zoom.factor;
+                                background: ta.has-hover ? Theme.border : transparent;
+                                ta := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => {
+                                        root.postpone-open = false;
+                                        root.postpone(m);
+                                    }
+                                }
+                                HorizontalLayout {
+                                    padding-left: 8px * Zoom.factor;
+                                    padding-right: 8px * Zoom.factor;
+                                    Text { text: @tr("{} min", m); color: Theme.text; font-size: 14px * Zoom.factor; vertical-alignment: center; }
+                                    Rectangle { horizontal-stretch: 1; }
+                                    Text { text: root.postpone-times[i]; color: Theme.text-muted; font-size: 13px * Zoom.factor; vertical-alignment: center; }
+                                }
+                            }
+                        }
+                    }
+                }
+                GhostButton { icon: "close"; text: @tr("Close"); clicked => { root.close-alert(); } }
+                // Two clicks: the first one asks for confirmation (and goes back after a few seconds).
+                GhostButton {
+                    icon: root.confirm-dismiss ? "check" : "dismiss";
+                    text: root.confirm-dismiss ? @tr("Confirm") : @tr("Dismiss");
+                    tone: root.confirm-dismiss ? Theme.on-accent : Theme.accent;
+                    fill: root.confirm-dismiss ? Theme.accent : transparent;
+                    edge: root.confirm-dismiss ? Theme.accent : Theme.border-strong;
+                    clicked => {
+                        if (root.confirm-dismiss) {
+                            root.confirm-dismiss = false;
+                            root.dismiss();
+                        } else {
+                            root.confirm-dismiss = true;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

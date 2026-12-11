@@ -1,0 +1,308 @@
+//! Alerts and quiet-hours pages of the settings window: show the config, save edits, restore defaults.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+
+use crate::config::{AlertPosition, AlertScreen, AlertSize, Config, Sound};
+use crate::platform::{self, MonitorInfo};
+use crate::quiet::parse_hm;
+use crate::ui::SettingsWindow;
+
+/// Choices offered by the window, in display order.
+pub const LEADS: [u32; 5] = [1, 2, 5, 10, 30];
+pub const SNOOZES: [u32; 4] = [1, 2, 5, 10];
+pub const FINALS: [u32; 4] = [0, 15, 30, 60];
+pub const POSTPONES: [u32; 5] = [2, 5, 10, 15, 30];
+
+/// Lead times (longest first) for the checked boxes of `LEADS`.
+pub fn leads_from_flags(flags: &[bool]) -> Vec<u32> {
+    let mut v: Vec<u32> = LEADS.iter().zip(flags).filter(|(_, &on)| on).map(|(&m, _)| m).collect();
+    v.sort_unstable_by(|a, b| b.cmp(a));
+    v
+}
+
+/// Add or remove `value`, then sort the list (shortest first, or longest first with `longest_first`).
+pub fn set_member<T: Ord + Copy>(list: &mut Vec<T>, value: T, on: bool, longest_first: bool) {
+    list.retain(|&v| v != value);
+    if on {
+        list.push(value);
+    }
+    list.sort_unstable();
+    if longest_first {
+        list.reverse();
+    }
+}
+
+/// Same as `set_lead`, shortest first.
+pub fn set_postpone(list: &mut Vec<u32>, value: u32, on: bool) {
+    set_member(list, value, on, false);
+}
+
+fn flags(selected: &[u32], all: &[u32]) -> Vec<bool> {
+    all.iter().map(|v| selected.contains(v)).collect()
+}
+
+/// Add or remove `value`, keeping the list sorted from the longest lead time to the shortest.
+/// Values the window does not offer (edited by hand in the file) are kept.
+pub fn set_lead(leads: &mut Vec<u32>, value: u32, on: bool) {
+    set_member(leads, value, on, true);
+}
+
+fn index_of(options: &[u32], value: u32, fallback: usize) -> usize {
+    options.iter().position(|&v| v == value).unwrap_or(fallback)
+}
+
+/// Fill the monitor list from the window's own screens and select the saved one.
+pub fn show_monitors(s: &SettingsWindow, c: &Config, monitors: &[MonitorInfo]) {
+    let labels: Vec<SharedString> = monitors.iter().enumerate().map(|(i, m)| m.label(i + 1).into()).collect();
+    s.set_monitor_labels(ModelRc::new(VecModel::from(labels)));
+    s.set_monitor_index(monitors.iter().position(|m| m.name == c.alert_monitor).unwrap_or(0) as i32);
+}
+
+fn show_alerts(s: &SettingsWindow, c: &Config) {
+    s.set_show_index(c.alert_screen.index());
+    s.set_position_index(c.alert_position.index());
+    s.set_size_index(c.alert_size.index());
+    s.set_postpone_on(ModelRc::new(VecModel::from(flags(&c.postpone_mins, &POSTPONES))));
+    s.set_sound_index(c.sound.index());
+    s.set_only_link(c.only_with_link);
+    s.set_skip_all_day(c.skip_all_day);
+    s.set_skip_declined(c.skip_declined);
+    s.set_hold_fullscreen(c.hold_in_fullscreen);
+    s.set_lead_on(ModelRc::new(VecModel::from(flags(&c.lead_minutes, &LEADS))));
+    s.set_snooze_index(index_of(&SNOOZES, c.snooze_minutes, 1) as i32);
+    s.set_final_index(index_of(&FINALS, c.final_alert_secs, 2) as i32);
+}
+
+fn show_quiet(s: &SettingsWindow, c: &Config) {
+    s.set_quiet_enabled(c.quiet_enabled);
+    s.set_quiet_from(c.quiet_from.clone().into());
+    s.set_quiet_to(c.quiet_to.clone().into());
+    let days: Vec<bool> = (0..7u8).map(|d| c.quiet_days.contains(&d)).collect();
+    s.set_quiet_days(ModelRc::new(VecModel::from(days)));
+}
+
+/// Put the saved values into the window.
+pub fn show(s: &SettingsWindow, c: &Config) {
+    show_alerts(s, c);
+    show_quiet(s, c);
+}
+
+/// Alerts and quiet settings back to their defaults.
+pub fn reset_alerts(c: &mut Config) {
+    let d = Config::default();
+    c.lead_minutes = d.lead_minutes;
+    c.final_alert_secs = d.final_alert_secs;
+    c.snooze_minutes = d.snooze_minutes;
+    c.alert_screen = d.alert_screen;
+    c.alert_monitor = d.alert_monitor;
+    c.alert_position = d.alert_position;
+    c.alert_size = d.alert_size;
+    c.postpone_mins = d.postpone_mins;
+    c.sound = d.sound;
+    c.only_with_link = d.only_with_link;
+    c.skip_all_day = d.skip_all_day;
+    c.skip_declined = d.skip_declined;
+    c.hold_in_fullscreen = d.hold_in_fullscreen;
+}
+
+pub fn reset_quiet(c: &mut Config) {
+    let d = Config::default();
+    c.quiet_enabled = d.quiet_enabled;
+    c.quiet_from = d.quiet_from;
+    c.quiet_to = d.quiet_to;
+    c.quiet_days = d.quiet_days;
+}
+
+/// Connect the pages to the shared config. General's restore is wired in `app.rs`, because it
+/// also touches the theme and the autostart entry.
+pub fn attach(s: &SettingsWindow, config: Rc<RefCell<Config>>) {
+    show(s, &config.borrow());
+    let monitors: Rc<RefCell<Vec<MonitorInfo>>> = Rc::default();
+
+    {
+        // The screens are only known once the window exists, so the page asks when it opens.
+        let (weak, config, monitors) = (s.as_weak(), config.clone(), monitors.clone());
+        s.on_monitors_requested(move || {
+            let Some(s) = weak.upgrade() else { return };
+            *monitors.borrow_mut() = platform::monitors(s.window());
+            show_monitors(&s, &config.borrow(), &monitors.borrow());
+        });
+    }
+    {
+        let (weak, config) = (s.as_weak(), config.clone());
+        s.on_lead_toggled(move |i, on| {
+            let Some(s) = weak.upgrade() else { return };
+            let Some(&minutes) = LEADS.get(i as usize) else { return };
+            let mut c = config.borrow_mut();
+            set_lead(&mut c.lead_minutes, minutes, on);
+            c.save();
+            show_alerts(&s, &c);
+        });
+    }
+    {
+        let (weak, config) = (s.as_weak(), config.clone());
+        s.on_postpone_toggled(move |i, on| {
+            let Some(s) = weak.upgrade() else { return };
+            let Some(&minutes) = POSTPONES.get(i as usize) else { return };
+            let mut c = config.borrow_mut();
+            set_postpone(&mut c.postpone_mins, minutes, on);
+            c.save();
+            show_alerts(&s, &c);
+        });
+    }
+    {
+        let (weak, config, monitors) = (s.as_weak(), config.clone(), monitors.clone());
+        s.on_alerts_changed(move || {
+            let Some(s) = weak.upgrade() else { return };
+            let mut c = config.borrow_mut();
+            if let Some(&v) = SNOOZES.get(s.get_snooze_index() as usize) {
+                c.snooze_minutes = v;
+            }
+            if let Some(&v) = FINALS.get(s.get_final_index() as usize) {
+                c.final_alert_secs = v;
+            }
+            if let Some(m) = AlertScreen::from_index(s.get_show_index()) {
+                c.alert_screen = m;
+            }
+            if let Some(p) = AlertPosition::from_index(s.get_position_index()) {
+                c.alert_position = p;
+            }
+            if let Some(z) = AlertSize::from_index(s.get_size_index()) {
+                c.alert_size = z;
+            }
+            c.only_with_link = s.get_only_link();
+            c.skip_all_day = s.get_skip_all_day();
+            c.skip_declined = s.get_skip_declined();
+            c.hold_in_fullscreen = s.get_hold_fullscreen();
+            if let Some(sound) = Sound::from_index(s.get_sound_index()) {
+                if c.sound != sound {
+                    c.sound = sound;
+                    crate::sound::play(sound); // preview
+                }
+            }
+            if let Some(m) = monitors.borrow().get(s.get_monitor_index() as usize) {
+                c.alert_monitor = m.name.clone();
+            }
+            c.save();
+        });
+    }
+    {
+        let (weak, config, monitors) = (s.as_weak(), config.clone(), monitors);
+        s.on_restore_alerts(move || {
+            let Some(s) = weak.upgrade() else { return };
+            let mut c = config.borrow_mut();
+            reset_alerts(&mut c);
+            c.save();
+            show_alerts(&s, &c);
+            show_monitors(&s, &c, &monitors.borrow());
+        });
+    }
+    {
+        // Times are saved only when they are valid "HH:MM"; a half-typed value is left alone.
+        let (weak, config) = (s.as_weak(), config.clone());
+        s.on_quiet_changed(move || {
+            let Some(s) = weak.upgrade() else { return };
+            let mut c = config.borrow_mut();
+            c.quiet_enabled = s.get_quiet_enabled();
+            let (from, to) = (s.get_quiet_from().to_string(), s.get_quiet_to().to_string());
+            if parse_hm(&from).is_some() {
+                c.quiet_from = from.trim().to_string();
+            }
+            if parse_hm(&to).is_some() {
+                c.quiet_to = to.trim().to_string();
+            }
+            c.save();
+        });
+    }
+    {
+        let (weak, config) = (s.as_weak(), config.clone());
+        s.on_quiet_day_toggled(move |i, on| {
+            let Some(s) = weak.upgrade() else { return };
+            if !(0..7).contains(&i) {
+                return;
+            }
+            let mut c = config.borrow_mut();
+            set_member(&mut c.quiet_days, i as u8, on, false);
+            c.save();
+            show_quiet(&s, &c);
+        });
+    }
+    {
+        let (weak, config) = (s.as_weak(), config);
+        s.on_restore_quiet(move || {
+            let Some(s) = weak.upgrade() else { return };
+            let mut c = config.borrow_mut();
+            reset_quiet(&mut c);
+            c.save();
+            show_quiet(&s, &c);
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn leads_stay_sorted_and_keep_unknown_values() {
+        let mut v = vec![15, 10];
+        set_lead(&mut v, 2, true);
+        assert_eq!(v, [15, 10, 2]);
+        set_lead(&mut v, 30, true);
+        assert_eq!(v, [30, 15, 10, 2]);
+        set_lead(&mut v, 10, false);
+        set_lead(&mut v, 2, true);
+        assert_eq!(v, [30, 15, 2]);
+        assert_eq!(flags(&v, &LEADS), [false, true, false, false, true]);
+    }
+
+    #[test]
+    fn flags_and_lists_roundtrip() {
+        assert_eq!(leads_from_flags(&[true, false, true, true, false]), [10, 5, 1]);
+        assert_eq!(leads_from_flags(&[false; 5]), Vec::<u32>::new());
+        let mut p = vec![10, 2];
+        set_postpone(&mut p, 5, true);
+        set_postpone(&mut p, 2, false);
+        assert_eq!(p, [5, 10]);
+    }
+
+    #[test]
+    fn screen_modes_map_to_segments() {
+        assert_eq!(AlertScreen::ALL.map(AlertScreen::index), [0, 1, 2]);
+        assert_eq!((AlertScreen::from_index(1), AlertScreen::from_index(3), AlertScreen::from_index(-1)), (Some(AlertScreen::All), None, None));
+        assert_eq!(Sound::ALL.map(Sound::index), [0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    }
+
+    #[test]
+    fn popup_place_and_size_map_to_segments() {
+        assert_eq!(AlertPosition::ALL.map(AlertPosition::index), [0, 1, 2, 3, 4]);
+        assert_eq!(AlertSize::ALL.map(AlertSize::index), [0, 1, 2, 3]);
+        assert_eq!(AlertSize::Normal.zoom(0.7), 1.0);
+        let (lo, hi) = (AlertSize::Random.zoom(0.0), AlertSize::Random.zoom(1.0));
+        assert!(lo < 1.0 && hi > AlertSize::Huge.zoom(0.0));
+    }
+
+    #[test]
+    fn index_lookup_falls_back() {
+        assert_eq!(index_of(&SNOOZES, 5, 1), 2);
+        assert_eq!(index_of(&SNOOZES, 7, 1), 1);
+        assert_eq!(index_of(&FINALS, 0, 2), 0);
+    }
+
+    #[test]
+    fn restore_touches_only_its_own_section() {
+        let mut c = Config { lead_minutes: vec![30], final_alert_secs: 0, snooze_minutes: 10, quiet_enabled: false, quiet_from: "22:00".into(), quiet_days: vec![5, 6], tray_countdown: false, ..Config::default() };
+        c.alert_screen = AlertScreen::All;
+        reset_alerts(&mut c);
+        assert_eq!(c.alert_screen, AlertScreen::Primary);
+        let d = Config::default();
+        assert_eq!((c.lead_minutes.clone(), c.final_alert_secs, c.snooze_minutes), (d.lead_minutes.clone(), d.final_alert_secs, d.snooze_minutes));
+        assert!(!c.quiet_enabled, "quiet settings untouched by the alerts restore");
+        reset_quiet(&mut c);
+        assert_eq!((c.quiet_enabled, c.quiet_from.as_str(), c.quiet_days.len()), (true, "19:00", 2));
+        assert!(!c.tray_countdown, "general settings untouched");
+    }
+}

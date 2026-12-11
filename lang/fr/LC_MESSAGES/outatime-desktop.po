@@ -1,0 +1,718 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: outatime-desktop\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid " · primary"
+msgstr " · principal"
+
+msgid "<1m"
+msgstr "<1 min"
+
+msgid "Accounts"
+msgstr "Comptes"
+
+msgid "Add Google account"
+msgstr "Ajouter un compte Google"
+
+msgid "Alerts"
+msgstr "Alertes"
+
+msgid "Alerts muted"
+msgstr "Alertes coupées"
+
+msgid "All day"
+msgstr "Toute la journée"
+
+msgid "All screens"
+msgstr "Tous les écrans"
+
+msgid "App behavior and appearance."
+msgstr "Comportement et apparence de l'application."
+
+msgid "Theme"
+msgstr "Thème"
+
+msgid "Applies every day, across midnight."
+msgstr "S'applique chaque jour, y compris après minuit."
+
+msgid "Calendars"
+msgstr "Agendas"
+
+msgid "Cancel"
+msgstr "Annuler"
+
+msgid "Cannot store the sign-in securely: {}"
+msgstr "Impossible d'enregistrer la connexion de façon sécurisée : {}"
+
+msgid "Check failed: {}"
+msgstr "Échec de la vérification : {}"
+
+msgid "Check for updates automatically"
+msgstr "Rechercher les mises à jour automatiquement"
+
+msgid "Check for updates"
+msgstr "Rechercher des mises à jour"
+
+msgid "Checking..."
+msgstr "Vérification..."
+
+msgid "Chime"
+msgstr "Carillon"
+
+msgid "Choose"
+msgstr "Choisir"
+
+msgid "Choose which calendars alert you, and pick a color for each so you can tell them apart at a glance."
+msgstr "Choisissez les agendas qui vous alertent et une couleur pour chacun afin de les distinguer d'un coup d'œil."
+
+msgid "Close"
+msgstr "Fermer"
+
+msgid "Connect the accounts that hold your calendars. Read-only access."
+msgstr "Connectez les comptes qui contiennent vos agendas. Accès en lecture seule."
+
+msgid "Connected"
+msgstr "Connecté"
+
+msgid "Custom"
+msgstr "Personnalisé"
+
+msgid "Dark"
+msgstr "Sombre"
+
+msgid "Details hidden"
+msgstr "Détails masqués"
+
+msgid "Details ↗"
+msgstr "Détails ↗"
+
+msgid "Dismiss"
+msgstr "Ignorer"
+
+msgid "Downloading and verifying..."
+msgstr "Téléchargement et vérification..."
+
+msgid "Final alert"
+msgstr "Alerte finale"
+
+msgid "Fri"
+msgstr "Ven"
+
+msgid "From"
+msgstr "De"
+
+msgid "General"
+msgstr "Général"
+
+msgid "Google did not return a refresh token. Remove the app's access in your Google account and try again."
+msgstr "Google n'a pas renvoyé de jeton d'actualisation. Retirez l'accès de l'application dans votre compte Google et réessayez."
+
+msgid "Hides event titles and details in popups until you click the eye."
+msgstr "Masque les titres et détails des événements dans les fenêtres jusqu'à ce que vous cliquiez sur l'œil."
+
+msgid "Hold reminders in full screen"
+msgstr "Retenir les alertes en plein écran"
+
+msgid "Hours when far away, minutes when close."
+msgstr "Des heures quand c'est loin, des minutes quand c'est proche."
+
+msgid "Install and restart"
+msgstr "Installer et redémarrer"
+
+msgid "Installing... OUTATIME will restart."
+msgstr "Installation... OUTATIME va redémarrer."
+
+msgid "Join Google Meet"
+msgstr "Rejoindre Google Meet"
+
+msgid "Join meeting"
+msgstr "Rejoindre la réunion"
+
+msgid "Join {}"
+msgstr "Rejoindre {}"
+
+msgid "Language"
+msgstr "Langue"
+
+msgid "Last sync {} ago"
+msgstr "Dernière synchronisation il y a {}"
+
+msgid "Later today"
+msgstr "Plus tard aujourd'hui"
+
+msgid "Light"
+msgstr "Clair"
+
+msgid "Looks on GitHub at start and once a day. Nothing installs without your click."
+msgstr "Vérifie sur GitHub au démarrage et une fois par jour. Rien ne s'installe sans votre clic."
+
+msgid "Meet, Zoom, Teams and Webex links are detected."
+msgstr "Les liens Meet, Zoom, Teams et Webex sont détectés."
+
+msgid "Meeting"
+msgstr "Réunion"
+
+msgid "Meeting link detected"
+msgstr "Lien de réunion détecté"
+
+msgid "Minutes from the click. Choices that end after the event disappear."
+msgstr "Minutes à partir du clic. Les choix qui dépassent la fin de l'événement disparaissent."
+
+msgid "Mon"
+msgstr "Lun"
+
+msgid "More providers (Outlook and others) are planned."
+msgstr "D'autres fournisseurs (Outlook et autres) sont prévus."
+
+msgid "Mute alerts for 1 hour"
+msgstr "Couper les alertes pendant 1 heure"
+
+msgid "Mute overnight"
+msgstr "Silence la nuit"
+
+msgid "Never goes past the final alert."
+msgstr "Ne dépasse jamais l'alerte finale."
+
+msgid "Next"
+msgstr "Prochain"
+
+msgid "Next meeting"
+msgstr "Prochaine réunion"
+
+msgid "No account connected"
+msgstr "Aucun compte connecté"
+
+msgid "No notifications at all on the selected days."
+msgstr "Aucune notification les jours sélectionnés."
+
+msgid "No popups or sounds during quiet hours or on quiet days. The tray icon keeps updating."
+msgstr "Ni fenêtres ni sons pendant les heures ou jours de silence. L'icône de la zone de notification continue de se mettre à jour."
+
+msgid "No screens found."
+msgstr "Aucun écran trouvé."
+
+msgid "Nothing scheduled."
+msgstr "Rien de prévu."
+
+msgid "Off"
+msgstr "Non"
+
+msgid "Only events with a meeting link"
+msgstr "Uniquement les événements avec un lien de réunion"
+
+msgid "Open link"
+msgstr "Ouvrir le lien"
+
+msgid "Open ↗"
+msgstr "Ouvrir ↗"
+
+msgid "Pick several to get more than one reminder."
+msgstr "Choisissez-en plusieurs pour recevoir plusieurs rappels."
+
+msgid "Postpone"
+msgstr "Reporter"
+
+msgid "Postpone choices"
+msgstr "Choix de report"
+
+msgid "Primary"
+msgstr "Principal"
+
+msgid "Primary first, then left to right."
+msgstr "D'abord l'écran principal, puis de gauche à droite."
+
+msgid "Privacy mode"
+msgstr "Mode confidentialité"
+
+msgid "Pulse"
+msgstr "Impulsion"
+
+msgid "Quiet days"
+msgstr "Jours de silence"
+
+msgid "Quiet hours"
+msgstr "Heures de silence"
+
+msgid "Quit OUTATIME"
+msgstr "Quitter OUTATIME"
+
+msgid "Reconnect"
+msgstr "Reconnecter"
+
+msgid "Remind me"
+msgstr "Me rappeler"
+
+msgid "Remind me again in"
+msgstr "Me le rappeler dans"
+
+msgid "Remind me before"
+msgstr "Me rappeler avant"
+
+msgid "Remove"
+msgstr "Supprimer"
+
+msgid "Reopens before the start unless you dismiss the event."
+msgstr "Réapparaît avant le début sauf si vous ignorez l'événement."
+
+msgid "Reset color"
+msgstr "Réinitialiser la couleur"
+
+msgid "Restore defaults"
+msgstr "Rétablir les valeurs par défaut"
+
+msgid "Sat"
+msgstr "Sam"
+
+msgid "Schedule"
+msgstr "Agenda"
+
+msgid "Screen"
+msgstr "Écran"
+
+msgid "Settings"
+msgstr "Paramètres"
+
+msgid "Show alert on"
+msgstr "Afficher l'alerte sur"
+
+msgid "Show schedule"
+msgstr "Afficher l'agenda"
+
+msgid "Show time remaining on tray icon"
+msgstr "Afficher le temps restant sur l'icône"
+
+msgid "Sign-in expired"
+msgstr "Connexion expirée"
+
+msgid "Sign-in failed: {}"
+msgstr "Échec de la connexion : {}"
+
+msgid "Sign-in needed: open Settings"
+msgstr "Connexion requise : ouvrez les paramètres"
+
+msgid "Silent"
+msgstr "Silencieux"
+
+msgid "Skip all-day events"
+msgstr "Ignorer les événements sur toute la journée"
+
+msgid "Skip declined events"
+msgstr "Ignorer les événements refusés"
+
+msgid "Snooze for"
+msgstr "Répéter dans"
+
+msgid "Snooze {} min"
+msgstr "Répéter dans {} min"
+
+msgid "Snooze {} s"
+msgstr "Répéter dans {} s"
+
+msgid "Sound"
+msgstr "Son"
+
+msgid "Start with Windows"
+msgstr "Démarrer avec Windows"
+
+msgid "Started"
+msgstr "Commencée"
+
+msgid "Starting now"
+msgstr "Commence maintenant"
+
+msgid "Starts in"
+msgstr "Commence dans"
+
+msgid "Sun"
+msgstr "Dim"
+
+msgid "Sync error"
+msgstr "Erreur de synchronisation"
+
+msgid "Sync now"
+msgstr "Synchroniser maintenant"
+
+msgid "System"
+msgstr "Système"
+
+msgid "System default"
+msgstr "Langue du système"
+
+msgid "System follows the Windows light or dark setting."
+msgstr "Système suit le réglage clair ou sombre de Windows."
+
+msgid "This build has no Google client configured (see secrets/google_client.json)."
+msgstr "Cette version n'a pas de client Google configuré (voir secrets/google_client.json)."
+
+msgid "Thu"
+msgstr "Jeu"
+
+msgid "Today"
+msgstr "Aujourd'hui"
+
+msgid "Tomorrow"
+msgstr "Demain"
+
+msgid "Tue"
+msgstr "Mar"
+
+msgid "Until"
+msgstr "Jusqu'à"
+
+msgid "Update failed: {}"
+msgstr "Échec de la mise à jour : {}"
+
+msgid "Updates are not available in this build."
+msgstr "Les mises à jour ne sont pas disponibles dans cette version."
+
+msgid "Use default"
+msgstr "Utiliser la valeur par défaut"
+
+msgid "Version {} is available."
+msgstr "La version {} est disponible."
+
+msgid "Waiting for the browser to finish signing in…"
+msgstr "En attente de la fin de la connexion dans le navigateur…"
+
+msgid "Wed"
+msgstr "Mer"
+
+msgid "What's new"
+msgstr "Nouveautés"
+
+msgid "When and where reminders appear."
+msgstr "Quand et où les rappels apparaissent."
+
+msgid "While a full-screen app or presentation is active. The final alert still shows."
+msgstr "Tant qu'une application plein écran ou une présentation est active. L'alerte finale s'affiche quand même."
+
+msgid "You are up to date."
+msgstr "Vous êtes à jour."
+
+msgid "You signed in as {}, but this account is {}."
+msgstr "Vous vous êtes connecté en tant que {}, mais ce compte est {}."
+
+msgid "in {}"
+msgstr "dans {}"
+
+msgid "not synced yet"
+msgstr "pas encore synchronisé"
+
+msgid "now"
+msgstr "maintenant"
+
+msgid "started {} ago"
+msgstr "commencée il y a {}"
+
+msgid "synced {}"
+msgstr "synchronisé à {}"
+
+msgid "to {}"
+msgstr "jusqu'à {}"
+
+msgid "{} in {}"
+msgstr "{} dans {}"
+
+msgid "{} min"
+msgstr "{} min"
+
+msgid "{} s"
+msgstr "{} s"
+
+msgid "{} ago"
+msgstr "il y a {}"
+
+msgid "{} started"
+msgstr "{} a commencé"
+
+msgid "{}h"
+msgstr "{} h"
+
+msgid "{}h {}m"
+msgstr "{} h {} min"
+
+msgid "{}m"
+msgstr "{} min"
+
+msgid "OUTATIME alert"
+msgstr "Alerte OUTATIME"
+
+msgid "sync token expired"
+msgstr "jeton de synchronisation expiré"
+
+msgid "access token rejected"
+msgstr "jeton d'accès refusé"
+
+msgid "sign-in expired"
+msgstr "connexion expirée"
+
+msgid "network error: {}"
+msgstr "erreur réseau : {}"
+
+msgid "HTTP {}: {}"
+msgstr "HTTP {} : {}"
+
+msgid "bad response: {}"
+msgstr "réponse invalide : {}"
+
+msgid "Signed in to OUTATIME"
+msgstr "Connecté à OUTATIME"
+
+msgid "Sign-in failed"
+msgstr "Échec de la connexion"
+
+msgid "You can close this tab."
+msgstr "Vous pouvez fermer cet onglet."
+
+msgid "Google client is not configured in this build"
+msgstr "Le client Google n'est pas configuré dans cette version"
+
+msgid "cannot listen locally: {}"
+msgstr "impossible d'écouter en local : {}"
+
+msgid "cannot open the browser: {}"
+msgstr "impossible d'ouvrir le navigateur : {}"
+
+msgid "Access was denied"
+msgstr "L'accès a été refusé"
+
+msgid "Google returned: {}"
+msgstr "Google a répondu : {}"
+
+msgid "Sign-in timed out"
+msgstr "Délai de connexion dépassé"
+
+msgid "token exchange failed: {}"
+msgstr "échec de l'échange de jeton : {}"
+
+msgid "unknown error"
+msgstr "erreur inconnue"
+
+msgid "no access token"
+msgstr "aucun jeton d'accès"
+
+msgid "token refresh failed: {}"
+msgstr "échec de l'actualisation du jeton : {}"
+
+msgid "unreadable release list: {}"
+msgstr "liste des versions illisible : {}"
+
+msgid "cannot reach GitHub: {}"
+msgstr "impossible de joindre GitHub : {}"
+
+msgid "GitHub answered {}"
+msgstr "GitHub a répondu {}"
+
+msgid "cannot download the signature: {}"
+msgstr "impossible de télécharger la signature : {}"
+
+msgid "cannot download the installer: {}"
+msgstr "impossible de télécharger l'installateur : {}"
+
+msgid "installer is too large"
+msgstr "l'installateur est trop volumineux"
+
+msgid "the installer signature is not valid: download discarded"
+msgstr "la signature de l'installateur n'est pas valide : téléchargement écarté"
+
+msgid "cannot start the installer: {}"
+msgstr "impossible de lancer l'installateur : {}"
+
+msgid "Where"
+msgstr "Lieu"
+
+msgid "Organizer"
+msgstr "Organisateur"
+
+msgid "Notes"
+msgstr "Notes"
+
+msgid "Guests"
+msgstr "Invités"
+
+msgid "+{} more"
+msgstr "+{} autres"
+
+msgid "Open in calendar ↗"
+msgstr "Ouvrir dans l'agenda ↗"
+
+msgid "Hide details"
+msgstr "Masquer les détails"
+
+msgid "Details"
+msgstr "Détails"
+
+msgid "You"
+msgstr "Vous"
+
+msgid "yes"
+msgstr "oui"
+
+msgid "no"
+msgstr "non"
+
+msgid "maybe"
+msgstr "peut-être"
+
+msgid "no reply"
+msgstr "sans réponse"
+
+msgid "Reset size"
+msgstr "Réinitialiser"
+
+msgid "Reminders for this calendar"
+msgstr "Rappels pour cet agenda"
+
+msgid "Custom times, only for this calendar."
+msgstr "Horaires personnalisés, uniquement pour cet agenda."
+
+msgid "Using the global times from Alerts. Pick other times to override them for this calendar."
+msgstr "Utilise les horaires globaux de Alertes. Choisissez-en d'autres pour les remplacer pour cet agenda."
+
+msgid "Use global times"
+msgstr "Utiliser les horaires globaux"
+
+msgid "Hide event details"
+msgstr "Masquer les détails des événements"
+
+msgid "Show event details"
+msgstr "Afficher les détails des événements"
+
+msgid "Add account"
+msgstr "Ajouter un compte"
+
+msgid "Syncing…"
+msgstr "Synchronisation…"
+
+msgid "Updated"
+msgstr "À jour"
+
+msgid "Failed"
+msgstr "Échec"
+
+msgid "{} is up to date"
+msgstr "{} est à jour"
+
+msgid "Could not sync {}"
+msgstr "Impossible de synchroniser {}"
+
+msgid "Confirm"
+msgstr "Confirmer"
+
+msgid "Quiet hours until {}"
+msgstr "Silence jusqu'à {}"
+
+msgid "{} h {} min"
+msgstr "{} h {} min"
+
+msgid "Together with the overnight quiet hours, Saturday and Sunday make one continuous silence: from Friday evening to Monday morning."
+msgstr "Avec le silence de nuit, samedi et dimanche forment une seule période : du vendredi soir au lundi matin."
+
+msgid "Popup position"
+msgstr "Position de l'alerte"
+
+msgid "Popup size"
+msgstr "Taille de l'alerte"
+
+msgid "Center"
+msgstr "Centre"
+
+msgid "Top left"
+msgstr "Haut gauche"
+
+msgid "Top right"
+msgstr "Haut droite"
+
+msgid "Bottom left"
+msgstr "Bas gauche"
+
+msgid "Bottom right"
+msgstr "Bas droite"
+
+msgid "Normal"
+msgstr "Normal"
+
+msgid "Large"
+msgstr "Grand"
+
+msgid "Huge"
+msgstr "Énorme"
+
+msgid "Random"
+msgstr "Aléatoire"
+
+msgid "Test alert"
+msgstr "Alerte de test"
+
+msgid "Sample calendar"
+msgstr "Agenda d'exemple"
+
+msgid "Shows a sample popup with the position and size above."
+msgstr "Affiche une alerte d'exemple avec la position et la taille ci-dessus."
+
+msgid "Show"
+msgstr "Afficher"
+
+msgid "Bell"
+msgstr "Cloche"
+
+msgid "Marimba"
+msgstr "Marimba"
+
+msgid "Harp"
+msgstr "Harpe"
+
+msgid "Alarm"
+msgstr "Alarme"
+
+msgid "Sonar"
+msgstr "Sonar"
+
+msgid "Chirp"
+msgstr "Gazouillis"
+
+msgid "Click a sound to hear it."
+msgstr "Cliquez sur un son pour l'écouter."
+
+msgid "Use the arrows to hear each sound."
+msgstr "Utilisez les flèches pour écouter chaque son."
+
+msgid "no reminders"
+msgstr "aucun rappel"
+
+msgid "No calendar connected yet"
+msgstr "Aucun calendrier connecté pour le moment"
+
+msgid "Add a Google account to get an alert before every meeting, with a Join button when there is a link."
+msgstr "Ajoutez un compte Google pour recevoir une alerte avant chaque réunion, avec un bouton Rejoindre quand il y a un lien."
+
+msgid "Outatime has alerted you {} times"
+msgstr "Outatime vous a prévenu {} fois"
+
+msgid "If it keeps you on time, you can buy me a coffee. This won't show up often."
+msgstr "Si cela vous aide à être à l'heure, vous pouvez m'offrir un café. Cela ne s'affichera pas souvent."
+
+msgid "Buy me a coffee"
+msgstr "Offrez-moi un café"
+
+msgid "Not now"
+msgstr "Pas maintenant"
+
+msgid "Don't show again"
+msgstr "Ne plus afficher"
+
+msgid "Support Outatime"
+msgstr "Soutenir Outatime"
+
+msgid "Free and open source. If it keeps you on time, you can buy me a coffee."
+msgstr "Gratuit et open source. Si cela vous aide à être à l'heure, vous pouvez m'offrir un café."
+
+msgid "Remind me now and then"
+msgstr "Me le rappeler de temps en temps"
+
+msgid "A small note near the tray after many alerts. It closes by itself after 15 seconds."
+msgstr "Une petite note près de la zone de notification après de nombreuses alertes. Elle se ferme toute seule après 15 secondes."

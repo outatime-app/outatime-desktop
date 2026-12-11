@@ -1,0 +1,128 @@
+import { Theme } from "theme.slint";
+import { CoffeeButton } from "widgets.slint";
+
+component LinkText inherits Rectangle {
+    in property <string> text;
+    in property <color> tone: Theme.text-dim;
+    callback clicked();
+    preferred-width: label.preferred-width + 16px;
+    height: 34px;
+    border-radius: 6px;
+    background: ta.has-hover ? Theme.surface-2 : transparent;
+    label := Text {
+        text: root.text;
+        color: root.tone;
+        font-size: 12px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// A small note near the tray that asks for support now and then. It closes by itself: Rust
+// drives `progress` (1 down to 0) and hides the window at 0.
+export component SupportToast inherits Window {
+    title: "OUTATIME";
+    no-frame: true;
+    background: transparent;
+    width: 380px;
+    height: 156px;
+
+    in property <string> heading: "Outatime has alerted you 50 times";
+    in property <string> body: "If it keeps you on time, you can buy me a coffee. This won't show up often.";
+    in property <float> progress: 1;
+
+    callback support();
+    callback later();
+    callback never();
+
+    Rectangle {
+        background: Theme.bg;
+        border-radius: 12px;
+        border-width: 1px;
+        border-color: Theme.border-strong;
+        clip: true;
+        VerticalLayout {
+            padding: 14px;
+            padding-bottom: 10px;
+            spacing: 10px;
+            HorizontalLayout {
+                spacing: 12px;
+                Rectangle {
+                    width: 36px;
+                    height: 36px;
+                    border-radius: 18px;
+                    background: Theme.surface;
+                    Path {
+                        x: 8px;
+                        y: 8px;
+                        width: 20px;
+                        height: 20px;
+                        viewbox-width: 24;
+                        viewbox-height: 24;
+                        stroke: Theme.accent;
+                        stroke-width: 1.8px;
+                        stroke-line-cap: round;
+                        stroke-line-join: round;
+                        commands: "M4 10h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z M17 11h1.5a2.5 2.5 0 0 1 0 5H17 M8 3v3 M12 3v3";
+                    }
+                }
+                VerticalLayout {
+                    spacing: 3px;
+                    Text {
+                        text: root.heading;
+                        color: Theme.text;
+                        font-size: 14px;
+                        font-weight: 500;
+                        wrap: word-wrap;
+                    }
+                    Text {
+                        text: root.body;
+                        color: Theme.text-muted;
+                        font-size: 12px;
+                        wrap: word-wrap;
+                    }
+                }
+                Rectangle {
+                    width: 24px;
+                    height: 24px;
+                    border-radius: 6px;
+                    background: close.has-hover ? Theme.surface-2 : transparent;
+                    Path {
+                        x: 6px;
+                        y: 6px;
+                        width: 12px;
+                        height: 12px;
+                        viewbox-width: 24;
+                        viewbox-height: 24;
+                        stroke: Theme.text-muted;
+                        stroke-width: 2.4px;
+                        stroke-line-cap: round;
+                        commands: "M5 5l14 14 M19 5L5 19";
+                    }
+                    close := TouchArea { mouse-cursor: pointer; clicked => { root.later(); } }
+                }
+            }
+            Rectangle { vertical-stretch: 1; }
+            HorizontalLayout {
+                spacing: 6px;
+                CoffeeButton { text: @tr("Buy me a coffee"); clicked => { root.support(); } }
+                LinkText { text: @tr("Not now"); clicked => { root.later(); } }
+                Rectangle { horizontal-stretch: 1; }
+                LinkText { text: @tr("Don't show again"); tone: Theme.text-muted; clicked => { root.never(); } }
+            }
+            Rectangle {
+                height: 2px;
+                background: Theme.border;
+                Rectangle {
+                    x: 0;
+                    width: parent.width * root.progress;
+                    background: Theme.accent;
+                }
+            }
+        }
+    }
+}

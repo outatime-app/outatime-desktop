@@ -1,0 +1,535 @@
+//! Real data in the UI: popover content from the local cache, settings lists, and the glue
+//! between window callbacks and the sync service.
+
+use std::rc::Rc;
+use std::sync::{Arc, Mutex};
+
+use chrono::{DateTime, Days, Local, TimeZone, Utc};
+use slint::{Color, ComponentHandle, Model, ModelRc, VecModel};
+
+use crate::model::{StoredEvent, STATUS_REAUTH};
+use crate::t;
+use crate::store::Store;
+use crate::sync::{Cmd, Note, Service};
+use crate::ui::{AccountItem, AttendeeItem, CalendarItem, EventItem, SettingsWindow, TrayPopover};
+use crate::ui_build::{render_popover, DaySource, DayView, Source, Urls};
+
+/// How many days ahead the popover can scroll (matches the sync window).
+const DAYS_AHEAD: usize = 30;
+
+pub fn color_from_hex(hex: &str) -> Color {
+    let h = hex.trim_start_matches('#');
+    let p = |i: usize| h.get(i..i + 2).and_then(|s| u8::from_str_radix(s, 16).ok());
+    match (p(0), p(2), p(4)) {
+        (Some(r), Some(g), Some(b)) => Color::from_rgb_u8(r, g, b),
+        _ => Color::from_rgb_u8(0x6b, 0x77, 0x85),
+    }
+}
+
+/// "#rrggbb" or "rrggbb", nothing else.
+pub fn parse_hex(text: &str) -> Option<(u8, u8, u8)> {
+    let h = text.trim().trim_start_matches('#');
+    if h.len() != 6 || !h.is_ascii() {
+        return None;
+    }
+    let p = |i: usize| u8::from_str_radix(&h[i..i + 2], 16).ok();
+    Some((p(0)?, p(2)?, p(4)?))
+}
+
+pub fn hex_from_rgb((r, g, b): (u8, u8, u8)) -> String {
+    format!("#{r:02x}{g:02x}{b:02x}")
+}
+
+fn local(ts: i64) -> DateTime<Local> {
+    Local.timestamp_opt(ts, 0).single().unwrap_or_else(Local::now)
+}
+
+/// "2:45 PM"
+pub fn fmt_time(ts: i64) -> String {
+    let t = local(ts);
+    if crate::i18n::uses_12h() { t.format("%-I:%M %p").to_string() } else { t.format("%H:%M").to_string() }
+}
+
+/// "45m", "2h", "1h 45m"
+pub fn fmt_span(secs: i64) -> String {
+    let m = secs.max(0) / 60;
+    match (m / 60, m % 60) {
+        (0, 0) => t!("<1m"),
+        (0, m) => t!("{}m", m),
+        (h, 0) => t!("{}h", h),
+        (h, m) => t!("{}h {}m", h, m),
+    }
+}
+
+/// Countdown text for the "Next" card.
+pub fn fmt_countdown(start: i64, now: i64) -> String {
+    if start > now {
+        t!("in {}", fmt_span(start - now))
+    } else if now - start < 60 {
+        t!("now")
+    } else {
+        t!("started {} ago", fmt_span(now - start))
+    }
+}
+
+/// [start, end) of the local day `offset` days from today, as unix seconds.
+fn day_bounds(offset: usize) -> (i64, i64) {
+    let today = Local::now().date_naive();
+    let at = |d: chrono::NaiveDate| crate::google::local_day_start(d).unwrap_or_else(|| Utc.from_utc_datetime(&d.and_hms_opt(0, 0, 0).unwrap()).timestamp());
+    let d = today.checked_add_days(Days::new(offset as u64)).unwrap_or(today);
+    (at(d), at(d.checked_add_days(Days::new(1)).unwrap_or(d)))
+}
+
+fn day_labels(offset: usize) -> (String, String) {
+    let d = Local::now().date_naive().checked_add_days(Days::new(offset as u64)).unwrap_or_else(|| Local::now().date_naive());
+    let name = match offset {
+        0 => t!("Today"),
+        1 => t!("Tomorrow"),
+        _ => d.format_localized("%A", crate::i18n::chrono_locale()).to_string(),
+    };
+    (name, d.format_localized("%a %-d %b", crate::i18n::chrono_locale()).to_string())
+}
+
+/// How many guests the details list shows before "+N more".
+const MAX_GUESTS: usize = 10;
+/// Longest notes text shown in the details.
+const MAX_NOTES_CHARS: usize = 500;
+
+/// Named and numeric HTML entities, decoded in one pass so "&amp;lt;" becomes "&lt;", not "<".
+fn decode_entities(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(i) = rest.find('&') {
+        out.push_str(&rest[..i]);
+        rest = &rest[i..];
+        let decoded = rest.find(';').filter(|&end| end <= 10).and_then(|end| {
+            let name = &rest[1..end];
+            let c = match name {
+                "nbsp" => Some(' '),
+                "lt" => Some('<'),
+                "gt" => Some('>'),
+                "quot" => Some('"'),
+                "apos" => Some('\''),
+                "amp" => Some('&'),
+                _ => {
+                    let n = name.strip_prefix('#')?;
+                    let code = match n.strip_prefix(['x', 'X']) {
+                        Some(hex) => u32::from_str_radix(hex, 16).ok()?,
+                        None => n.parse().ok()?,
+                    };
+                    char::from_u32(code)
+                }
+            };
+            c.map(|c| (c, end))
+        });
+        match decoded {
+            Some((c, end)) => {
+                out.push(c);
+                rest = &rest[end + 1..];
+            }
+            None => {
+                out.push('&');
+                rest = &rest[1..];
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Calendar notes arrive as light HTML: keep the text, break lines where the markup does, and
+/// shorten long notes.
+pub fn plain_text(html: &str) -> String {
+    let mut out = String::new();
+    let mut tag = String::new();
+    let mut in_tag = false;
+    for c in html.chars() {
+        match (in_tag, c) {
+            (false, '<') => {
+                in_tag = true;
+                tag.clear();
+            }
+            (true, '>') => {
+                in_tag = false;
+                let name = tag.trim_start_matches('/').split(|ch: char| !ch.is_ascii_alphanumeric()).next().unwrap_or("").to_ascii_lowercase();
+                if matches!(name.as_str(), "br" | "p" | "div" | "li" | "tr" | "h1" | "h2" | "h3") {
+                    out.push('\n');
+                }
+            }
+            (true, _) => tag.push(c),
+            (false, _) => out.push(c),
+        }
+    }
+    let out = decode_entities(&out);
+    // Trim each line and collapse runs of blank lines.
+    let mut lines: Vec<&str> = Vec::new();
+    for line in out.lines().map(str::trim) {
+        if line.is_empty() && lines.last().is_none_or(|l| l.is_empty()) {
+            continue;
+        }
+        lines.push(line);
+    }
+    let text = lines.join("\n").trim().to_string();
+    if text.chars().count() > MAX_NOTES_CHARS {
+        let cut: String = text.chars().take(MAX_NOTES_CHARS).collect();
+        format!("{}…", cut.trim_end())
+    } else {
+        text
+    }
+}
+
+fn guest_item(a: &crate::model::Attendee) -> AttendeeItem {
+    let (status, status_text) = match a.response.as_str() {
+        "accepted" => (1, t!("yes")),
+        "declined" => (2, t!("no")),
+        "tentative" => (3, t!("maybe")),
+        _ => (0, t!("no reply")),
+    };
+    let name = if !a.name.is_empty() { a.name.clone() } else { a.email.clone() };
+    AttendeeItem { name: name.into(), status, status_text: status_text.into() }
+}
+
+fn to_item(e: &StoredEvent, now: i64, today: bool) -> (EventItem, Urls) {
+    let ev = &e.event;
+    let guests: Vec<&crate::model::Attendee> = ev.attendees.iter().filter(|a| !a.resource).collect();
+    let organizer = if ev.organizer_self { t!("You") } else { ev.organizer_email.clone() };
+    let item = EventItem {
+        location: ev.location.clone().into(),
+        description: plain_text(&ev.description).into(),
+        organizer: organizer.into(),
+        attendees: ModelRc::new(VecModel::from(guests.iter().take(MAX_GUESTS).map(|a| guest_item(a)).collect::<Vec<_>>())),
+        more_attendees: guests.len().saturating_sub(MAX_GUESTS) as i32,
+        start: if ev.all_day { t!("All day").into() } else { fmt_time(ev.start).into() },
+        end: if ev.all_day { "".into() } else { fmt_time(ev.end).into() },
+        duration: if ev.all_day { "".into() } else { fmt_span(ev.end - ev.start).into() },
+        title: ev.title.clone().into(),
+        calendar: e.calendar_name.clone().into(),
+        tone: color_from_hex(&e.calendar_color),
+        link: ev.links.first().map(|l| l.kind.clone()).unwrap_or_default().into(),
+        live: today && !ev.all_day && ev.start <= now && now < ev.end,
+    };
+    let urls = Urls { details: ev.html_link.clone(), join: ev.links.first().map(|l| l.url.clone()).unwrap_or_default() };
+    (item, urls)
+}
+
+/// Events of one day from the cache. Today hides what already ended.
+pub fn build_day_view(events: Vec<StoredEvent>, day: usize, now: i64) -> DayView {
+    let (label, sub) = day_labels(day);
+    let today = day == 0;
+    // Today's first timed event is the "Next" card.
+    let next_at = if today { events.iter().position(|e| !e.event.all_day) } else { None };
+    let mut next = None;
+    let mut list = Vec::new();
+    for (i, e) in events.iter().enumerate() {
+        let (item, urls) = to_item(e, now, today);
+        if Some(i) == next_at {
+            next = Some((item, fmt_countdown(e.event.start, now), urls));
+        } else {
+            list.push((item, urls));
+        }
+    }
+    DayView { label, sub, next, list }
+}
+
+pub struct LiveSource {
+    pub store: Arc<Mutex<Store>>,
+}
+
+impl DaySource for LiveSource {
+    fn days(&self) -> usize {
+        DAYS_AHEAD
+    }
+
+    fn view(&self, day: usize) -> DayView {
+        let now = Utc::now().timestamp();
+        let (start, end) = day_bounds(day);
+        let from = if day == 0 { now.max(start) } else { start };
+        let events = self.store.lock().unwrap().events_between(from, end).unwrap_or_else(|e| {
+            tracing::error!("cannot read events: {e}");
+            Vec::new()
+        });
+        build_day_view(events, day, now)
+    }
+}
+
+/// Rebuild the account and calendar lists from the cache.
+pub fn refresh_settings(settings: &SettingsWindow, store: &Mutex<Store>) {
+    let (accounts, calendars) = {
+        let s = store.lock().unwrap();
+        (s.accounts().unwrap_or_default(), s.calendars().unwrap_or_default())
+    };
+    let account_rows: Vec<AccountItem> = accounts
+        .iter()
+        .map(|a| {
+            let reauth = a.status == STATUS_REAUTH;
+            let detail = match (&a.last_error, a.last_sync) {
+                (Some(err), _) => if err == "Sign-in expired" || err == crate::provider::REAUTH_CODE { t!("Sign-in expired") } else { crate::provider::describe_code(err) },
+                (None, Some(ts)) => t!("synced {}", local(ts).format("%H:%M")),
+                (None, None) => t!("not synced yet"),
+            };
+            AccountItem {
+                id: a.id as i32,
+                email: a.email.clone().into(),
+                provider: format!("Google  ·  {detail}").into(),
+                status: if reauth { t!("Sign-in expired") } else if a.last_error.is_some() { t!("Sync error") } else { t!("Connected") }.into(),
+                needs_reauth: reauth,
+            }
+        })
+        .collect();
+    let calendar_rows: Vec<CalendarItem> = calendars
+        .iter()
+        .map(|c| CalendarItem {
+            id: c.id as i32,
+            name: c.name.clone().into(),
+            account: c.account_email.clone().into(),
+            tone: color_from_hex(c.color()),
+            enabled: c.enabled,
+            lead: match &c.lead_minutes {
+                None => "".into(),
+                Some(l) if l.is_empty() => t!("no reminders").into(),
+                Some(l) => {
+                    let mut l = l.clone();
+                    l.sort_unstable_by(|a, b| b.cmp(a));
+                    l.iter().map(|m| format!("{m}m")).collect::<Vec<_>>().join("  ").into()
+                }
+            },
+            custom_lead: c.lead_minutes.is_some(),
+            leads: ModelRc::new(VecModel::from(crate::prefs::LEADS.iter().map(|m| c.lead_minutes.as_ref().is_some_and(|l| l.contains(m))).collect::<Vec<bool>>())),
+        })
+        .collect();
+    settings.set_accounts(ModelRc::new(VecModel::from(account_rows)));
+    settings.set_calendars(ModelRc::new(VecModel::from(calendar_rows)));
+}
+
+/// Callback for the sync service: applies its notes on the UI thread.
+pub fn notifier(settings: slint::Weak<SettingsWindow>, popover: slint::Weak<TrayPopover>, store: Arc<Mutex<Store>>, source: Source) -> Arc<dyn Fn(Note) + Send + Sync> {
+    Arc::new(move |note| {
+        if matches!(note, Note::Changed | Note::SyncDone { .. }) {
+            crate::tray::request_refresh();
+        }
+        let (store, source) = (store.clone(), source.clone());
+        let _ = settings.upgrade_in_event_loop(move |s| match note {
+            Note::Changed => refresh_settings(&s, &store),
+            Note::LoginPending(p) => {
+                s.set_login_pending(p);
+                if p {
+                    s.set_note("".into());
+                }
+            }
+            Note::Message(m) => s.set_note(m.into()),
+            Note::SyncDone { id, ok } => {
+                // Only the account the user is waiting for drives the button and the toast.
+                if s.get_sync_id() == id as i32 && s.get_sync_state() == 1 {
+                    s.set_sync_state(if ok { 2 } else { 3 });
+                }
+            }
+        });
+        let _ = popover.upgrade_in_event_loop(move |p| render_popover(&p, source.as_ref()));
+    })
+}
+
+/// Connect the settings window to the sync service.
+pub fn attach_settings(settings: &SettingsWindow, service: Rc<Service>) {
+    let id_of_account = |s: &SettingsWindow, i: i32| s.get_accounts().row_data(i as usize).map(|a| a.id as i64);
+    let id_of_calendar = |s: &SettingsWindow, i: i32| s.get_calendars().row_data(i as usize).map(|c| c.id as i64);
+
+    {
+        let svc = service.clone();
+        settings.on_add_account(move || svc.send(Cmd::AddAccount));
+    }
+    {
+        let svc = service.clone();
+        settings.on_cancel_login(move || svc.send(Cmd::CancelLogin));
+    }
+    {
+        let (svc, weak) = (service.clone(), settings.as_weak());
+        settings.on_sync_account(move |i| {
+            if let Some(id) = weak.upgrade().and_then(|s| id_of_account(&s, i)) {
+                svc.send(Cmd::SyncAccount(id));
+            }
+        });
+    }
+    {
+        let (svc, weak) = (service.clone(), settings.as_weak());
+        settings.on_reconnect_account(move |i| {
+            if let Some(id) = weak.upgrade().and_then(|s| id_of_account(&s, i)) {
+                svc.send(Cmd::Reconnect(id));
+            }
+        });
+    }
+    {
+        let (svc, weak) = (service.clone(), settings.as_weak());
+        settings.on_remove_account(move |i| {
+            if let Some(id) = weak.upgrade().and_then(|s| id_of_account(&s, i)) {
+                svc.send(Cmd::RemoveAccount(id));
+            }
+        });
+    }
+    {
+        let (svc, weak) = (service.clone(), settings.as_weak());
+        settings.on_calendar_toggled(move |i, enabled| {
+            if let Some(id) = weak.upgrade().and_then(|s| id_of_calendar(&s, i)) {
+                svc.send(Cmd::CalendarEnabled(id, enabled));
+            }
+        });
+    }
+    {
+        // Starting from the calendar's own list, or from the global one if it has none yet.
+        let (svc, weak) = (service.clone(), settings.as_weak());
+        settings.on_calendar_lead_toggled(move |i, j, on| {
+            let Some(s) = weak.upgrade() else { return };
+            let Some(row) = s.get_calendars().row_data(i as usize) else { return };
+            let Some(&minutes) = crate::prefs::LEADS.get(j as usize) else { return };
+            let current: Vec<bool> = if row.custom_lead { row.leads.iter().collect() } else { s.get_lead_on().iter().collect() };
+            let mut leads = crate::prefs::leads_from_flags(&current);
+            crate::prefs::set_lead(&mut leads, minutes, on);
+            svc.send(Cmd::CalendarLeads(row.id as i64, Some(leads)));
+        });
+    }
+    {
+        let (svc, weak) = (service.clone(), settings.as_weak());
+        settings.on_calendar_lead_reset(move |i| {
+            if let Some(row) = weak.upgrade().and_then(|s| s.get_calendars().row_data(i as usize)) {
+                svc.send(Cmd::CalendarLeads(row.id as i64, None));
+            }
+        });
+    }
+    {
+        let (svc, weak) = (service.clone(), settings.as_weak());
+        settings.on_set_calendar_color(move |i, c| {
+            if let Some(id) = weak.upgrade().and_then(|s| id_of_calendar(&s, i)) {
+                svc.send(Cmd::CalendarColor(id, Some(hex_from_rgb((c.red(), c.green(), c.blue())))));
+            }
+        });
+    }
+    {
+        // Typed hex; anything that is not a color is ignored.
+        let (svc, weak) = (service.clone(), settings.as_weak());
+        settings.on_custom_calendar_color(move |i, text| {
+            let Some(rgb) = parse_hex(&text) else { return };
+            if let Some(id) = weak.upgrade().and_then(|s| id_of_calendar(&s, i)) {
+                svc.send(Cmd::CalendarColor(id, Some(hex_from_rgb(rgb))));
+            }
+        });
+    }
+    {
+        // Back to the color the calendar has upstream.
+        let (svc, weak) = (service, settings.as_weak());
+        settings.on_reset_calendar_color(move |i| {
+            if let Some(id) = weak.upgrade().and_then(|s| id_of_calendar(&s, i)) {
+                svc.send(Cmd::CalendarColor(id, None));
+            }
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn notes_lose_markup_and_keep_line_breaks() {
+        assert_eq!(plain_text("Agenda:<br>1. Status<br/><br/><br/>Bring <b>slides</b> &amp; notes"), "Agenda:\n1. Status\n\nBring slides & notes");
+        assert_eq!(plain_text("<p>One</p><p>Two</p>"), "One\n\nTwo", "paragraphs are set apart");
+        assert_eq!(plain_text("  \n "), "");
+        assert_eq!(plain_text("It&#8217;s &#x41; &apos;ok&apos; &amp;lt; AT&T &unknown; & done"), "It\u{2019}s A 'ok' &lt; AT&T &unknown; & done");
+        let long = plain_text(&"x".repeat(900));
+        assert_eq!(long.chars().count(), 501);
+        assert!(long.ends_with('…'));
+    }
+
+    #[test]
+    fn guests_hide_rooms_and_cap_the_list() {
+        let mut e = stored("Sync", 100, 200, false);
+        e.event.attendees = (0..13)
+            .map(|i| crate::model::Attendee { name: format!("g{i}"), email: format!("g{i}@x.com"), response: "accepted".into(), organizer: false, is_self: false, optional: false, resource: i == 0 })
+            .collect();
+        let (item, _) = to_item(&e, 0, true);
+        // 12 people besides the room: 10 shown, 2 more.
+        assert_eq!((item.attendees.row_count(), item.more_attendees), (10, 2));
+    }
+    use crate::model::{EventRec, MeetingLink};
+
+    fn stored(title: &str, start: i64, end: i64, all_day: bool) -> StoredEvent {
+        StoredEvent {
+            event: EventRec {
+                title: title.into(),
+                start,
+                end,
+                all_day,
+                html_link: "https://cal/e".into(),
+                links: vec![MeetingLink { kind: "Meet".into(), url: "https://meet.google.com/x".into(), code: None }],
+                ..Default::default()
+            },
+            calendar_id: 1,
+            calendar_name: "Work".into(),
+            calendar_color: "#5b6bb5".into(),
+            account_email: "me@x.com".into(),
+            calendar_leads: None,
+        }
+    }
+
+    #[test]
+    fn spans_and_countdowns() {
+        assert_eq!(fmt_span(30), "<1m");
+        assert_eq!(fmt_span(45 * 60), "45m");
+        assert_eq!(fmt_span(2 * 3600), "2h");
+        assert_eq!(fmt_span(6300), "1h 45m");
+        assert_eq!(fmt_countdown(1000 + 3600, 1000), "in 1h");
+        assert_eq!(fmt_countdown(1000, 1030), "now");
+        assert_eq!(fmt_countdown(1000, 1000 + 300), "started 5m ago");
+    }
+
+    #[test]
+    fn hex_parsing_is_strict() {
+        assert_eq!(parse_hex("#5b6bb5"), Some((0x5b, 0x6b, 0xb5)));
+        assert_eq!(parse_hex("  FFAA00 "), Some((255, 170, 0)));
+        assert_eq!(parse_hex("#fff"), None);
+        assert_eq!(parse_hex("#gg0000"), None);
+        assert_eq!(parse_hex("#5b6bb5aa"), None);
+        assert_eq!(parse_hex("ééé"), None);
+    }
+
+    #[test]
+    fn colors() {
+        assert_eq!(color_from_hex("#5b6bb5"), Color::from_rgb_u8(0x5b, 0x6b, 0xb5));
+        assert_eq!(color_from_hex("garbage"), Color::from_rgb_u8(0x6b, 0x77, 0x85));
+        assert_eq!(hex_from_rgb((0x5b, 0x6b, 0xb5)), "#5b6bb5");
+    }
+
+    #[test]
+    fn today_view_picks_first_timed_event_as_next() {
+        let now = 10_000;
+        let v = build_day_view(
+            vec![stored("Holiday", 0, 86_400, true), stored("Standup", now - 60, now + 900, false), stored("Review", now + 3600, now + 7200, false)],
+            0,
+            now,
+        );
+        let (next, next_in, urls) = v.next.unwrap();
+        assert_eq!(next.title.as_str(), "Standup");
+        assert!(next.live);
+        assert_eq!(next_in, "started 1m ago");
+        assert_eq!(urls.join, "https://meet.google.com/x");
+        assert_eq!(urls.details, "https://cal/e");
+        assert_eq!(v.list.iter().map(|(e, _)| e.title.to_string()).collect::<Vec<_>>(), ["Holiday", "Review"]);
+        assert_eq!(v.list[0].0.start.as_str(), "All day");
+        assert_eq!(v.list[0].0.end.as_str(), "");
+        assert_eq!(v.list[1].0.link.as_str(), "Meet");
+    }
+
+    #[test]
+    fn other_days_have_no_next_card() {
+        let v = build_day_view(vec![stored("A", 100, 200, false)], 1, 0);
+        assert!(v.next.is_none());
+        assert_eq!(v.list.len(), 1);
+        assert_eq!(v.label, "Tomorrow");
+    }
+
+    #[test]
+    fn day_bounds_are_consecutive() {
+        let (a, b) = day_bounds(0);
+        let (c, _) = day_bounds(1);
+        assert_eq!(b, c);
+        assert!(b - a >= 23 * 3600 && b - a <= 25 * 3600);
+    }
+}

@@ -1,0 +1,294 @@
+//! The real application: tray, config, single instance, windows.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use single_instance::SingleInstance;
+use slint::ComponentHandle;
+
+use crate::cli::Cli;
+use crate::config::{self, Appearance, Config};
+use crate::store::Store;
+use crate::alerts::Alerts;
+use crate::ui::{AlertPopup, SettingsWindow, Theme, TrayPopover};
+use crate::{autostart, i18n, links, live, logging, platform, prefs, support, sync, tray, ui_build, update_ui};
+
+fn apply_theme(settings: &SettingsWindow, popover: &TrayPopover, mode: i32) {
+    settings.global::<Theme>().set_mode(mode);
+    popover.global::<Theme>().set_mode(mode);
+}
+
+/// Why `run` ended.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Exit {
+    Normal,
+    /// The window could not get an OpenGL context: start again with the software renderer.
+    NeedsSoftwareRenderer,
+}
+
+pub fn run(cli: &Cli) -> Exit {
+    let _log_guard = logging::init();
+    tracing::info!("starting Outatime {}", env!("CARGO_PKG_VERSION"));
+
+    let instance = match SingleInstance::new("Outatime.App.SingleInstance") {
+        Ok(i) => i,
+        Err(err) => {
+            tracing::error!("single instance check failed: {err}");
+            return Exit::Normal;
+        }
+    };
+    if !instance.is_single() {
+        tracing::info!("another instance is already running, exiting");
+        // A manual launch brings up the running app's Settings; autostart (--minimized) stays quiet.
+        if !cli.minimized {
+            platform::wake_running_instance();
+        }
+        return Exit::Normal;
+    }
+
+    let (config, first_run) = Config::load();
+    if first_run {
+        config.save();
+    }
+    // Development builds must not register their own executable for autostart on launch.
+    // Only an explicit toggle in the settings does that.
+    if !cfg!(debug_assertions) && config.start_with_windows != autostart::is_enabled() {
+        if let Err(err) = autostart::set(config.start_with_windows) {
+            tracing::warn!("cannot update autostart: {err}");
+        }
+    }
+
+    let store = match Store::open_or_recover(&config::app_dir().join("outatime.db")) {
+        Ok(s) => Arc::new(Mutex::new(s)),
+        Err(err) => {
+            tracing::error!("cannot open the database: {err}");
+            return Exit::Normal;
+        }
+    };
+    let source: ui_build::Source = Arc::new(live::LiveSource { store: store.clone() });
+    let settings = ui_build::build_settings();
+    let popover = ui_build::build_popover(&settings, 0, source.clone());
+    platform::setup_popover(&popover);
+
+    let service = Rc::new(sync::start(store.clone(), live::notifier(settings.as_weak(), popover.as_weak(), store.clone(), source.clone())));
+    live::attach_settings(&settings, service.clone());
+    live::refresh_settings(&settings, &store);
+    settings.set_start_with_windows(config.start_with_windows);
+    settings.set_tray_countdown(config.tray_countdown);
+    settings.set_privacy_mode(config.privacy_mode);
+    settings.set_support_reminders(config.support_reminders);
+    settings.on_open_support(|| links::open(support::URL));
+    popover.set_privacy(config.privacy_mode);
+    apply_theme(&settings, &popover, config.appearance.to_mode());
+
+    // Autostart passes --minimized: tray only. A normal launch (exe, shortcut) opens Settings.
+    let show_settings_at_start = !cli.minimized;
+    let config = Rc::new(RefCell::new(config));
+    remember_popover_size(&popover, &config);
+    // The countdown on the "Next" card and the quiet-hours line change even when no data does.
+    let refresh_popover: Rc<dyn Fn()> = {
+        let (weak, source, config) = (popover.as_weak(), source.clone(), config.clone());
+        Rc::new(move || {
+            if let Some(p) = weak.upgrade() {
+                ui_build::render_popover(&p, source.as_ref());
+                p.set_quiet_text(config.borrow().quiet_summary().into());
+            }
+        })
+    };
+    let clock = slint::Timer::default();
+    {
+        let refresh = refresh_popover.clone();
+        clock.start(slint::TimerMode::Repeated, Duration::from_secs(30), move || refresh());
+    }
+    refresh_popover();
+
+    // Language: the setting is "system" or a code. Applying it also redraws the text built in Rust.
+    type Hook = Rc<dyn Fn()>;
+    let relabel_tray: Rc<RefCell<Option<Hook>>> = Rc::new(RefCell::new(None));
+    let apply_language: Rc<dyn Fn(&str)> = {
+        let (settings, store, refresh_popover, relabel_tray) = (settings.as_weak(), store.clone(), refresh_popover.clone(), relabel_tray.clone());
+        Rc::new(move |setting| {
+            let code = i18n::resolve(setting);
+            i18n::set_current(code);
+            if let Err(err) = slint::select_bundled_translation(code) {
+                tracing::warn!("cannot select language {code}: {err:?}");
+            }
+            if let Some(s) = settings.upgrade() {
+                s.set_language_options(slint::ModelRc::new(slint::VecModel::from(i18n::options().into_iter().map(Into::into).collect::<Vec<slint::SharedString>>())));
+                s.set_language_index(i18n::index_of(setting));
+                live::refresh_settings(&s, &store);
+            }
+            refresh_popover();
+            if let Some(relabel) = relabel_tray.borrow().as_ref() {
+                relabel();
+            }
+        })
+    };
+    apply_language(&config.borrow().language);
+    {
+        let (config, apply_language) = (config.clone(), apply_language.clone());
+        settings.on_language_changed(move |i| {
+            let setting = i18n::setting_at(i);
+            {
+                let mut cfg = config.borrow_mut();
+                cfg.language = setting.to_string();
+                cfg.save();
+            }
+            apply_language(setting);
+        });
+    }
+
+    prefs::attach(&settings, config.clone());
+    {
+        let weak = settings.as_weak();
+        settings.on_restore_general(move || {
+            let Some(s) = weak.upgrade() else { return };
+            let d = Config::default();
+            s.set_start_with_windows(d.start_with_windows);
+            s.set_tray_countdown(d.tray_countdown);
+            s.set_privacy_mode(d.privacy_mode);
+            s.set_auto_update(d.check_updates);
+            s.set_support_reminders(d.support_reminders);
+            s.invoke_language_changed(i18n::index_of(&d.language));
+            s.invoke_theme_changed(d.appearance.to_mode());
+            s.invoke_general_changed();
+        });
+    }
+
+    let _updates = update_ui::attach(&settings, config.clone());
+
+    let alerts = Alerts::new(AlertPopup::new().expect("create alert popup"), store.clone(), config.clone());
+    alerts.set_privacy(config.borrow().privacy_mode);
+    let support = support::Support::new(config.clone(), alerts.clone());
+
+    // One place that switches privacy mode on or off, from Settings or the tray menu.
+    let set_privacy: Rc<dyn Fn(bool)> = {
+        let (settings, popover, alerts, config) = (settings.as_weak(), popover.as_weak(), alerts.clone(), config.clone());
+        Rc::new(move |on| {
+            if let Some(s) = settings.upgrade() {
+                s.set_privacy_mode(on);
+            }
+            if let Some(p) = popover.upgrade() {
+                p.set_privacy(on);
+                p.set_revealed(false);
+            }
+            alerts.set_privacy(on);
+            let mut cfg = config.borrow_mut();
+            cfg.privacy_mode = on;
+            cfg.save();
+        })
+    };
+    alerts.popup().global::<Theme>().set_mode(config.borrow().appearance.to_mode());
+    alerts.tick();
+    {
+        let alerts = alerts.clone();
+        settings.on_test_alert(move || alerts.show_test());
+    }
+
+    {
+        let (settings_weak, popover_weak) = (settings.as_weak(), popover.as_weak());
+        let (config, alerts) = (config.clone(), alerts.clone());
+        settings.on_theme_changed(move |mode| {
+            let (Some(s), Some(p)) = (settings_weak.upgrade(), popover_weak.upgrade()) else { return };
+            apply_theme(&s, &p, mode);
+            alerts.popup().global::<Theme>().set_mode(mode);
+            let mut cfg = config.borrow_mut();
+            cfg.appearance = Appearance::from_mode(mode);
+            cfg.save();
+        });
+    }
+    {
+        let settings_weak = settings.as_weak();
+        let (config, set_privacy) = (config.clone(), set_privacy.clone());
+        settings.on_general_changed(move || {
+            let Some(s) = settings_weak.upgrade() else { return };
+            if s.get_privacy_mode() != config.borrow().privacy_mode {
+                set_privacy(s.get_privacy_mode());
+            }
+            let mut cfg = config.borrow_mut();
+            let wanted = s.get_start_with_windows();
+            if wanted != cfg.start_with_windows {
+                if let Err(err) = autostart::set(wanted) {
+                    tracing::error!("cannot change autostart: {err}");
+                    s.set_start_with_windows(cfg.start_with_windows);
+                    return;
+                }
+            }
+            cfg.start_with_windows = wanted;
+            cfg.tray_countdown = s.get_tray_countdown();
+            cfg.check_updates = s.get_auto_update();
+            cfg.support_reminders = s.get_support_reminders();
+            cfg.save();
+        });
+    }
+
+    let _tray = match tray::create() {
+        Ok(tray) => {
+            tracing::info!("tray icon created");
+            *relabel_tray.borrow_mut() = Some(tray.relabel.clone());
+            let menu_timer = tray::connect(&popover, &settings, alerts.clone(), tray.mute.clone(), tray.privacy.clone(), set_privacy.clone());
+            let countdown_timer = tray::start_countdown(&tray, store.clone(), config.clone(), alerts.clone());
+            Some((tray, menu_timer, countdown_timer))
+        }
+        Err(err) => {
+            // Without a tray icon the app would be unreachable, so keep the settings window open.
+            tracing::error!("cannot create tray icon: {err}");
+            platform::show_and_focus(settings.window());
+            None
+        }
+    };
+
+    if show_settings_at_start {
+        platform::show_and_focus(settings.window());
+    }
+    {
+        let weak = settings.as_weak();
+        platform::listen_for_second_launch(move || {
+            let _ = weak.upgrade_in_event_loop(|s| platform::show_and_focus(s.window()));
+        });
+    }
+
+    let mut exit = Exit::Normal;
+    if let Err(err) = slint::run_event_loop_until_quit() {
+        tracing::error!("event loop failed: {err}");
+        if crate::renderer::should_fall_back(&err.to_string()) {
+            exit = Exit::NeedsSoftwareRenderer;
+        }
+    }
+    drop((service, clock, alerts, support));
+    tracing::info!("bye");
+    exit
+}
+
+/// Apply the saved popover size, and save the size again (after the user stops dragging).
+fn remember_popover_size(popover: &TrayPopover, config: &Rc<RefCell<Config>>) {
+    let (w, h) = {
+        let c = config.borrow();
+        (c.popover_width, c.popover_height)
+    };
+    popover.set_custom_size(w > 0 && h > 0);
+    if w > 0 && h > 0 {
+        popover.window().set_size(slint::LogicalSize::new(w as f32, h as f32));
+    }
+    let timer = Rc::new(slint::Timer::default());
+    let config = config.clone();
+    let weak = popover.as_weak();
+    popover.on_size_changed(move |w, h| {
+        let (w, h) = (w.round() as u32, h.round() as u32);
+        let config = config.clone();
+        if let Some(p) = weak.upgrade() {
+            p.set_custom_size((w, h) != config::POPOVER_DEFAULT);
+        }
+        // Resizing reports every few pixels; save once it settles.
+        timer.start(slint::TimerMode::SingleShot, Duration::from_millis(600), move || {
+            let mut c = config.borrow_mut();
+            let size = if (w, h) == config::POPOVER_DEFAULT { (0, 0) } else { (w, h) };
+            if (c.popover_width, c.popover_height) != size {
+                (c.popover_width, c.popover_height) = size;
+                c.save();
+            }
+        });
+    });
+}

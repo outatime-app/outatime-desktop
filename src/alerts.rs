@@ -1,0 +1,450 @@
+//! Shows the alert popup when the scheduler says an alert is due, and applies the user's choice.
+
+use std::cell::{Cell, RefCell};
+use std::collections::VecDeque;
+use std::rc::{Rc, Weak};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use chrono::Utc;
+use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
+
+use crate::config::Config;
+use crate::live::{fmt_span, fmt_time};
+use crate::model::{AlertState, EventRec, MeetingLink, StoredEvent};
+use crate::platform;
+use crate::quiet::Quiet;
+use crate::scheduler::{self, Params};
+use crate::store::Store;
+use crate::ui::{AlertPopup, Theme, Zoom};
+
+/// Postpone choices, in minutes from the moment of the click.
+const POSTPONE_DEFAULT: [i32; 3] = [2, 5, 10];
+
+const TICK: Duration = Duration::from_secs(5);
+
+type Key = (i64, String);
+
+fn key(e: &StoredEvent) -> Key {
+    (e.calendar_id, e.event.remote_id.clone())
+}
+
+pub(crate) fn params(c: &Config) -> Params {
+    Params {
+        leads_minutes: c.lead_minutes.clone(),
+        final_secs: c.final_alert_secs,
+        quiet: Quiet::from_config(c),
+        only_with_link: c.only_with_link,
+        skip_all_day: c.skip_all_day,
+        skip_declined: c.skip_declined,
+    }
+}
+
+/// The parameters for one event: its calendar may have its own lead times.
+fn params_for(base: &Params, e: &StoredEvent) -> Params {
+    match &e.calendar_leads {
+        Some(leads) => Params { leads_minutes: leads.clone(), ..base.clone() },
+        None => base.clone(),
+    }
+}
+
+/// Calendar id of the sample alert shown from Settings (real calendars have positive ids).
+const TEST_CALENDAR: i64 = -1;
+
+/// Postpone choices, longest first (the menu opens upward, so the shortest sits next to the
+/// button), never empty.
+fn postpone_choices(c: &Config) -> Vec<i32> {
+    let mut v: Vec<i32> = c.postpone_mins.iter().filter(|&&m| m > 0).map(|&m| m as i32).collect();
+    v.sort_unstable_by(|a, b| b.cmp(a));
+    v.dedup();
+    if v.is_empty() {
+        v = POSTPONE_DEFAULT.iter().rev().copied().collect();
+    }
+    v
+}
+
+/// An ignored alert repeats its sound this often, this many times.
+const SOUND_REPEAT_EVERY: Duration = Duration::from_secs(10);
+const SOUND_REPEATS: u8 = 6;
+
+pub struct Alerts {
+    popup: AlertPopup,
+    store: Arc<Mutex<Store>>,
+    config: Rc<RefCell<Config>>,
+    /// The alert on screen.
+    current: RefCell<Option<StoredEvent>>,
+    /// Other events waiting for their turn.
+    queue: RefCell<VecDeque<StoredEvent>>,
+    timer: Timer,
+    /// Alerts are held back until this time (unix seconds); set from the tray menu.
+    muted_until: Cell<i64>,
+    /// Popups for the other monitors when alerts go to all screens. Created on demand.
+    extras: RefCell<Vec<AlertPopup>>,
+    /// The popup was shown before its window existed (the first tick runs before the event
+    /// loop), so the monitors were unknown and it still has to be placed.
+    needs_placement: Cell<bool>,
+    privacy: Cell<bool>,
+    retry: Timer,
+    /// When the alert sound last played, and how many repeats are left while nobody reacts.
+    last_sound: Cell<Option<std::time::Instant>>,
+    repeats_left: Cell<u8>,
+    me: Weak<Alerts>,
+}
+
+impl Alerts {
+    pub fn new(popup: AlertPopup, store: Arc<Mutex<Store>>, config: Rc<RefCell<Config>>) -> Rc<Alerts> {
+        let a = Rc::new_cyclic(|me| Alerts {
+            popup,
+            store,
+            config,
+            current: RefCell::new(None),
+            queue: RefCell::new(VecDeque::new()),
+            timer: Timer::default(),
+            muted_until: Cell::new(0),
+            extras: RefCell::new(Vec::new()),
+            needs_placement: Cell::new(false),
+            privacy: Cell::new(false),
+            retry: Timer::default(),
+            last_sound: Cell::new(None),
+            repeats_left: Cell::new(0),
+            me: me.clone(),
+        });
+        a.wire(&a.popup);
+        let weak = Rc::downgrade(&a);
+        a.timer.start(TimerMode::Repeated, TICK, move || {
+            if let Some(a) = weak.upgrade() {
+                a.tick();
+            }
+        });
+        a
+    }
+
+    /// Connect a popup's buttons. Every popup (one per monitor) drives the same alert.
+    fn wire(&self, popup: &AlertPopup) {
+        let on = |f: fn(&Alerts)| {
+            let weak = self.me.clone();
+            move || {
+                if let Some(a) = weak.upgrade() {
+                    f(&a);
+                }
+            }
+        };
+        popup.on_join(on(Alerts::join));
+        popup.on_close_alert(on(Alerts::advance));
+        popup.on_dismiss(on(Alerts::dismiss));
+        popup.on_snooze(on(Alerts::snooze));
+        let weak = self.me.clone();
+        popup.on_postpone(move |mins| {
+            if let Some(a) = weak.upgrade() {
+                a.postpone(mins);
+            }
+        });
+        let weak = self.me.clone();
+        popup.on_postpone_menu_opened(move || {
+            if let Some(a) = weak.upgrade() {
+                a.show_postpone_times();
+            }
+        });
+    }
+
+    /// Run `f` on the main popup and on every extra one.
+    fn each(&self, f: impl Fn(&AlertPopup)) {
+        f(&self.popup);
+        self.extras.borrow().iter().for_each(f);
+    }
+
+    pub fn muted_until(&self) -> i64 {
+        self.muted_until.get()
+    }
+
+    pub fn set_muted_until(&self, ts: i64) {
+        self.muted_until.set(ts);
+        crate::tray::request_refresh();
+    }
+
+    /// Hide event details in the popups until the eye is clicked.
+    pub fn set_privacy(&self, on: bool) {
+        self.privacy.set(on);
+        self.each(|p| {
+            p.set_privacy(on);
+            p.set_revealed(false);
+        });
+    }
+
+    pub fn popup(&self) -> &AlertPopup {
+        &self.popup
+    }
+
+    /// Nothing on screen or waiting, and not muted from the tray menu.
+    pub fn is_calm(&self) -> bool {
+        self.current.borrow().is_none() && self.queue.borrow().is_empty() && Utc::now().timestamp() >= self.muted_until.get()
+    }
+
+    /// Look for due alerts. Runs every few seconds.
+    pub fn tick(&self) {
+        let now = Utc::now().timestamp();
+        let p = params(&self.config.borrow());
+        // Calendars may have longer lead times than the global ones; 30 min is the largest choice.
+        let horizon = p.leads_minutes.iter().copied().max().unwrap_or(0).max(30) as i64 * 60 + 60;
+        // While muted nothing is shown and nothing is marked as shown, so an alert that is still
+        // relevant when the mute ends appears then.
+        let hold_setting = self.config.borrow().hold_in_fullscreen;
+        // Read the events and their saved state under one lock; the lock is free again before any UI work.
+        let events: Vec<(StoredEvent, Option<AlertState>)> = if now < self.muted_until.get() {
+            Vec::new()
+        } else {
+            let store = self.store.lock().unwrap();
+            let events = store.events_between(now, now + horizon).unwrap_or_default();
+            events
+                .into_iter()
+                .map(|e| {
+                    let saved = store.alert_state(e.calendar_id, &e.event.remote_id).ok().flatten();
+                    (e, saved)
+                })
+                .collect()
+        };
+        for (e, saved) in events {
+            let state = saved.unwrap_or_else(|| AlertState::fresh(e.event.start));
+            let Some(fire) = scheduler::evaluate(&e.event, &state, now, &params_for(&p, &e)) else { continue };
+            if hold_setting && fire.trigger != scheduler::Trigger::Final && platform::fullscreen_busy() {
+                // Not marked as shown: it appears once the full-screen app is gone, if still relevant.
+                continue;
+            }
+            tracing::info!("alert due: {:?}", fire.trigger);
+            let mut state = state;
+            scheduler::apply_fire(&mut state, &e.event, &fire);
+            let _ = self.store.lock().unwrap().save_alert_state(e.calendar_id, &e.event.remote_id, &state);
+            if fire.trigger != scheduler::Trigger::Final {
+                let mut c = self.config.borrow_mut();
+                crate::support::count_alert(&mut c);
+                c.save();
+            }
+            crate::sound::play(self.config.borrow().sound);
+            self.last_sound.set(Some(std::time::Instant::now()));
+            self.repeats_left.set(SOUND_REPEATS);
+            self.present(e, now);
+        }
+        if self.needs_placement.get() && !self.retry.running() {
+            self.place_again();
+        }
+        // The sound repeats while the alert stays on screen untouched (any button stops it).
+        if self.repeats_left.get() > 0 && self.current.borrow().is_some() && self.last_sound.get().is_some_and(|t| t.elapsed() >= SOUND_REPEAT_EVERY) {
+            self.repeats_left.set(self.repeats_left.get() - 1);
+            self.last_sound.set(Some(std::time::Instant::now()));
+            crate::sound::play(self.config.borrow().sound);
+        }
+        // Keep the countdown honest after sleep, and drop an alert once its event is over.
+        let ended = self.current.borrow().as_ref().is_some_and(|e| e.event.end <= now);
+        if ended {
+            self.advance();
+        } else if let Some(e) = self.current.borrow().as_ref() {
+            self.each(|p| p.set_secs((e.event.start - now) as i32));
+        }
+    }
+
+    /// A sample alert for the Settings page, shown with the current position and size. It is not
+    /// stored: no state is saved and its link is not opened.
+    pub fn show_test(&self) {
+        let now = Utc::now().timestamp();
+        let event = EventRec {
+            remote_id: "test-alert".into(),
+            title: crate::t!("Test alert"),
+            start: now + 120,
+            end: now + 3720,
+            links: vec![MeetingLink { kind: "Meet".into(), url: String::new(), code: None }],
+            ..EventRec::default()
+        };
+        let e = StoredEvent { event, calendar_id: TEST_CALENDAR, calendar_name: crate::t!("Sample calendar"), calendar_color: "#5b6bb5".into(), account_email: "OUTATIME".into(), calendar_leads: None };
+        // A test shown before replaces the old one, so a changed setting shows up.
+        if self.current.borrow().as_ref().is_some_and(|c| c.calendar_id == TEST_CALENDAR) {
+            self.advance();
+        }
+        // The sound plays once so the chosen one can be checked; it does not repeat.
+        crate::sound::play(self.config.borrow().sound);
+        self.repeats_left.set(0);
+        self.present(e, now);
+    }
+
+    fn present(&self, e: StoredEvent, now: i64) {
+        let same = self.current.borrow().as_ref().is_some_and(|c| key(c) == key(&e));
+        let busy = self.current.borrow().is_some();
+        if same || !busy {
+            self.show(e, now);
+        } else if !self.queue.borrow().iter().any(|q| key(q) == key(&e)) {
+            self.queue.borrow_mut().push_back(e);
+        }
+    }
+
+    fn fill(&self, p: &AlertPopup, e: &StoredEvent, now: i64) {
+        let c = self.config.borrow();
+        p.set_event_title(e.event.title.clone().into());
+        p.set_time_range(format!("{} – {}  ·  {}", fmt_time(e.event.start), fmt_time(e.event.end), fmt_span(e.event.end - e.event.start)).into());
+        p.set_calendar_tone(crate::live::color_from_hex(&e.calendar_color));
+        p.set_calendar(e.calendar_name.clone().into());
+        p.set_account(e.account_email.clone().into());
+        p.set_has_link(!e.event.links.is_empty());
+        p.set_link_kind(e.event.links.first().map(|l| l.kind.clone()).unwrap_or_default().into());
+        p.set_link_label(e.event.links.first().map(|l| crate::links::button_label(&l.kind)).unwrap_or_default().into());
+        p.set_final_seconds(c.final_alert_secs as i32);
+        p.set_snooze_minutes(c.snooze_minutes as i32);
+        p.set_secs((e.event.start - now) as i32);
+        p.set_duration_secs((e.event.end - e.event.start) as i32);
+        p.set_postpone_open(false);
+        p.set_privacy(self.privacy.get());
+        p.set_revealed(false);
+        p.set_postpone_mins(ModelRc::new(VecModel::from(postpone_choices(&c))));
+        p.set_running(true);
+    }
+
+    fn show(&self, e: StoredEvent, now: i64) {
+        let (mode, chosen, position, size) = {
+            let c = self.config.borrow();
+            (c.alert_screen, c.alert_monitor.clone(), c.alert_position, c.alert_size)
+        };
+        let retrying = self.needs_placement.replace(false);
+        let was_visible = self.popup.window().is_visible() && !retrying;
+        self.fill(&self.popup, &e, now);
+        // A popup that is already on screen keeps its size; a new one rolls it (Random changes each time).
+        let zoom = if was_visible { self.popup.global::<Zoom>().get_factor() } else { size.zoom(rand::random::<f32>()) };
+        self.popup.global::<Zoom>().set_factor(zoom);
+        let monitors = platform::show_alert(&self.popup);
+        if monitors.is_empty() {
+            // The window is created once the event loop runs; place it right after.
+            self.needs_placement.set(true);
+            if !retrying {
+                let weak = self.me.clone();
+                self.retry.start(TimerMode::SingleShot, Duration::from_millis(200), move || {
+                    if let Some(a) = weak.upgrade() {
+                        a.place_again();
+                    }
+                });
+            }
+        }
+        let targets = platform::targets(mode, &chosen, &monitors);
+        tracing::info!("alert on {} of {} screen(s), mode {mode:?}", targets.len(), monitors.len());
+
+        // One popup per target monitor: the main one, plus extras for "all screens".
+        let extra_count = targets.len().saturating_sub(1);
+        while self.extras.borrow().len() < extra_count {
+            let p = AlertPopup::new().expect("create alert popup");
+            self.wire(&p);
+            self.extras.borrow_mut().push(p);
+        }
+        let theme = self.popup.global::<Theme>().get_mode();
+        for (k, p) in self.extras.borrow().iter().enumerate() {
+            if k >= extra_count {
+                p.window().hide().ok();
+                continue;
+            }
+            let was = p.window().is_visible() && !retrying;
+            p.global::<Theme>().set_mode(theme);
+            self.fill(p, &e, now);
+            if !was {
+                p.global::<Zoom>().set_factor(zoom);
+            }
+            platform::show_alert(p);
+            if !was {
+                platform::place_on(p.window(), &monitors[targets[k + 1]], position, zoom);
+            }
+        }
+        if !was_visible {
+            if let Some(&t) = targets.first() {
+                platform::place_on(self.popup.window(), &monitors[t], position, zoom);
+            }
+        }
+        *self.current.borrow_mut() = Some(e);
+    }
+
+    fn place_again(&self) {
+        let current = self.current.borrow().clone();
+        if let Some(e) = current {
+            self.show(e, Utc::now().timestamp());
+        }
+    }
+
+    /// Hide the popup, then show the next waiting alert that still matters.
+    fn advance(&self) {
+        *self.current.borrow_mut() = None;
+        self.repeats_left.set(0);
+        crate::sound::stop();
+        self.each(|p| {
+            p.window().hide().ok();
+        });
+        let now = Utc::now().timestamp();
+        loop {
+            // Take it in its own statement so the queue is not borrowed while `show` runs.
+            let Some(next) = self.queue.borrow_mut().pop_front() else { break };
+            let dismissed = self.saved_state(&next).is_some_and(|s| s.dismissed);
+            if next.event.end > now && !dismissed {
+                self.show(next, now);
+                return;
+            }
+        }
+    }
+
+    fn saved_state(&self, e: &StoredEvent) -> Option<AlertState> {
+        self.store.lock().unwrap().alert_state(e.calendar_id, &e.event.remote_id).ok().flatten()
+    }
+
+    fn with_state(&self, e: &StoredEvent, f: impl FnOnce(&mut AlertState)) {
+        if e.calendar_id == TEST_CALENDAR {
+            return; // the Settings test alert leaves no trace
+        }
+        let store = self.store.lock().unwrap();
+        let mut s = store.alert_state(e.calendar_id, &e.event.remote_id).ok().flatten().filter(|s| s.start == e.event.start).unwrap_or_else(|| AlertState::fresh(e.event.start));
+        f(&mut s);
+        if let Err(err) = store.save_alert_state(e.calendar_id, &e.event.remote_id, &s) {
+            tracing::error!("cannot save alert state: {err}");
+        }
+    }
+
+    fn current(&self) -> Option<StoredEvent> {
+        self.current.borrow().clone()
+    }
+
+    fn join(&self) {
+        if let Some(e) = self.current() {
+            if let Some(l) = e.event.links.first().filter(|_| e.calendar_id != TEST_CALENDAR) {
+                crate::links::open(&l.url);
+            }
+            self.with_state(&e, |s| s.dismissed = true);
+        }
+        self.advance();
+    }
+
+    fn dismiss(&self) {
+        if let Some(e) = self.current() {
+            self.with_state(&e, |s| s.dismissed = true);
+        }
+        self.advance();
+    }
+
+    fn snooze(&self) {
+        if let Some(e) = self.current() {
+            let now = Utc::now().timestamp();
+            let c = self.config.borrow();
+            if let Some(secs) = scheduler::snooze_secs(e.event.start, now, c.snooze_minutes, c.final_alert_secs) {
+                self.with_state(&e, |s| s.snoozed_until = Some(now + secs));
+            }
+        }
+        self.advance();
+    }
+
+    /// Clock times for the postpone menu, counted from now.
+    fn show_postpone_times(&self) {
+        let now = Utc::now().timestamp();
+        let choices = postpone_choices(&self.config.borrow());
+        let times: Vec<SharedString> = choices.iter().map(|&m| fmt_time(now + i64::from(m) * 60).into()).collect();
+        self.each(|p| p.set_postpone_times(ModelRc::new(VecModel::from(times.clone()))));
+    }
+
+    fn postpone(&self, mins: i32) {
+        if let Some(e) = self.current() {
+            let now = Utc::now().timestamp();
+            let at = now + i64::from(mins.max(1)) * 60;
+            let p = params_for(&params(&self.config.borrow()), &e);
+            self.with_state(&e, |s| scheduler::postpone(s, &e.event, now, at, &p));
+        }
+        self.advance();
+    }
+}
