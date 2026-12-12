@@ -12,7 +12,7 @@ use slint::ComponentHandle;
 
 use crate::config::Config;
 use crate::t;
-use crate::ui::SettingsWindow;
+use crate::ui::{SettingsWindow, TrayPopover};
 use crate::update::{self, Release};
 
 type Pending = Arc<Mutex<Vec<Release>>>;
@@ -27,7 +27,7 @@ fn runtime() -> Result<tokio::runtime::Runtime, String> {
     tokio::runtime::Builder::new_current_thread().enable_all().build().map_err(|e| e.to_string())
 }
 
-fn check(settings: &SettingsWindow, state: &State, manual: bool) {
+fn check(settings: &SettingsWindow, popover: &slint::Weak<TrayPopover>, state: &State, manual: bool) {
     if !update::configured() {
         if manual {
             settings.set_update_status(t!("Updates are not available in this build.").into());
@@ -42,7 +42,7 @@ fn check(settings: &SettingsWindow, state: &State, manual: bool) {
         settings.set_update_status(t!("Checking...").into());
         settings.set_update_tone(0);
     }
-    let (weak, state) = (settings.as_weak(), state.clone());
+    let (weak, popover, state) = (settings.as_weak(), popover.clone(), state.clone());
     std::thread::spawn(move || {
         let result = runtime().and_then(|rt| rt.block_on(update::check()));
         state.busy.store(false, Ordering::SeqCst);
@@ -58,11 +58,17 @@ fn check(settings: &SettingsWindow, state: &State, manual: bool) {
                     s.set_update_tone(1);
                     s.set_update_available(false);
                     s.set_update_notes("".into());
+                    if let Some(p) = popover.upgrade() {
+                        p.set_update_text("".into());
+                    }
                     state.pending.lock_recover().clear();
                 }
                 Ok(list) => {
                     s.set_update_status(t!("Version {} is available.", list[0].tag.trim_start_matches('v')).into());
                     s.set_update_tone(2);
+                    if let Some(p) = popover.upgrade() {
+                        p.set_update_text(t!("Version {} is available", list[0].tag.trim_start_matches('v')).into());
+                    }
                     s.set_update_available(true);
                     s.set_update_notes(update::notes_text(&list).into());
                     *state.pending.lock_recover() = list;
@@ -109,7 +115,7 @@ fn install(settings: &SettingsWindow, state: &State) {
 
 /// Wires the Updates card, checks shortly after start and then once a day. `just_updated` is set
 /// when the installer started this run after an update: Settings opens on General with a note.
-pub fn attach(settings: &SettingsWindow, config: Rc<RefCell<Config>>, just_updated: bool) -> slint::Timer {
+pub fn attach(settings: &SettingsWindow, popover: &TrayPopover, config: Rc<RefCell<Config>>, just_updated: bool) -> slint::Timer {
     let state = State { pending: Arc::new(Mutex::new(Vec::new())), busy: Arc::new(AtomicBool::new(false)) };
     settings.set_app_version(update::current_version().into());
     if just_updated {
@@ -121,10 +127,10 @@ pub fn attach(settings: &SettingsWindow, config: Rc<RefCell<Config>>, just_updat
         settings.set_update_status(t!("Updates are not available in this build.").into());
     }
     {
-        let (weak, state) = (settings.as_weak(), state.clone());
+        let (weak, popover, state) = (settings.as_weak(), popover.as_weak(), state.clone());
         settings.on_check_updates_now(move || {
             if let Some(s) = weak.upgrade() {
-                check(&s, &state, true);
+                check(&s, &popover, &state, true);
             }
         });
     }
@@ -137,13 +143,13 @@ pub fn attach(settings: &SettingsWindow, config: Rc<RefCell<Config>>, just_updat
         });
     }
     let automatic = {
-        let (weak, state, config) = (settings.as_weak(), state, config);
+        let (weak, popover, state, config) = (settings.as_weak(), popover.as_weak(), state, config);
         move || {
             if !config.borrow().check_updates {
                 return;
             }
             if let Some(s) = weak.upgrade() {
-                check(&s, &state, false);
+                check(&s, &popover, &state, false);
             }
         }
     };

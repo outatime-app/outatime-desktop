@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use slint::ComponentHandle;
 use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
-use tray_icon::{Icon, MouseButton, Rect, TrayIcon, TrayIconBuilder, TrayIconEvent};
+use tray_icon::{Icon, MouseButton, MouseButtonState, Rect, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
 use crate::t;
 use crate::alerts::Alerts;
@@ -396,13 +396,13 @@ pub fn start_countdown(tray: &Tray, store: Arc<Mutex<Store>>, config: Rc<RefCell
 pub fn connect(popover: &TrayPopover, settings: &SettingsWindow, alerts: Rc<Alerts>, mute: CheckMenuItem, privacy: CheckMenuItem, on_privacy: Rc<dyn Fn(bool)>) -> slint::Timer {
     let popover_weak = popover.as_weak();
     TrayIconEvent::set_event_handler(Some(move |event: TrayIconEvent| match event {
-        TrayIconEvent::Enter { rect, .. } | TrayIconEvent::Move { rect, .. } | TrayIconEvent::Click { rect, .. } => {
-            remember(rect);
-        }
-        TrayIconEvent::DoubleClick { rect, button: MouseButton::Left, .. } => {
+        TrayIconEvent::Click { rect, button: MouseButton::Left, button_state: MouseButtonState::Up, .. } => {
             remember(rect);
             let icon = rect_tuple(rect);
             let _ = popover_weak.upgrade_in_event_loop(move |p| platform::toggle_popover(&p, Some(icon)));
+        }
+        TrayIconEvent::Enter { rect, .. } | TrayIconEvent::Move { rect, .. } | TrayIconEvent::Click { rect, .. } => {
+            remember(rect);
         }
         _ => {}
     }));

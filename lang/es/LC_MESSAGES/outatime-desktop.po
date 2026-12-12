@@ -375,6 +375,12 @@ msgstr "Usar predeterminado"
 msgid "Updated to version {}. The update was installed successfully."
 msgstr "Actualizado a la versión {}. La actualización se instaló correctamente."
 
+msgid "Update"
+msgstr "Actualizar"
+
+msgid "Version {} is available"
+msgstr "La versión {} está disponible"
+
 msgid "Version {} is available."
 msgstr "La versión {} está disponible."
 
