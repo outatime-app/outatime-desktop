@@ -2,9 +2,14 @@
 
 *Never be late in any timeline.*
 
+[![Latest release](https://img.shields.io/github/v/release/outatime-app/outatime-desktop?include_prereleases&label=release)](../../releases)
+[![CI](https://img.shields.io/github/actions/workflow/status/outatime-app/outatime-desktop/ci.yml?branch=main&label=CI)](../../actions/workflows/ci.yml)
+[![Downloads](https://img.shields.io/github/downloads/outatime-app/outatime-desktop/total?label=downloads)](../../releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 ![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4)
 ![Status: alpha](https://img.shields.io/badge/status-alpha-orange)
+![Languages](https://img.shields.io/badge/languages-EN%20%C2%B7%20IT%20%C2%B7%20ES%20%C2%B7%20FR%20%C2%B7%20DE-6f42c1)
+[![Privacy: no telemetry](https://img.shields.io/badge/privacy-no%20telemetry-2ea44f)](PRIVACY.md)
 ![Made with Rust](https://img.shields.io/badge/made%20with-Rust-b7410e?logo=rust&logoColor=white)
 [![Made with Slint](https://img.shields.io/badge/made%20with-Slint-2379F4)](https://slint.dev)
 [![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/mattesf)
@@ -25,11 +30,12 @@ gives you a big **Join** button. Then it gets out of the way and lives in the tr
 ## Features
 
 - **Alert popup** before every event, with one-click **Join** for Google Meet. More providers are planned.
-- **Several reminders per event** (1, 2, 5, 10, 30 min), also per calendar.
+- **Several reminders per event** (1, 2, 5, 10, 30 min; 10 and 2 by default), also per calendar.
 - **Final alert** a few seconds before the start, with a countdown that is hard to miss.
+- **Sound you control**: eight sounds or silence, a volume slider, an optional fade in, and repeats that get louder if you ignore the alert. The final alert can have its own volume.
 - **Snooze, Postpone, Close, Dismiss** right from the popup.
 - **Live tray icon** showing the time left to your next event (`2h`, `45m`, `<1m`).
-- **Day popover** on tray double-click: next event, the rest of the day, arrows to browse other days.
+- **Day popover** on a click on the tray icon: next event, the rest of the day, arrows to browse other days.
 - **Multiple Google accounts** and per-calendar colors.
 - **Quiet hours and mute**: silent days, a nightly mute window, a quick "mute 1 h" from the tray menu.
 - **Privacy mode** to hide event titles while you share your screen.
@@ -38,6 +44,8 @@ gives you a big **Join** button. Then it gets out of the way and lives in the tr
 - **Multilingual**: English, Italiano, Español, Français and Deutsch, following your Windows language or your choice.
 - **Light, dark or system theme**.
 - **Starts with Windows**, minimized in the tray.
+- **Low memory use**: an optional low-memory graphics mode in Settings, General.
+- **Signed in-app updates**: a note in the tray popover when a new version is out, installed only when you click.
 
 | | |
 |---|---|
