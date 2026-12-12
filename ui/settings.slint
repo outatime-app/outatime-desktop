@@ -448,7 +448,10 @@ component VolumeRows inherits VerticalLayout {
                 max-index: root.max-boost;
                 selected(i) => { root.boost-index = i; root.changed(); }
             }
-            Toggle { checked <=> root.louder; enabled: root.max-boost >= 0; toggled(v) => { root.changed(); } }
+            VerticalLayout {
+                alignment: center;
+                Toggle { checked <=> root.louder; enabled: root.max-boost >= 0; toggled(v) => { root.changed(); } }
+            }
         }
     }
 }
