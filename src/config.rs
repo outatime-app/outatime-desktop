@@ -284,7 +284,11 @@ impl Loudness {
     pub fn repeat_percent(&self, ignored_secs: u64) -> u32 {
         let base = self.percent.clamp(VOLUME_MIN, VOLUME_MAX);
         if self.louder && ignored_secs >= LOUDER_AFTER_SECS {
-            (base + self.step).min(VOLUME_MAX)
+            // Same rule as the Settings choices: +10, +20 or +30 as far as they fit below 100, or
+            // whatever is left when less than 10 points remain.
+            let room = VOLUME_MAX - base;
+            let allowed = if room >= 10 { (room / 10 * 10).min(self.step) } else { room };
+            base + allowed
         } else {
             base
         }
@@ -378,6 +382,8 @@ mod tests {
         let l = c.loudness(false);
         assert_eq!((l.repeat_percent(0), l.repeat_percent(29), l.repeat_percent(30)), (60, 60, 80));
         assert_eq!(Loudness { percent: 95, ..l }.repeat_percent(60), VOLUME_MAX, "never above 100");
+        assert_eq!(Loudness { percent: 85, step: 30, ..l }.repeat_percent(60), 95, "only the choices that fit: +10 of the 15 left");
+        assert_eq!(Loudness { percent: 80, step: 30, ..l }.repeat_percent(60), 100);
         assert_eq!(Loudness { louder: false, ..l }.repeat_percent(300), 60);
     }
 
