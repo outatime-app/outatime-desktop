@@ -731,3 +731,24 @@ msgstr "{} T"
 
 msgid "{}d {}h"
 msgstr "{} T {} Std."
+
+msgid "Volume"
+msgstr "Lautstärke"
+
+msgid "Fade in"
+msgstr "Einblenden"
+
+msgid "The sound rises over the first 5 seconds."
+msgstr "Der Ton steigt in den ersten 5 Sekunden an."
+
+msgid "Louder if ignored"
+msgstr "Lauter bei Ignorieren"
+
+msgid "Repeats get louder after 30 seconds without a reaction."
+msgstr "Wiederholungen werden nach 30 Sekunden ohne Reaktion lauter."
+
+msgid "Final alert, same as reminders"
+msgstr "Letzte Warnung wie Erinnerungen"
+
+msgid "Use the same volume settings for the final alert."
+msgstr "Gleiche Lautstärkeeinstellungen für die letzte Warnung."

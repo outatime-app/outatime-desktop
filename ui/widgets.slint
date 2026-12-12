@@ -302,6 +302,55 @@ export component Toggle inherits Rectangle {
     }
 }
 
+/// Horizontal slider, 10 to 100. `released` fires when the mouse button goes up.
+export component VolumeSlider inherits Rectangle {
+    in-out property <float> value: 70;
+    in property <float> min: 10;
+    in property <float> max: 100;
+    callback released(float);
+    width: 190px;
+    height: 28px;
+    function set-from-x() {
+        root.value = Math.round(Math.clamp(root.min + (ta.mouse-x - 8px) / (root.width - 16px) * (root.max - root.min), root.min, root.max));
+    }
+    Rectangle {
+        x: 0;
+        y: (root.height - self.height) / 2;
+        width: root.width;
+        height: 4px;
+        border-radius: 2px;
+        background: Theme.border-strong;
+    }
+    Rectangle {
+        x: 0;
+        y: (root.height - self.height) / 2;
+        width: 8px + (root.width - 16px) * (root.value - root.min) / (root.max - root.min);
+        height: 4px;
+        border-radius: 2px;
+        background: Theme.primary;
+    }
+    Rectangle {
+        x: (root.width - 16px) * (root.value - root.min) / (root.max - root.min);
+        y: (root.height - self.height) / 2;
+        width: 16px;
+        height: 16px;
+        border-radius: 8px;
+        background: Theme.primary;
+        border-width: ta.pressed ? 3px : 0px;
+        border-color: Theme.primary.with-alpha(0.25);
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        pointer-event(e) => {
+            if e.button == PointerEventButton.left {
+                if e.kind == PointerEventKind.down { root.set-from-x(); }
+                if e.kind == PointerEventKind.up { root.released(root.value); }
+            }
+        }
+        moved => { if self.pressed { root.set-from-x(); } }
+    }
+}
+
 export component Segmented inherits Rectangle {
     in property <[string]> options;
     in-out property <int> index;

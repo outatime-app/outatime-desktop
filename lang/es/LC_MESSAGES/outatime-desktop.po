@@ -731,3 +731,24 @@ msgstr "{} d"
 
 msgid "{}d {}h"
 msgstr "{} d {} h"
+
+msgid "Volume"
+msgstr "Volumen"
+
+msgid "Fade in"
+msgstr "Aparición gradual"
+
+msgid "The sound rises over the first 5 seconds."
+msgstr "El sonido sube gradualmente durante los primeros 5 segundos."
+
+msgid "Louder if ignored"
+msgstr "Más fuerte si se ignora"
+
+msgid "Repeats get louder after 30 seconds without a reaction."
+msgstr "Las repeticiones suenan más fuerte tras 30 segundos sin reacción."
+
+msgid "Final alert, same as reminders"
+msgstr "Alerta final igual que los recordatorios"
+
+msgid "Use the same volume settings for the final alert."
+msgstr "Usa los mismos ajustes de volumen para la alerta final."

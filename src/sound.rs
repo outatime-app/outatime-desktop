@@ -1,8 +1,8 @@
 //! Alert sounds. The tones are generated here (no audio files to ship) and played from memory.
 
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 
-use crate::config::Sound;
+use crate::config::{Sound, VOLUME_MAX, VOLUME_MIN};
 
 const RATE: u32 = 22_050;
 
@@ -134,34 +134,75 @@ pub fn wav(samples: &[i16]) -> Vec<u8> {
 }
 
 /// The WAV bytes stay alive for the whole run: Windows reads them while playing in the background.
-fn cached(kind: Sound) -> Option<&'static [u8]> {
-    static CACHE: [OnceLock<Vec<u8>>; Sound::ALL.len()] = [const { OnceLock::new() }; Sound::ALL.len()];
+/// The unscaled samples of a sound, made once.
+fn base(kind: Sound) -> Option<&'static [i16]> {
+    static CACHE: [OnceLock<Vec<i16>>; Sound::ALL.len()] = [const { OnceLock::new() }; Sound::ALL.len()];
     if kind == Sound::Silent {
         return None;
     }
     let cell = &CACHE[kind.index() as usize];
-    Some(cell.get_or_init(|| wav(&samples(kind).unwrap_or_default())).as_slice())
+    Some(cell.get_or_init(|| samples(kind).unwrap_or_default()).as_slice())
 }
 
-/// Stop whatever sound is playing.
+/// The sounds were tuned at this volume; 100 is about 1.4 times louder.
+const REFERENCE_PERCENT: f32 = 70.0;
+/// Length of the rise from silence.
+pub const FADE_SECS: f32 = 5.0;
+
+fn gain(percent: u32) -> f32 {
+    percent.clamp(VOLUME_MIN, VOLUME_MAX) as f32 / REFERENCE_PERCENT
+}
+
+/// Samples at `percent` volume. With `fade_in` the sound is repeated to fill `FADE_SECS` and rises
+/// linearly from silence over that time.
+pub fn render(kind: Sound, percent: u32, fade_in: bool) -> Option<Vec<i16>> {
+    let base = base(kind)?;
+    if base.is_empty() {
+        return None;
+    }
+    let g = gain(percent);
+    let mut out: Vec<i16> = if fade_in {
+        let want = (FADE_SECS * RATE as f32) as usize;
+        let mut v = Vec::with_capacity(want + base.len());
+        while v.len() < want {
+            v.extend_from_slice(base);
+        }
+        v
+    } else {
+        base.to_vec()
+    };
+    let ramp = (FADE_SECS * RATE as f32) as usize;
+    for (i, s) in out.iter_mut().enumerate() {
+        let f = if fade_in { (i as f32 / ramp as f32).min(1.0) } else { 1.0 };
+        *s = (f32::from(*s) * g * f).clamp(f32::from(i16::MIN), f32::from(i16::MAX)) as i16;
+    }
+    Some(out)
+}
+
 pub fn stop() {
     use windows_sys::Win32::Media::Audio::PlaySoundW;
-    // SAFETY: a null sound name stops the current playback.
+    // SAFETY: a null sound name stops the current sound; no pointer is read.
     unsafe { PlaySoundW(std::ptr::null(), std::ptr::null_mut(), 0) };
 }
 
-/// Play a sound in the background, at once replacing any sound still playing. `Silent` just stops.
-pub fn play(kind: Sound) {
+/// Keeps the buffer of the sound being played: PlaySound reads it while it plays.
+static PLAYING: Mutex<Vec<u8>> = Mutex::new(Vec::new());
+
+pub fn play(kind: Sound, percent: u32, fade_in: bool) {
     use windows_sys::Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_MEMORY, SND_NODEFAULT};
-    let Some(bytes) = cached(kind) else {
+    let Some(samples) = render(kind, percent, fade_in) else {
         stop();
         return;
     };
-    // SAFETY: `bytes` is a complete WAV file kept in a static cache, so it outlives the playback.
+    let bytes = wav(&samples);
+    let mut playing = PLAYING.lock().unwrap_or_else(|e| e.into_inner());
+    // The new sound replaces the old one inside PlaySound; only then is the old buffer freed.
+    // SAFETY: `bytes` is a complete WAV file that stays alive in `PLAYING` while it plays (SND_MEMORY).
     let ok = unsafe { PlaySoundW(bytes.as_ptr().cast(), std::ptr::null_mut(), SND_MEMORY | SND_ASYNC | SND_NODEFAULT) };
     if ok == 0 {
         tracing::warn!("cannot play sound {kind:?}");
     }
+    *playing = bytes;
 }
 
 #[cfg(test)]
@@ -186,6 +227,33 @@ mod tests {
         assert!(peak > 5_000 && peak < 30_000, "peak {peak}");
         // Fades out instead of ending with a click.
         assert!(s[s.len() - 1].unsigned_abs() < 500);
+    }
+
+    fn peak(s: &[i16]) -> u16 {
+        s.iter().map(|v| v.unsigned_abs()).max().unwrap_or(0)
+    }
+
+    #[test]
+    fn volume_scales_the_samples() {
+        let quiet = peak(&render(Sound::Chime, 10, false).unwrap());
+        let normal = peak(&render(Sound::Chime, 70, false).unwrap());
+        let loud = peak(&render(Sound::Chime, 100, false).unwrap());
+        assert!(quiet < normal && normal < loud, "{quiet} {normal} {loud}");
+        assert_eq!(normal, peak(&samples(Sound::Chime).unwrap()), "70 is the tuned level");
+        assert_eq!(render(Sound::Chime, 500, false), render(Sound::Chime, 100, false), "above 100 is clamped");
+        assert_eq!(render(Sound::Chime, 0, false), render(Sound::Chime, 10, false), "below 10 is clamped");
+    }
+
+    #[test]
+    fn fade_in_starts_silent_and_reaches_full_volume() {
+        let s = render(Sound::Chirp, 70, true).unwrap();
+        assert!(s.len() as f32 / RATE as f32 >= FADE_SECS, "covers the whole rise");
+        assert!(s[..200].iter().all(|v| v.unsigned_abs() < 100), "starts near silence");
+        let ramp = (FADE_SECS * RATE as f32) as usize;
+        let early = peak(&s[..ramp / 4]);
+        let late = peak(&s[ramp..]);
+        assert!(early < late, "rises: {early} < {late}");
+        assert!(render(Sound::Silent, 70, true).is_none());
     }
 
     #[test]

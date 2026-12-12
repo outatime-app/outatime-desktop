@@ -1,5 +1,5 @@
 import { Theme } from "theme.slint";
-import { Card, SettingRow, StackedRow, Toggle, Chip, Segmented, ChoiceGrid, GhostButton, PrimaryButton, CoffeeButton, Divider, Dot, CalendarItem, AccountItem, GoogleLogo, AddMenuButton } from "widgets.slint";
+import { Card, SettingRow, StackedRow, Toggle, VolumeSlider, Chip, Segmented, ChoiceGrid, GhostButton, PrimaryButton, CoffeeButton, Divider, Dot, CalendarItem, AccountItem, GoogleLogo, AddMenuButton } from "widgets.slint";
 
 component NavItem inherits Rectangle {
     in property <string> label;
@@ -408,7 +408,56 @@ component AccountsPage inherits VerticalLayout {
     Rectangle { vertical-stretch: 1; }
 }
 
+/// Volume, fade-in and "louder if ignored" for one kind of alert.
+component VolumeRows inherits VerticalLayout {
+    in-out property <float> volume: 70;
+    in-out property <bool> fade-in;
+    in-out property <bool> louder;
+    in-out property <int> boost-index: 1;
+    callback changed();
+    callback preview();
+    SettingRow {
+        label: @tr("Volume");
+        HorizontalLayout {
+            spacing: 12px;
+            VolumeSlider { value <=> root.volume; released(v) => { root.changed(); root.preview(); } }
+            Text { text: "\{Math.round(root.volume)}%"; color: Theme.text-dim; font-size: 13px; width: 40px; vertical-alignment: center; horizontal-alignment: right; }
+        }
+    }
+    Divider { }
+    SettingRow {
+        label: @tr("Fade in");
+        hint: @tr("The sound rises over the first 5 seconds.");
+        Toggle { checked <=> root.fade-in; toggled(v) => { root.changed(); } }
+    }
+    Divider { }
+    SettingRow {
+        label: @tr("Louder if ignored");
+        hint: @tr("Repeats get louder after 30 seconds without a reaction.");
+        HorizontalLayout {
+            spacing: 12px;
+            if root.louder : Segmented {
+                options: ["+10%", "+20%", "+30%"];
+                index <=> root.boost-index;
+                selected(i) => { root.changed(); }
+            }
+            Toggle { checked <=> root.louder; toggled(v) => { root.changed(); } }
+        }
+    }
+}
+
 component AlertsPage inherits VerticalLayout {
+    // The slider was released: play the sound at that volume (true: the final alert's).
+    callback volume-released(bool);
+    in-out property <float> volume: 70;
+    in-out property <bool> fade-in: false;
+    in-out property <bool> louder: false;
+    in-out property <int> boost-index: 1;
+    in-out property <bool> final-same: true;
+    in-out property <float> final-volume: 100;
+    in-out property <bool> final-fade-in: false;
+    in-out property <bool> final-louder: false;
+    in-out property <int> final-boost-index: 1;
     callback test-alert();
     in-out property <[bool]> lead-on;
     in-out property <int> snooze-index;
@@ -542,6 +591,31 @@ component AlertsPage inherits VerticalLayout {
                 index <=> root.sound-index;
                 selected(i) => { root.changed(); }
             }
+        }
+        Divider { }
+        VolumeRows {
+            volume <=> root.volume;
+            fade-in <=> root.fade-in;
+            louder <=> root.louder;
+            boost-index <=> root.boost-index;
+            changed => { root.changed(); }
+            preview => { root.volume-released(false); }
+        }
+    }
+    Card {
+        SettingRow {
+            label: @tr("Final alert, same as reminders");
+            hint: @tr("Use the same volume settings for the final alert.");
+            Toggle { checked <=> root.final-same; toggled(v) => { root.changed(); } }
+        }
+        if !root.final-same : Divider { }
+        if !root.final-same : VolumeRows {
+            volume <=> root.final-volume;
+            fade-in <=> root.final-fade-in;
+            louder <=> root.final-louder;
+            boost-index <=> root.final-boost-index;
+            changed => { root.changed(); }
+            preview => { root.volume-released(true); }
         }
     }
     Card {
@@ -855,6 +929,16 @@ export component SettingsWindow inherits Window {
     in-out property <int> position-index;
     in-out property <int> size-index;
     in-out property <int> sound-index;
+    in-out property <float> volume: 70;
+    in-out property <bool> fade-in;
+    in-out property <bool> louder;
+    in-out property <int> boost-index: 1;
+    in-out property <bool> final-same: true;
+    in-out property <float> final-volume: 100;
+    in-out property <bool> final-fade-in;
+    in-out property <bool> final-louder;
+    in-out property <int> final-boost-index: 1;
+    callback volume-released(bool);
     in-out property <[bool]> postpone-on;
     in-out property <bool> only-link;
     in-out property <bool> skip-all-day: true;
@@ -977,6 +1061,16 @@ export component SettingsWindow inherits Window {
                     size-index <=> root.size-index;
                     test-alert => { root.test-alert(); }
                     sound-index <=> root.sound-index;
+                    volume <=> root.volume;
+                    fade-in <=> root.fade-in;
+                    louder <=> root.louder;
+                    boost-index <=> root.boost-index;
+                    final-same <=> root.final-same;
+                    final-volume <=> root.final-volume;
+                    final-fade-in <=> root.final-fade-in;
+                    final-louder <=> root.final-louder;
+                    final-boost-index <=> root.final-boost-index;
+                    volume-released(f) => { root.volume-released(f); }
                     postpone-on <=> root.postpone-on;
                     only-link <=> root.only-link;
                     skip-all-day <=> root.skip-all-day;

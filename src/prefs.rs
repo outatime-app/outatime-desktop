@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
-use crate::config::{AlertPosition, AlertScreen, AlertSize, Config, Sound};
+use crate::config::{AlertPosition, AlertScreen, AlertSize, Config, Sound, LOUDER_STEPS, VOLUME_MAX, VOLUME_MIN};
 use crate::platform::{self, MonitorInfo};
 use crate::quiet::parse_hm;
 use crate::ui::SettingsWindow;
@@ -67,6 +67,15 @@ fn show_alerts(s: &SettingsWindow, c: &Config) {
     s.set_size_index(c.alert_size.index());
     s.set_postpone_on(ModelRc::new(VecModel::from(flags(&c.postpone_mins, &POSTPONES))));
     s.set_sound_index(c.sound.index());
+    s.set_volume(c.volume as f32);
+    s.set_fade_in(c.fade_in);
+    s.set_louder(c.louder);
+    s.set_boost_index(index_of(&LOUDER_STEPS, c.louder_step, 1) as i32);
+    s.set_final_same(c.final_same);
+    s.set_final_volume(c.final_volume as f32);
+    s.set_final_fade_in(c.final_fade_in);
+    s.set_final_louder(c.final_louder);
+    s.set_final_boost_index(index_of(&LOUDER_STEPS, c.final_louder_step, 1) as i32);
     s.set_only_link(c.only_with_link);
     s.set_skip_all_day(c.skip_all_day);
     s.set_skip_declined(c.skip_declined);
@@ -102,6 +111,15 @@ pub fn reset_alerts(c: &mut Config) {
     c.alert_size = d.alert_size;
     c.postpone_mins = d.postpone_mins;
     c.sound = d.sound;
+    c.volume = d.volume;
+    c.fade_in = d.fade_in;
+    c.louder = d.louder;
+    c.louder_step = d.louder_step;
+    c.final_same = d.final_same;
+    c.final_volume = d.final_volume;
+    c.final_fade_in = d.final_fade_in;
+    c.final_louder = d.final_louder;
+    c.final_louder_step = d.final_louder_step;
     c.only_with_link = d.only_with_link;
     c.skip_all_day = d.skip_all_day;
     c.skip_declined = d.skip_declined;
@@ -177,16 +195,37 @@ pub fn attach(s: &SettingsWindow, config: Rc<RefCell<Config>>) {
             c.skip_all_day = s.get_skip_all_day();
             c.skip_declined = s.get_skip_declined();
             c.hold_in_fullscreen = s.get_hold_fullscreen();
+            c.volume = (s.get_volume().round() as u32).clamp(VOLUME_MIN, VOLUME_MAX);
+            c.fade_in = s.get_fade_in();
+            c.louder = s.get_louder();
+            if let Some(&v) = LOUDER_STEPS.get(s.get_boost_index() as usize) {
+                c.louder_step = v;
+            }
+            c.final_same = s.get_final_same();
+            c.final_volume = (s.get_final_volume().round() as u32).clamp(VOLUME_MIN, VOLUME_MAX);
+            c.final_fade_in = s.get_final_fade_in();
+            c.final_louder = s.get_final_louder();
+            if let Some(&v) = LOUDER_STEPS.get(s.get_final_boost_index() as usize) {
+                c.final_louder_step = v;
+            }
             if let Some(sound) = Sound::from_index(s.get_sound_index()) {
                 if c.sound != sound {
                     c.sound = sound;
-                    crate::sound::play(sound); // preview
+                    crate::sound::play(sound, c.volume, false); // preview
                 }
             }
             if let Some(m) = monitors.borrow().get(s.get_monitor_index() as usize) {
                 c.alert_monitor = m.name.clone();
             }
             c.save();
+        });
+    }
+    {
+        let config = config.clone();
+        // Slider released: play the chosen sound at the volume just set (the settings were saved by `changed`).
+        s.on_volume_released(move |final_alert| {
+            let c = config.borrow();
+            crate::sound::play(c.sound, c.loudness(final_alert).percent, false);
         });
     }
     {
