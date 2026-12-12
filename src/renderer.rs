@@ -3,6 +3,7 @@
 //! marker file, so later launches go straight to it.
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 const ENV: &str = "SLINT_BACKEND";
 const SOFTWARE: &str = "winit-software";
@@ -15,6 +16,63 @@ fn marker() -> PathBuf {
 pub fn prepare() {
     if std::env::var_os(ENV).is_none() && marker().exists() {
         std::env::set_var(ENV, SOFTWARE);
+    }
+}
+
+/// Whether drawing is (or, after a restart, will be) done in software. Pure part of `is_software`.
+fn software_in_use(marker_exists: bool, env: Option<&str>) -> bool {
+    env == Some(SOFTWARE) || (env.is_none() && marker_exists)
+}
+
+/// True when the app draws with the software renderer, chosen by the user or after an OpenGL failure.
+pub fn is_software() -> bool {
+    software_in_use(marker().exists(), std::env::var(ENV).ok().as_deref())
+}
+
+/// True when this process is drawing in software right now.
+pub fn running_software() -> bool {
+    std::env::var(ENV).as_deref() == Ok(SOFTWARE)
+}
+
+/// Saves the choice for the next start: the marker file is what `prepare` looks for.
+pub fn set_software(on: bool) {
+    if on {
+        let _ = std::fs::create_dir_all(crate::config::app_dir());
+        if let Err(err) = std::fs::write(marker(), "Software renderer chosen in Settings (or OpenGL was not available).\n") {
+            tracing::warn!("cannot save the renderer choice: {err}");
+        }
+    } else if let Err(err) = std::fs::remove_file(marker()) {
+        if err.kind() != std::io::ErrorKind::NotFound {
+            tracing::warn!("cannot clear the renderer choice: {err}");
+        }
+    }
+}
+
+static RESTART: AtomicBool = AtomicBool::new(false);
+
+/// Asks the app to close and start again (to apply the renderer choice). The new process starts
+/// from `main`, once this one has released the single-instance lock.
+pub fn request_restart() {
+    RESTART.store(true, Ordering::SeqCst);
+    let _ = slint::quit_event_loop();
+}
+
+pub fn restart_requested() -> bool {
+    RESTART.load(Ordering::SeqCst)
+}
+
+/// Starts the program again, drawing as the saved choice says. Settings opens, as for a manual start.
+pub fn restart() {
+    let Ok(exe) = std::env::current_exe() else { return };
+    let mut cmd = std::process::Command::new(exe);
+    if marker().exists() {
+        cmd.env(ENV, SOFTWARE);
+    } else {
+        cmd.env_remove(ENV);
+    }
+    match cmd.spawn() {
+        Ok(_) => tracing::info!("restarted to apply the graphics choice"),
+        Err(err) => tracing::error!("cannot restart: {err}"),
     }
 }
 
@@ -40,6 +98,14 @@ pub fn relaunch_with_software() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn software_mode_follows_the_marker_unless_the_environment_decides() {
+        assert!(software_in_use(true, None));
+        assert!(!software_in_use(false, None));
+        assert!(software_in_use(false, Some(SOFTWARE)), "set by the user or by prepare");
+        assert!(!software_in_use(true, Some("winit-femtovg")), "an explicit other backend wins");
+    }
 
     #[test]
     fn only_opengl_errors_trigger_the_fallback() {

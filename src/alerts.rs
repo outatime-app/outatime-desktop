@@ -313,12 +313,17 @@ impl Alerts {
         if self.current.borrow().as_ref().is_some_and(|c| c.calendar_id == TEST_CALENDAR) {
             self.advance();
         }
-        // The sound plays once so the chosen one can be checked; it does not repeat.
+        // Behaves like a real reminder, fade in, repeats and louder repeats included, so the
+        // volume settings can be tried by leaving the sample alone for a while.
         {
             let c = self.config.borrow();
-            crate::sound::play(c.sound, c.loudness(false).percent, false);
+            let loud = c.loudness(false);
+            crate::sound::play(c.sound, loud.percent, loud.fade_in);
         }
-        self.repeats_left.set(0);
+        self.final_alert.set(false);
+        self.alert_started.set(Some(std::time::Instant::now()));
+        self.last_sound.set(Some(std::time::Instant::now()));
+        self.repeats_left.set(SOUND_REPEATS);
         self.present(e, now);
     }
 

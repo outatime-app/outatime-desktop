@@ -758,3 +758,15 @@ msgstr "Die Lautstärke ist bereits am Maximum."
 
 msgid "At {}% the most it can add is +{}."
 msgstr "Bei {}% sind höchstens +{} möglich."
+
+msgid "Low-memory graphics"
+msgstr "Speichersparende Grafik"
+
+msgid "Restart OUTATIME to apply the change."
+msgstr "OUTATIME neu starten, um die Änderung anzuwenden."
+
+msgid "Significant RAM savings, but the CPU does more of the drawing and animations can be less smooth, especially on very large screens. Takes effect after a restart."
+msgstr "Deutlich weniger RAM, aber die CPU übernimmt mehr Zeichenarbeit und Animationen können, vor allem auf sehr großen Bildschirmen, weniger flüssig sein. Wirkt nach einem Neustart."
+
+msgid "Restart now"
+msgstr "Jetzt neu starten"

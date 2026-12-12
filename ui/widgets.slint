@@ -310,11 +310,12 @@ export component VolumeSlider inherits Rectangle {
     in-out property <float> value: 70;
     in property <float> min: 10;
     in property <float> max: 100;
+    in property <float> step: 5;
     callback released(float);
     width: 190px;
     height: 28px;
     function set-from-x() {
-        root.value = Math.round(Math.clamp(root.min + (ta.mouse-x - 8px) / (root.width - 16px) * (root.max - root.min), root.min, root.max));
+        root.value = Math.clamp(Math.round((root.min + (ta.mouse-x - 8px) / (root.width - 16px) * (root.max - root.min)) / root.step) * root.step, root.min, root.max);
     }
     Rectangle {
         x: 0;

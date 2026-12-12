@@ -418,7 +418,9 @@ component VolumeRows inherits VerticalLayout {
     callback preview();
     // Points the volume can still rise before 100, and how many of the +10/+20/+30 choices fit.
     property <int> headroom: 100 - Math.round(root.volume);
-    property <int> max-boost: Math.min(2, Math.floor(root.headroom / 10) - 1);
+    // Highest +10/+20/+30 choice that fits; below 10 points of room only the first one (it adds what is left).
+    property <int> max-boost: root.headroom >= 10 ? Math.min(2, Math.floor(root.headroom / 10) - 1) : (root.headroom > 0 ? 0 : -1);
+    property <int> shown-boost: Math.min(root.boost-index, root.max-boost);
     SettingRow {
         label: @tr("Volume");
         HorizontalLayout {
@@ -437,14 +439,14 @@ component VolumeRows inherits VerticalLayout {
     SettingRow {
         label: @tr("Louder if ignored");
         hint: root.max-boost < 0 ? @tr("Volume is already at maximum.")
-            : root.louder && root.boost-index > root.max-boost ? @tr("At {}% the most it can add is +{}.", Math.round(root.volume), root.headroom)
+            : root.louder && root.headroom < (root.shown-boost + 1) * 10 ? @tr("At {}% the most it can add is +{}.", Math.round(root.volume), root.headroom)
             : @tr("Repeats get louder after 30 seconds without a reaction.");
         HorizontalLayout {
             spacing: 12px;
             if root.louder && root.max-boost >= 0 : Segmented {
                 options: ["+10%", "+20%", "+30%"];
                 // Shows what will really be applied; the saved choice comes back if the volume goes down.
-                index: Math.min(root.boost-index, root.max-boost);
+                index: root.shown-boost;
                 max-index: root.max-boost;
                 selected(i) => { root.boost-index = i; root.changed(); }
             }
@@ -602,8 +604,9 @@ component AlertsPage inherits VerticalLayout {
                 selected(i) => { root.changed(); }
             }
         }
-        Divider { }
-        VolumeRows {
+        if root.sound-index != 8 : Divider { }
+        // No volume settings when the sound is Silent (the last choice).
+        if root.sound-index != 8 : VolumeRows {
             volume <=> root.volume;
             fade-in <=> root.fade-in;
             louder <=> root.louder;
@@ -612,7 +615,7 @@ component AlertsPage inherits VerticalLayout {
             preview => { root.volume-released(false); }
         }
     }
-    Card {
+    if root.sound-index != 8 : Card {
         SettingRow {
             label: @tr("Final alert, same as reminders");
             hint: @tr("Use the same volume settings for the final alert.");
@@ -761,6 +764,10 @@ component GeneralPage inherits VerticalLayout {
     in property <bool> update-available;
     in property <bool> update-busy;
     in property <string> update-notes;
+    in-out property <bool> graphics-software;
+    in-out property <bool> graphics-restart;
+    callback graphics-changed(bool);
+    callback restart-app();
     // 1: up to date (green), 2: a new version is out (red), 0: anything else.
     in property <int> update-tone;
     // Shown after an update: "Updated to version ...".
@@ -807,6 +814,25 @@ component GeneralPage inherits VerticalLayout {
             Toggle {
                 checked <=> root.privacy-mode;
                 toggled(v) => { root.changed(); }
+            }
+        }
+        Divider { }
+        SettingRow {
+            label: @tr("Low-memory graphics");
+            // The hint is long: the row is made tall enough for it.
+            min-height: root.graphics-restart ? 60px : 100px;
+            hint: root.graphics-restart ? @tr("Restart OUTATIME to apply the change.")
+                : @tr("Significant RAM savings, but the CPU does more of the drawing and animations can be less smooth, especially on very large screens. Takes effect after a restart.");
+            HorizontalLayout {
+                spacing: 12px;
+                if root.graphics-restart : PrimaryButton { text: @tr("Restart now"); compact: true; clicked => { root.restart-app(); } }
+                VerticalLayout {
+                    alignment: center;
+                    Toggle {
+                        checked <=> root.graphics-software;
+                        toggled(v) => { root.graphics-changed(v); }
+                    }
+                }
             }
         }
         Divider { }
@@ -988,6 +1014,10 @@ export component SettingsWindow inherits Window {
     in property <string> update-notes;
     in property <int> update-tone;
     in property <string> update-notice;
+    in-out property <bool> graphics-software;
+    in-out property <bool> graphics-restart;
+    callback graphics-changed(bool);
+    callback restart-app();
     callback check-updates-now();
     callback install-update();
     // Tells Rust when the light/dark look changes, so the title bar can follow it.
@@ -1120,6 +1150,10 @@ export component SettingsWindow inherits Window {
                     update-notes: root.update-notes;
                     update-tone: root.update-tone;
                     update-notice: root.update-notice;
+                    graphics-software <=> root.graphics-software;
+                    graphics-restart <=> root.graphics-restart;
+                    graphics-changed(v) => { root.graphics-changed(v); }
+                    restart-app => { root.restart-app(); }
                     check-now => { root.check-updates-now(); }
                     install-update => { root.install-update(); }
                     theme-changed(i) => { root.theme-changed(i); }
