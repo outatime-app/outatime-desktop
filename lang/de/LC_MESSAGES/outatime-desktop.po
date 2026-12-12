@@ -752,3 +752,9 @@ msgstr "Letzte Warnung wie Erinnerungen"
 
 msgid "Use the same volume settings for the final alert."
 msgstr "Gleiche Lautstärkeeinstellungen für die letzte Warnung."
+
+msgid "Volume is already at maximum."
+msgstr "Die Lautstärke ist bereits am Maximum."
+
+msgid "At {}% the most it can add is +{}."
+msgstr "Bei {}% sind höchstens +{} möglich."

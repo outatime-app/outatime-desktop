@@ -416,6 +416,9 @@ component VolumeRows inherits VerticalLayout {
     in-out property <int> boost-index: 1;
     callback changed();
     callback preview();
+    // Points the volume can still rise before 100, and how many of the +10/+20/+30 choices fit.
+    property <int> headroom: 100 - Math.round(root.volume);
+    property <int> max-boost: Math.min(2, Math.floor(root.headroom / 10) - 1);
     SettingRow {
         label: @tr("Volume");
         HorizontalLayout {
@@ -433,15 +436,19 @@ component VolumeRows inherits VerticalLayout {
     Divider { }
     SettingRow {
         label: @tr("Louder if ignored");
-        hint: @tr("Repeats get louder after 30 seconds without a reaction.");
+        hint: root.max-boost < 0 ? @tr("Volume is already at maximum.")
+            : root.louder && root.boost-index > root.max-boost ? @tr("At {}% the most it can add is +{}.", Math.round(root.volume), root.headroom)
+            : @tr("Repeats get louder after 30 seconds without a reaction.");
         HorizontalLayout {
             spacing: 12px;
-            if root.louder : Segmented {
+            if root.louder && root.max-boost >= 0 : Segmented {
                 options: ["+10%", "+20%", "+30%"];
-                index <=> root.boost-index;
-                selected(i) => { root.changed(); }
+                // Shows what will really be applied; the saved choice comes back if the volume goes down.
+                index: Math.min(root.boost-index, root.max-boost);
+                max-index: root.max-boost;
+                selected(i) => { root.boost-index = i; root.changed(); }
             }
-            Toggle { checked <=> root.louder; toggled(v) => { root.changed(); } }
+            Toggle { checked <=> root.louder; enabled: root.max-boost >= 0; toggled(v) => { root.changed(); } }
         }
     }
 }

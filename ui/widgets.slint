@@ -278,11 +278,13 @@ export component Chip inherits Rectangle {
 
 export component Toggle inherits Rectangle {
     in-out property <bool> checked;
+    in property <bool> enabled: true;
     callback toggled(bool);
     width: 38px;
     height: 22px;
     border-radius: 11px;
     background: root.checked ? Theme.primary : Theme.border-strong;
+    opacity: root.enabled ? 1 : 0.4;
     animate background { duration: 140ms; }
     Rectangle {
         x: root.checked ? root.width - self.width - 3px : 3px;
@@ -294,6 +296,7 @@ export component Toggle inherits Rectangle {
         animate x { duration: 140ms; easing: ease-out; }
     }
     TouchArea {
+        enabled: root.enabled;
         mouse-cursor: pointer;
         clicked => {
             root.checked = !root.checked;
@@ -356,6 +359,8 @@ export component Segmented inherits Rectangle {
     in-out property <int> index;
     // For a choice split over several rows: this row shows items `offset`, `offset + 1`, ...
     in property <int> offset: 0;
+    // Choices after this one are greyed out and cannot be picked.
+    in property <int> max-index: 1000;
     callback selected(int);
     height: 34px;
     preferred-width: lay.preferred-width;
@@ -373,6 +378,7 @@ export component Segmented inherits Rectangle {
             border-width: root.index == i + root.offset ? 1px : 0px;
             border-color: Theme.border-strong;
             preferred-width: seg-l.preferred-width + 26px;
+            opacity: i + root.offset > root.max-index ? 0.4 : 1;
             seg-l := HorizontalLayout {
                 alignment: center;
                 spacing: 6px;
@@ -385,6 +391,7 @@ export component Segmented inherits Rectangle {
                 }
             }
             seg-ta := TouchArea {
+                enabled: i + root.offset <= root.max-index;
                 mouse-cursor: pointer;
                 clicked => {
                     root.index = i + root.offset;

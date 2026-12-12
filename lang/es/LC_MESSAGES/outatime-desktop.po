@@ -752,3 +752,9 @@ msgstr "Alerta final igual que los recordatorios"
 
 msgid "Use the same volume settings for the final alert."
 msgstr "Usa los mismos ajustes de volumen para la alerta final."
+
+msgid "Volume is already at maximum."
+msgstr "El volumen ya está al máximo."
+
+msgid "At {}% the most it can add is +{}."
+msgstr "Al {}% se puede añadir como máximo +{}."
