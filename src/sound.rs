@@ -234,6 +234,12 @@ mod tests {
     }
 
     #[test]
+    fn silent_is_the_last_choice() {
+        // settings.slint hides the volume rows for this index (8).
+        assert_eq!(Sound::Silent.index(), 8);
+    }
+
+    #[test]
     fn volume_scales_the_samples() {
         let quiet = peak(&render(Sound::Chime, 10, false).unwrap());
         let normal = peak(&render(Sound::Chime, 70, false).unwrap());

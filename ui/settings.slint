@@ -602,8 +602,9 @@ component AlertsPage inherits VerticalLayout {
                 selected(i) => { root.changed(); }
             }
         }
-        Divider { }
-        VolumeRows {
+        if root.sound-index != 8 : Divider { }
+        // No volume settings when the sound is Silent (the last choice).
+        if root.sound-index != 8 : VolumeRows {
             volume <=> root.volume;
             fade-in <=> root.fade-in;
             louder <=> root.louder;
@@ -612,7 +613,7 @@ component AlertsPage inherits VerticalLayout {
             preview => { root.volume-released(false); }
         }
     }
-    Card {
+    if root.sound-index != 8 : Card {
         SettingRow {
             label: @tr("Final alert, same as reminders");
             hint: @tr("Use the same volume settings for the final alert.");
