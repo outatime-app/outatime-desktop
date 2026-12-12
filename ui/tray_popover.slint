@@ -253,6 +253,9 @@ export component TrayPopover inherits Window {
     callback open-event(int);
     callback join-event(int);
     callback open-settings();
+    callback open-update();
+    // Set when a newer version is out: a row above the footer opens Settings on it.
+    in property <string> update-text;
     // Logical size in pixels, reported whenever the window is resized.
     callback size-changed(float, float);
     // Begin dragging an edge or corner: 0 N, 1 S, 2 E, 3 W, 4 NE, 5 NW, 6 SE, 7 SW.
@@ -428,6 +431,19 @@ export component TrayPopover inherits Window {
               }
             }
             Divider { }
+            if root.update-text != "" : Rectangle {
+                height: 30px;
+                border-radius: 6px;
+                background: ua.has-hover ? Theme.danger.with-alpha(0.16) : Theme.danger.with-alpha(0.09);
+                HorizontalLayout {
+                    padding-left: 10px;
+                    padding-right: 10px;
+                    spacing: 8px;
+                    Text { text: root.update-text; color: Theme.danger; font-size: 12px; font-weight: 600; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                    Text { text: @tr("Update"); color: Theme.danger; font-size: 12px; font-weight: 600; vertical-alignment: center; }
+                }
+                ua := TouchArea { mouse-cursor: pointer; clicked => { root.open-update(); } }
+            }
             HorizontalLayout {
                 spacing: 8px;
                 Text {

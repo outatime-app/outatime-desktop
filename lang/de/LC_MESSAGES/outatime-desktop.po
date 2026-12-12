@@ -375,6 +375,12 @@ msgstr "Standard verwenden"
 msgid "Updated to version {}. The update was installed successfully."
 msgstr "Auf Version {} aktualisiert. Das Update wurde erfolgreich installiert."
 
+msgid "Update"
+msgstr "Aktualisieren"
+
+msgid "Version {} is available"
+msgstr "Version {} ist verfügbar"
+
 msgid "Version {} is available."
 msgstr "Version {} ist verfügbar."
 
