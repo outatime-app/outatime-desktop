@@ -761,6 +761,10 @@ component GeneralPage inherits VerticalLayout {
     in property <bool> update-available;
     in property <bool> update-busy;
     in property <string> update-notes;
+    in-out property <bool> graphics-software;
+    in-out property <bool> graphics-restart;
+    callback graphics-changed(bool);
+    callback restart-app();
     // 1: up to date (green), 2: a new version is out (red), 0: anything else.
     in property <int> update-tone;
     // Shown after an update: "Updated to version ...".
@@ -807,6 +811,25 @@ component GeneralPage inherits VerticalLayout {
             Toggle {
                 checked <=> root.privacy-mode;
                 toggled(v) => { root.changed(); }
+            }
+        }
+        Divider { }
+        SettingRow {
+            label: @tr("Low-memory graphics");
+            // The hint is long: the row is made tall enough for it.
+            min-height: root.graphics-restart ? 60px : 100px;
+            hint: root.graphics-restart ? @tr("Restart OUTATIME to apply the change.")
+                : @tr("Significant RAM savings, but the CPU does more of the drawing and animations can be less smooth, especially on very large screens. Takes effect after a restart.");
+            HorizontalLayout {
+                spacing: 12px;
+                if root.graphics-restart : PrimaryButton { text: @tr("Restart now"); compact: true; clicked => { root.restart-app(); } }
+                VerticalLayout {
+                    alignment: center;
+                    Toggle {
+                        checked <=> root.graphics-software;
+                        toggled(v) => { root.graphics-changed(v); }
+                    }
+                }
             }
         }
         Divider { }
@@ -988,6 +1011,10 @@ export component SettingsWindow inherits Window {
     in property <string> update-notes;
     in property <int> update-tone;
     in property <string> update-notice;
+    in-out property <bool> graphics-software;
+    in-out property <bool> graphics-restart;
+    callback graphics-changed(bool);
+    callback restart-app();
     callback check-updates-now();
     callback install-update();
     // Tells Rust when the light/dark look changes, so the title bar can follow it.
@@ -1120,6 +1147,10 @@ export component SettingsWindow inherits Window {
                     update-notes: root.update-notes;
                     update-tone: root.update-tone;
                     update-notice: root.update-notice;
+                    graphics-software <=> root.graphics-software;
+                    graphics-restart <=> root.graphics-restart;
+                    graphics-changed(v) => { root.graphics-changed(v); }
+                    restart-app => { root.restart-app(); }
                     check-now => { root.check-updates-now(); }
                     install-update => { root.install-update(); }
                     theme-changed(i) => { root.theme-changed(i); }

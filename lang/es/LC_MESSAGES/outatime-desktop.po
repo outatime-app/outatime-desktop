@@ -758,3 +758,15 @@ msgstr "El volumen ya está al máximo."
 
 msgid "At {}% the most it can add is +{}."
 msgstr "Al {}% se puede añadir como máximo +{}."
+
+msgid "Low-memory graphics"
+msgstr "Gráficos de bajo consumo de memoria"
+
+msgid "Restart OUTATIME to apply the change."
+msgstr "Reinicia OUTATIME para aplicar el cambio."
+
+msgid "Significant RAM savings, but the CPU does more of the drawing and animations can be less smooth, especially on very large screens. Takes effect after a restart."
+msgstr "Ahorro importante de RAM, pero la CPU hace más trabajo de dibujo y las animaciones pueden ser menos fluidas, sobre todo en pantallas muy grandes. Se aplica tras reiniciar."
+
+msgid "Restart now"
+msgstr "Reiniciar ahora"

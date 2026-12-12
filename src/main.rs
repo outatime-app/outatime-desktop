@@ -44,6 +44,8 @@ fn main() {
         renderer::prepare();
         if app::run(&cli) == app::Exit::NeedsSoftwareRenderer {
             renderer::relaunch_with_software();
+        } else if renderer::restart_requested() {
+            renderer::restart();
         }
     }
 }

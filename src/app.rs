@@ -13,7 +13,7 @@ use crate::config::{self, Appearance, Config};
 use crate::store::Store;
 use crate::alerts::Alerts;
 use crate::ui::{AlertPopup, SettingsWindow, Theme, TrayPopover};
-use crate::{autostart, i18n, links, live, logging, platform, prefs, support, sync, tray, ui_build, update_ui};
+use crate::{autostart, i18n, links, live, logging, platform, prefs, renderer, support, sync, tray, ui_build, update_ui};
 
 fn apply_theme(settings: &SettingsWindow, popover: &TrayPopover, mode: i32) {
     settings.global::<Theme>().set_mode(mode);
@@ -81,6 +81,18 @@ pub fn run(cli: &Cli) -> Exit {
     settings.set_privacy_mode(config.privacy_mode);
     settings.set_support_reminders(config.support_reminders);
     settings.on_open_support(|| links::open(support::URL));
+    settings.set_graphics_software(renderer::is_software());
+    {
+        let weak = settings.as_weak();
+        settings.on_graphics_changed(move |on| {
+            renderer::set_software(on);
+            if let Some(s) = weak.upgrade() {
+                // Offer the restart only while the saved choice differs from what is running.
+                s.set_graphics_restart(on != renderer::running_software());
+            }
+        });
+    }
+    settings.on_restart_app(renderer::request_restart);
     popover.set_privacy(config.privacy_mode);
     apply_theme(&settings, &popover, config.appearance.to_mode());
 
