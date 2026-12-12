@@ -166,6 +166,19 @@ pub struct Config {
     /// still shows).
     pub hold_in_fullscreen: bool,
     pub sound: Sound,
+    /// Alert volume, 10 to 100 (70 is the level the sounds were tuned to).
+    pub volume: u32,
+    /// Rise from silence over the first seconds of an alert.
+    pub fade_in: bool,
+    /// Repeats of an ignored alert get louder after `LOUDER_AFTER_SECS`, by `louder_step` points.
+    pub louder: bool,
+    pub louder_step: u32,
+    /// The final alert uses the settings above; when false it has its own below.
+    pub final_same: bool,
+    pub final_volume: u32,
+    pub final_fade_in: bool,
+    pub final_louder: bool,
+    pub final_louder_step: u32,
     /// Delays offered by the Postpone menu, in minutes from the click.
     pub postpone_mins: Vec<u32>,
     /// Where alert popups appear.
@@ -207,6 +220,15 @@ impl Default for Config {
             skip_declined: true,
             hold_in_fullscreen: false,
             sound: Sound::Chirp,
+            volume: 70,
+            fade_in: false,
+            louder: false,
+            louder_step: 20,
+            final_same: true,
+            final_volume: 100,
+            final_fade_in: false,
+            final_louder: false,
+            final_louder_step: 20,
             postpone_mins: vec![2, 5, 10],
             alert_screen: AlertScreen::Primary,
             alert_monitor: String::new(),
@@ -241,7 +263,44 @@ pub fn config_path() -> PathBuf {
     app_dir().join("config.toml")
 }
 
+/// Volume of one kind of alert (reminders or the final alert).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Loudness {
+    pub percent: u32,
+    pub fade_in: bool,
+    pub louder: bool,
+    pub step: u32,
+}
+
+/// Seconds an alert has to stay ignored before its repeats get louder.
+pub const LOUDER_AFTER_SECS: u64 = 30;
+pub const VOLUME_MIN: u32 = 10;
+pub const VOLUME_MAX: u32 = 100;
+/// The "louder" choices, in volume points.
+pub const LOUDER_STEPS: [u32; 3] = [10, 20, 30];
+
+impl Loudness {
+    /// Volume of a repeat played `ignored_secs` after the alert appeared.
+    pub fn repeat_percent(&self, ignored_secs: u64) -> u32 {
+        let base = self.percent.clamp(VOLUME_MIN, VOLUME_MAX);
+        if self.louder && ignored_secs >= LOUDER_AFTER_SECS {
+            (base + self.step).min(VOLUME_MAX)
+        } else {
+            base
+        }
+    }
+}
+
 impl Config {
+    /// Volume settings for reminders, or for the final alert (which may share them).
+    pub fn loudness(&self, final_alert: bool) -> Loudness {
+        if final_alert && !self.final_same {
+            Loudness { percent: self.final_volume, fade_in: self.final_fade_in, louder: self.final_louder, step: self.final_louder_step }
+        } else {
+            Loudness { percent: self.volume, fade_in: self.fade_in, louder: self.louder, step: self.louder_step }
+        }
+    }
+
     /// Parse a config file's text. A field with a bad value falls back to its default and the
     /// other fields are kept; text that is not TOML at all yields the defaults.
     pub fn parse(text: &str) -> Config {
@@ -312,6 +371,24 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn repeats_get_louder_only_when_enabled_and_ignored_long_enough() {
+        let c = Config { volume: 60, louder: true, louder_step: 20, ..Config::default() };
+        let l = c.loudness(false);
+        assert_eq!((l.repeat_percent(0), l.repeat_percent(29), l.repeat_percent(30)), (60, 60, 80));
+        assert_eq!(Loudness { percent: 95, ..l }.repeat_percent(60), VOLUME_MAX, "never above 100");
+        assert_eq!(Loudness { louder: false, ..l }.repeat_percent(300), 60);
+    }
+
+    #[test]
+    fn final_alert_shares_the_reminder_volume_unless_separate() {
+        let mut c = Config { volume: 40, fade_in: true, final_volume: 90, ..Config::default() };
+        assert_eq!(c.loudness(true), c.loudness(false), "synced by default");
+        c.final_same = false;
+        assert_eq!((c.loudness(true).percent, c.loudness(true).fade_in), (90, false));
+        assert_eq!((c.loudness(false).percent, c.loudness(false).fade_in), (40, true));
+    }
 
     fn temp_path(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("outatime-test-{}-{name}", std::process::id()));

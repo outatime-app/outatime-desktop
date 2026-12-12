@@ -129,6 +129,9 @@ pub struct Alerts {
     /// When the alert sound last played, and how many repeats are left while nobody reacts.
     last_sound: Cell<Option<std::time::Instant>>,
     repeats_left: Cell<u8>,
+    /// When the alert on screen first played its sound, and whether it is the final alert.
+    alert_started: Cell<Option<std::time::Instant>>,
+    final_alert: Cell<bool>,
     me: Weak<Alerts>,
 }
 
@@ -148,6 +151,8 @@ impl Alerts {
             retry: Timer::default(),
             last_sound: Cell::new(None),
             repeats_left: Cell::new(0),
+            alert_started: Cell::new(None),
+            final_alert: Cell::new(false),
             me: me.clone(),
         });
         a.wire(&a.popup);
@@ -259,7 +264,14 @@ impl Alerts {
                 crate::support::count_alert(&mut c);
                 c.save();
             }
-            crate::sound::play(self.config.borrow().sound);
+            let is_final = fire.trigger == scheduler::Trigger::Final;
+            {
+                let c = self.config.borrow();
+                let loud = c.loudness(is_final);
+                crate::sound::play(c.sound, loud.percent, loud.fade_in);
+            }
+            self.final_alert.set(is_final);
+            self.alert_started.set(Some(std::time::Instant::now()));
             self.last_sound.set(Some(std::time::Instant::now()));
             self.repeats_left.set(SOUND_REPEATS);
             self.present(e, now);
@@ -271,7 +283,9 @@ impl Alerts {
         if sound_repeat_due(self.repeats_left.get(), self.current.borrow().is_some(), self.last_sound.get().map(|t| t.elapsed())) {
             self.repeats_left.set(self.repeats_left.get() - 1);
             self.last_sound.set(Some(std::time::Instant::now()));
-            crate::sound::play(self.config.borrow().sound);
+            let ignored = self.alert_started.get().map_or(0, |t| t.elapsed().as_secs());
+            let c = self.config.borrow();
+            crate::sound::play(c.sound, c.loudness(self.final_alert.get()).repeat_percent(ignored), false);
         }
         // Keep the countdown honest after sleep, and drop an alert once its event is over.
         let ended = self.current.borrow().as_ref().is_some_and(|e| e.event.end <= now);
@@ -300,7 +314,10 @@ impl Alerts {
             self.advance();
         }
         // The sound plays once so the chosen one can be checked; it does not repeat.
-        crate::sound::play(self.config.borrow().sound);
+        {
+            let c = self.config.borrow();
+            crate::sound::play(c.sound, c.loudness(false).percent, false);
+        }
         self.repeats_left.set(0);
         self.present(e, now);
     }

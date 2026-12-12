@@ -278,11 +278,13 @@ export component Chip inherits Rectangle {
 
 export component Toggle inherits Rectangle {
     in-out property <bool> checked;
+    in property <bool> enabled: true;
     callback toggled(bool);
     width: 38px;
     height: 22px;
     border-radius: 11px;
     background: root.checked ? Theme.primary : Theme.border-strong;
+    opacity: root.enabled ? 1 : 0.4;
     animate background { duration: 140ms; }
     Rectangle {
         x: root.checked ? root.width - self.width - 3px : 3px;
@@ -294,6 +296,7 @@ export component Toggle inherits Rectangle {
         animate x { duration: 140ms; easing: ease-out; }
     }
     TouchArea {
+        enabled: root.enabled;
         mouse-cursor: pointer;
         clicked => {
             root.checked = !root.checked;
@@ -302,11 +305,62 @@ export component Toggle inherits Rectangle {
     }
 }
 
+/// Horizontal slider, 10 to 100. `released` fires when the mouse button goes up.
+export component VolumeSlider inherits Rectangle {
+    in-out property <float> value: 70;
+    in property <float> min: 10;
+    in property <float> max: 100;
+    callback released(float);
+    width: 190px;
+    height: 28px;
+    function set-from-x() {
+        root.value = Math.round(Math.clamp(root.min + (ta.mouse-x - 8px) / (root.width - 16px) * (root.max - root.min), root.min, root.max));
+    }
+    Rectangle {
+        x: 0;
+        y: (root.height - self.height) / 2;
+        width: root.width;
+        height: 4px;
+        border-radius: 2px;
+        background: Theme.border-strong;
+    }
+    Rectangle {
+        x: 0;
+        y: (root.height - self.height) / 2;
+        width: 8px + (root.width - 16px) * (root.value - root.min) / (root.max - root.min);
+        height: 4px;
+        border-radius: 2px;
+        background: Theme.primary;
+    }
+    Rectangle {
+        x: (root.width - 16px) * (root.value - root.min) / (root.max - root.min);
+        y: (root.height - self.height) / 2;
+        width: 16px;
+        height: 16px;
+        border-radius: 8px;
+        background: Theme.primary;
+        border-width: ta.pressed ? 3px : 0px;
+        border-color: Theme.primary.with-alpha(0.25);
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        pointer-event(e) => {
+            if e.button == PointerEventButton.left {
+                if e.kind == PointerEventKind.down { root.set-from-x(); }
+                if e.kind == PointerEventKind.up { root.released(root.value); }
+            }
+        }
+        moved => { if self.pressed { root.set-from-x(); } }
+    }
+}
+
 export component Segmented inherits Rectangle {
     in property <[string]> options;
     in-out property <int> index;
     // For a choice split over several rows: this row shows items `offset`, `offset + 1`, ...
     in property <int> offset: 0;
+    // Choices after this one are greyed out and cannot be picked.
+    in property <int> max-index: 1000;
     callback selected(int);
     height: 34px;
     preferred-width: lay.preferred-width;
@@ -324,6 +378,7 @@ export component Segmented inherits Rectangle {
             border-width: root.index == i + root.offset ? 1px : 0px;
             border-color: Theme.border-strong;
             preferred-width: seg-l.preferred-width + 26px;
+            opacity: i + root.offset > root.max-index ? 0.4 : 1;
             seg-l := HorizontalLayout {
                 alignment: center;
                 spacing: 6px;
@@ -336,6 +391,7 @@ export component Segmented inherits Rectangle {
                 }
             }
             seg-ta := TouchArea {
+                enabled: i + root.offset <= root.max-index;
                 mouse-cursor: pointer;
                 clicked => {
                     root.index = i + root.offset;
