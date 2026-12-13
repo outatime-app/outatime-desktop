@@ -504,8 +504,8 @@ component AccountsPage inherits VerticalLayout {
                         if root.confirm-id != a.id : HorizontalLayout {
                             spacing: 6px;
                             alignment: start;
-                            VerticalLayout { alignment: center; Dot { tone: a.needs-reauth ? Theme.accent : Theme.success; } }
-                            Text { text: a.status; color: a.needs-reauth ? Theme.accent : Theme.text-dim; font-size: 12px; vertical-alignment: center; }
+                            VerticalLayout { alignment: center; Dot { tone: a.failing ? Theme.danger : a.needs-reauth ? Theme.accent : Theme.success; } }
+                            Text { text: a.status; color: a.failing ? Theme.danger : a.needs-reauth ? Theme.accent : Theme.text-dim; font-size: 12px; vertical-alignment: center; }
                         }
                     }
                     HorizontalLayout {

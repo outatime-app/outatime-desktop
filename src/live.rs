@@ -335,6 +335,7 @@ pub fn refresh_settings(settings: &SettingsWindow, store: &Mutex<Store>) {
                 provider: format!("{}  ·  {detail}", a.kind().map_or_else(|| a.provider.clone(), |k| k.display_name().to_string())).into(),
                 status: if reauth { t!("Sign-in expired") } else if a.last_error.is_some() { t!("Sync error") } else { t!("Connected") }.into(),
                 needs_reauth: reauth,
+                failing: !reauth && a.last_error.is_some(),
             }
         })
         .collect();

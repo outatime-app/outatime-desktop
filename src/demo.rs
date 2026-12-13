@@ -102,8 +102,8 @@ pub fn events_for(day: usize) -> Vec<EventItem> {
 }
 
 pub fn accounts() -> Vec<AccountItem> {
-    let acc = |id: i32, email: &str| AccountItem { id, email: email.into(), provider: "Google".into(), kind: "google".into(), status: "Connected".into(), needs_reauth: false };
-    let ics = AccountItem { id: 3, email: "Team Rome".into(), provider: "ICS".into(), kind: "ics".into(), status: "Connected".into(), needs_reauth: false };
+    let acc = |id: i32, email: &str| AccountItem { id, email: email.into(), provider: "Google".into(), kind: "google".into(), status: "Connected".into(), needs_reauth: false, failing: false };
+    let ics = AccountItem { id: 3, email: "Team Rome".into(), provider: "ICS".into(), kind: "ics".into(), status: "Connected".into(), needs_reauth: false, failing: false };
     vec![acc(1, "matteo@example.com"), acc(2, "team@example.org"), ics]
 }
 
