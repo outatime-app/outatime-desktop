@@ -607,13 +607,16 @@ export component RowGlow inherits Rectangle {
     property <bool> hit: Highlight.label != "" && Highlight.label == root.label;
     property <float> level: root.hit && Highlight.peak ? 1 : 0;
     animate level { duration: Motion.glow; easing: ease-in-out; }
-    // A band across the whole card, between the dividers (a card pads its rows by 18 px).
-    background: Theme.accent.with-alpha(0.15 * root.level);
-    // A thin bar on the left edge makes it easy to spot.
+    // Only a glowing bar on the left edge, so the row itself stays untouched.
     Rectangle {
         x: 0px;
+        y: 6px;
         width: 3px;
-        background: Theme.accent.with-alpha(0.9 * root.level);
+        height: parent.height - 12px;
+        border-radius: 1.5px;
+        background: Theme.accent.with-alpha(0.95 * root.level);
+        drop-shadow-blur: 12px;
+        drop-shadow-color: Theme.accent.with-alpha(0.7 * root.level);
     }
     Timer {
         interval: 150ms;

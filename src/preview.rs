@@ -49,6 +49,30 @@ pub fn run(cli: &Cli) {
             }
         });
     }
+    // A tag "find_<text>" types that text in the search box (results open), "findN" adds N arrow-downs.
+    if let Some(rest) = cli.tag.strip_prefix("-find") {
+        use slint::ComponentHandle;
+        let (downs, text) = match rest.split_once('_') {
+            Some((n, t)) => (n.parse::<i32>().unwrap_or(0), t.to_string()),
+            None => (0, String::new()),
+        };
+        let weak = settings.as_weak();
+        slint::Timer::single_shot(std::time::Duration::from_millis(150), move || {
+            if let Some(s) = weak.upgrade() {
+                s.set_search_text(text.as_str().into());
+                {
+                    use slint::Model;
+                    let index: Vec<_> = s.get_search_index().iter().collect();
+                    let keys: Vec<(String, String, String)> = index.iter().map(|e| (e.label.to_string(), e.place.to_string(), e.hint.to_string())).collect();
+                    let hits: Vec<_> = crate::prefs::search_matches(&keys, &text).into_iter().map(|i| index[i].clone()).collect();
+                    s.set_search_hits(slint::ModelRc::new(slint::VecModel::from(hits)));
+                }
+                for _ in 0..downs {
+                    s.invoke_step(1);
+                }
+            }
+        });
+    }
     // Tag "tall" opens the window high enough to see long pages whole.
     if cli.tag.contains("tall") {
         settings.window().set_size(slint::LogicalSize::new(880.0, 1000.0));
