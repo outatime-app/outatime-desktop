@@ -587,12 +587,38 @@ export component Card inherits Rectangle {
     }
 }
 
+/// The setting a search result points at: its row glows for a moment.
+export global Highlight {
+    in-out property <string> label;
+    in-out property <bool> peak: false;
+    // Where the glowing row is on screen, reported by the row so the page can scroll to it.
+    in-out property <length> row-y;
+}
+
+// Soft glow behind a row while it is the highlighted one (1 s in, 1 s out).
+component RowGlow inherits Rectangle {
+    in property <string> label;
+    property <bool> hit: Highlight.label != "" && Highlight.label == root.label;
+    property <float> level: root.hit && Highlight.peak ? 1 : 0;
+    animate level { duration: 1s; easing: ease-in-out; }
+    border-radius: 8px;
+    background: Theme.accent.with-alpha(0.14 * root.level);
+    border-width: 2px;
+    border-color: Theme.accent.with-alpha(0.85 * root.level);
+    Timer {
+        interval: 150ms;
+        running: root.hit;
+        triggered => { Highlight.row-y = root.absolute-position.y; }
+    }
+}
+
 export component SettingRow inherits Rectangle {
     in property <string> label;
     in property <string> hint;
     in property <color> hint-color: Theme.text-muted;
     min-height: 56px;
     preferred-height: 60px;
+    RowGlow { label: root.label; }
     HorizontalLayout {
         spacing: 16px;
         VerticalLayout {
@@ -625,6 +651,7 @@ export component StackedRow inherits Rectangle {
     in property <string> hint;
     min-height: 56px;
     preferred-height: 92px;
+    RowGlow { label: root.label; }
     VerticalLayout {
         alignment: center;
         spacing: 8px;

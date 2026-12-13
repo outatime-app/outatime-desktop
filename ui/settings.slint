@@ -1,5 +1,5 @@
 import { Theme } from "theme.slint";
-import { Card, SettingRow, StackedRow, Toggle, VolumeSlider, Chip, Segmented, ChoiceGrid, GhostButton, PrimaryButton, CoffeeButton, Divider, Dot, CalendarItem, AccountItem, GoogleLogo, CalendarLogo, AddMenuButton, Spinner, SearchEntry } from "widgets.slint";
+import { Card, SettingRow, StackedRow, Toggle, VolumeSlider, Chip, Segmented, ChoiceGrid, GhostButton, PrimaryButton, CoffeeButton, Divider, Dot, CalendarItem, AccountItem, GoogleLogo, CalendarLogo, AddMenuButton, Spinner, SearchEntry, Highlight } from "widgets.slint";
 
 component NavItem inherits Rectangle {
     in property <string> label;
@@ -1210,6 +1210,25 @@ export component SettingsWindow inherits Window {
     in-out property <string> search-text;
     in-out property <[SearchEntry]> search-hits;
     callback search-edited(string);
+    // Sequence after a result is clicked, in 100 ms steps: glow in, scroll to the row, glow out.
+    in-out property <int> hl-tick: 0;
+    Timer {
+        interval: 100ms;
+        running: root.hl-tick > 0;
+        triggered => {
+            root.hl-tick += 1;
+            if (root.hl-tick == 2) { Highlight.peak = true; }
+            if (root.hl-tick == 4) {
+                let target = fl.viewport-y - (Highlight.row-y - fl.absolute-position.y) + 120px;
+                fl.viewport-y = Math.min(0px, Math.max(target, fl.height - fl.viewport-height));
+            }
+            if (root.hl-tick == 12) { Highlight.peak = false; }
+            if (root.hl-tick >= 24) {
+                Highlight.label = "";
+                root.hl-tick = 0;
+            }
+        }
+    }
     // Brief "Saved" note after a setting changes (settings apply as soon as they are touched).
     property <bool> saved-shown: false;
     Timer {
@@ -1340,6 +1359,9 @@ export component SettingsWindow inherits Window {
                         hit-ta := TouchArea {
                             mouse-cursor: pointer;
                             clicked => {
+                                Highlight.peak = false;
+                                Highlight.label = hit.label;
+                                root.hl-tick = 1;
                                 root.page = hit.page;
                                 root.search-text = "";
                             }
