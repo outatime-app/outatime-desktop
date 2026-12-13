@@ -1,5 +1,6 @@
-//! Google OAuth for installed apps: loopback redirect + PKCE. Refresh tokens live in the
-//! Windows Credential Manager; access tokens only in memory.
+//! OAuth for installed apps: loopback redirect + PKCE. Provider-independent: each provider passes
+//! its endpoints in an `OAuthConfig`. Refresh tokens are kept by `secrets`; access tokens only
+//! in memory.
 
 use std::time::Duration;
 
@@ -12,17 +13,20 @@ use tokio::net::TcpListener;
 
 use crate::provider::ApiError;
 
-const AUTH_URL: &str = "https://accounts.google.com/o/oauth2/v2/auth";
-const TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
-const SCOPES: &str = "openid email https://www.googleapis.com/auth/calendar.readonly";
-const KEYRING_SERVICE: &str = "Outatime";
 const LOGIN_TIMEOUT: Duration = Duration::from_secs(300);
 
-const CLIENT_ID: &str = env!("OUTATIME_GOOGLE_CLIENT_ID");
-const CLIENT_SECRET: &str = env!("OUTATIME_GOOGLE_CLIENT_SECRET");
-
-pub fn configured() -> bool {
-    !CLIENT_ID.is_empty() && !CLIENT_SECRET.is_empty()
+/// Endpoints and client of one OAuth provider.
+pub struct OAuthConfig {
+    /// Shown in error messages ("Google returned: ...").
+    pub name: &'static str,
+    pub auth_url: &'static str,
+    pub token_url: &'static str,
+    pub scopes: &'static str,
+    pub client_id: &'static str,
+    /// Desktop clients of some providers (Google) have one; public clients (Microsoft) do not.
+    pub client_secret: Option<&'static str>,
+    /// Extra query parameters of the authorization URL (e.g. `access_type=offline`).
+    pub extra_auth_params: &'static [(&'static str, &'static str)],
 }
 
 #[derive(Debug, Clone)]
@@ -31,22 +35,6 @@ pub struct Tokens {
     /// Absent on refresh responses.
     pub refresh_token: Option<String>,
     pub expires_in: u64,
-}
-
-// ---- refresh token storage ----
-
-pub fn save_refresh_token(email: &str, token: &str) -> Result<(), String> {
-    keyring::Entry::new(KEYRING_SERVICE, email).and_then(|e| e.set_password(token)).map_err(|e| e.to_string())
-}
-
-pub fn load_refresh_token(email: &str) -> Option<String> {
-    keyring::Entry::new(KEYRING_SERVICE, email).ok()?.get_password().ok()
-}
-
-pub fn delete_refresh_token(email: &str) {
-    if let Ok(entry) = keyring::Entry::new(KEYRING_SERVICE, email) {
-        let _ = entry.delete_credential();
-    }
 }
 
 // ---- PKCE ----
@@ -61,19 +49,20 @@ fn challenge(verifier: &str) -> String {
     URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()))
 }
 
-fn auth_url(redirect: &str, state: &str, challenge: &str, login_hint: Option<&str>) -> String {
-    let mut u = url::Url::parse(AUTH_URL).unwrap();
+fn auth_url(cfg: &OAuthConfig, redirect: &str, state: &str, challenge: &str, login_hint: Option<&str>) -> String {
+    let mut u = url::Url::parse(cfg.auth_url).unwrap();
     {
         let mut q = u.query_pairs_mut();
-        q.append_pair("client_id", CLIENT_ID)
+        q.append_pair("client_id", cfg.client_id)
             .append_pair("redirect_uri", redirect)
             .append_pair("response_type", "code")
-            .append_pair("scope", SCOPES)
+            .append_pair("scope", cfg.scopes)
             .append_pair("state", state)
             .append_pair("code_challenge", challenge)
-            .append_pair("code_challenge_method", "S256")
-            .append_pair("access_type", "offline")
-            .append_pair("prompt", "consent");
+            .append_pair("code_challenge_method", "S256");
+        for (k, v) in cfg.extra_auth_params {
+            q.append_pair(k, v);
+        }
         if let Some(h) = login_hint {
             q.append_pair("login_hint", h);
         }
@@ -117,14 +106,11 @@ async fn respond(stream: &mut tokio::net::TcpStream, ok: bool) {
 
 /// Run the browser sign-in. Returns the tokens (with refresh token).
 /// Dropping the future cancels the wait and frees the loopback port.
-pub async fn login(http: &reqwest::Client, login_hint: Option<&str>) -> Result<Tokens, String> {
-    if !configured() {
-        return Err(crate::t!("Google client is not configured in this build"));
-    }
+pub async fn login(http: &reqwest::Client, cfg: &OAuthConfig, login_hint: Option<&str>) -> Result<Tokens, String> {
     let listener = TcpListener::bind("127.0.0.1:0").await.map_err(|e| crate::t!("cannot listen locally: {}", e))?;
     let redirect = format!("http://127.0.0.1:{}", listener.local_addr().map_err(|e| e.to_string())?.port());
     let (verifier, state) = (random_string(64), random_string(24));
-    open::that(auth_url(&redirect, &state, &challenge(&verifier), login_hint)).map_err(|e| crate::t!("cannot open the browser: {}", e))?;
+    open::that(auth_url(cfg, &redirect, &state, &challenge(&verifier), login_hint)).map_err(|e| crate::t!("cannot open the browser: {}", e))?;
 
     let code = tokio::time::timeout(LOGIN_TIMEOUT, async {
         loop {
@@ -143,7 +129,7 @@ pub async fn login(http: &reqwest::Client, login_hint: Option<&str>) -> Result<T
             }
             if let Some(err) = get("error") {
                 respond(&mut stream, false).await;
-                return Err(if err == "access_denied" { crate::t!("Access was denied") } else { crate::t!("Google returned: {}", err) });
+                return Err(if err == "access_denied" { crate::t!("Access was denied") } else { crate::t!("{} returned: {}", cfg.name, err) });
             }
             if let Some(code) = get("code") {
                 respond(&mut stream, true).await;
@@ -155,16 +141,19 @@ pub async fn login(http: &reqwest::Client, login_hint: Option<&str>) -> Result<T
     .await
     .map_err(|_| crate::t!("Sign-in timed out"))??;
 
+    let mut form = vec![
+        ("code", code.as_str()),
+        ("client_id", cfg.client_id),
+        ("redirect_uri", redirect.as_str()),
+        ("grant_type", "authorization_code"),
+        ("code_verifier", verifier.as_str()),
+    ];
+    if let Some(secret) = cfg.client_secret {
+        form.push(("client_secret", secret));
+    }
     let resp = http
-        .post(TOKEN_URL)
-        .form(&[
-            ("code", code.as_str()),
-            ("client_id", CLIENT_ID),
-            ("client_secret", CLIENT_SECRET),
-            ("redirect_uri", redirect.as_str()),
-            ("grant_type", "authorization_code"),
-            ("code_verifier", verifier.as_str()),
-        ])
+        .post(cfg.token_url)
+        .form(&form)
         .send()
         .await
         .map_err(|e| crate::t!("network error: {}", e.without_url()))?;
@@ -182,15 +171,14 @@ pub async fn login(http: &reqwest::Client, login_hint: Option<&str>) -> Result<T
 
 /// Exchange a refresh token for a new access token.
 /// `invalid_grant` (revoked or expired) maps to `ReauthRequired`.
-pub async fn refresh(http: &reqwest::Client, refresh_token: &str) -> Result<Tokens, ApiError> {
+pub async fn refresh(http: &reqwest::Client, cfg: &OAuthConfig, refresh_token: &str) -> Result<Tokens, ApiError> {
+    let mut form = vec![("client_id", cfg.client_id), ("refresh_token", refresh_token), ("grant_type", "refresh_token")];
+    if let Some(secret) = cfg.client_secret {
+        form.push(("client_secret", secret));
+    }
     let resp = http
-        .post(TOKEN_URL)
-        .form(&[
-            ("client_id", CLIENT_ID),
-            ("client_secret", CLIENT_SECRET),
-            ("refresh_token", refresh_token),
-            ("grant_type", "refresh_token"),
-        ])
+        .post(cfg.token_url)
+        .form(&form)
         .send()
         .await
         .map_err(|e| ApiError::Network(e.without_url().to_string()))?;
@@ -235,13 +223,25 @@ mod tests {
         assert!(parse_callback("GET /favicon.ico HTTP/1.1\r\n").is_empty());
     }
 
+    const TEST_CFG: OAuthConfig = OAuthConfig {
+        name: "Test",
+        auth_url: "https://auth.example/authorize",
+        token_url: "https://auth.example/token",
+        scopes: "openid email https://example/calendar.readonly",
+        client_id: "cid",
+        client_secret: None,
+        extra_auth_params: &[("access_type", "offline"), ("prompt", "consent")],
+    };
+
     #[test]
     fn auth_url_has_required_params() {
-        let u = url::Url::parse(&auth_url("http://127.0.0.1:5555", "st", "ch", Some("me@x.com"))).unwrap();
+        let u = url::Url::parse(&auth_url(&TEST_CFG, "http://127.0.0.1:5555", "st", "ch", Some("me@x.com"))).unwrap();
         let q: std::collections::HashMap<_, _> = u.query_pairs().into_owned().collect();
         assert_eq!(q["code_challenge_method"], "S256");
         assert_eq!(q["access_type"], "offline");
         assert_eq!(q["redirect_uri"], "http://127.0.0.1:5555");
+        assert_eq!(q["prompt"], "consent");
+        assert_eq!(q["client_id"], "cid");
         assert_eq!(q["login_hint"], "me@x.com");
         assert!(q["scope"].contains("calendar.readonly"));
     }

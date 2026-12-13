@@ -9,9 +9,10 @@ use jiff::tz::TimeZone;
 use jiff::{Span, Timestamp, ZonedDateTime};
 use slint::{Color, ComponentHandle, Model, ModelRc, VecModel};
 
-use crate::model::{StoredEvent, STATUS_REAUTH};
+use crate::model::{ProviderKind, StoredEvent, STATUS_REAUTH};
 use crate::t;
 use crate::store::{LockExt, Store};
+use crate::provider::ConnectInput;
 use crate::sync::{Cmd, Note, Service};
 use crate::ui::{AccountItem, AttendeeItem, CalendarItem, EventItem, SettingsWindow, TrayPopover};
 use crate::ui_build::{render_popover, DaySource, DayView, Source, Urls};
@@ -93,7 +94,7 @@ pub fn fmt_countdown(start: i64, now: i64) -> String {
 /// [start, end) of the local day `offset` days from today, as unix seconds.
 fn day_bounds(offset: usize) -> (i64, i64) {
     let today = ZonedDateTime::now().date();
-    let at = |d: Date| crate::google::local_day_start(d).unwrap_or_else(|| d.to_zoned_datetime(TimeZone::UTC).map(|z| z.timestamp().as_second()).unwrap_or_default());
+    let at = |d: Date| crate::timeutil::local_day_start(d).unwrap_or_else(|| d.to_zoned_datetime(TimeZone::UTC).map(|z| z.timestamp().as_second()).unwrap_or_default());
     let d = today.checked_add(Span::new().days(offset as i64)).unwrap_or(today);
     (at(d), at(d.checked_add(Span::new().days(1)).unwrap_or(d)))
 }
@@ -288,8 +289,9 @@ pub fn refresh_settings(settings: &SettingsWindow, store: &Mutex<Store>) {
             };
             AccountItem {
                 id: a.id as i32,
-                email: a.email.clone().into(),
-                provider: format!("Google  ·  {detail}").into(),
+                email: a.title().into(),
+                kind: a.provider.clone().into(),
+                provider: format!("{}  ·  {detail}", a.kind().map_or_else(|| a.provider.clone(), |k| k.display_name().to_string())).into(),
                 status: if reauth { t!("Sign-in expired") } else if a.last_error.is_some() { t!("Sync error") } else { t!("Connected") }.into(),
                 needs_reauth: reauth,
             }
@@ -336,6 +338,17 @@ pub fn notifier(settings: slint::Weak<SettingsWindow>, popover: slint::Weak<Tray
                 }
             }
             Note::Message(m) => s.set_note(m.into()),
+            Note::SuggestedName { url, name } => {
+                // Only while the form still shows that address and the name has not been filled in.
+                if s.get_ics_open() && s.get_ics_url().trim() == url.trim() && s.get_ics_name().is_empty() {
+                    s.set_ics_name(name.into());
+                }
+            }
+            Note::Connected => {
+                s.set_ics_open(false);
+                s.set_ics_url("".into());
+                s.set_ics_name("".into());
+            }
             Note::SyncDone { id, ok } => {
                 // Only the account the user is waiting for drives the button and the toast.
                 if s.get_sync_id() == id as i32 && s.get_sync_state() == 1 {
@@ -354,7 +367,27 @@ pub fn attach_settings(settings: &SettingsWindow, service: Rc<Service>) {
 
     {
         let svc = service.clone();
-        settings.on_add_account(move || svc.send(Cmd::AddAccount));
+        settings.on_add_account(move || svc.send(Cmd::AddAccount(ProviderKind::Google, ConnectInput::Interactive)));
+    }
+    {
+        let svc = service.clone();
+        let weak = settings.as_weak();
+        settings.on_add_ics(move |url, name| {
+            let (url, name) = (url.to_string(), name.trim().to_string());
+            // Empty means: the feed's own name, or its host.
+            let name = Some(name).filter(|n| !n.is_empty());
+            if let Some(err) = name.as_deref().and_then(crate::ics::name_error) {
+                if let Some(s) = weak.upgrade() {
+                    s.set_note(err.into());
+                }
+                return;
+            }
+            svc.send(Cmd::AddAccount(ProviderKind::Ics, ConnectInput::Url { url, name }));
+        });
+    }
+    {
+        let svc = service.clone();
+        settings.on_ics_url_edited(move |url| svc.send(Cmd::SuggestName(url.to_string())));
     }
     {
         let svc = service.clone();

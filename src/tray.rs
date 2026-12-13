@@ -487,7 +487,7 @@ mod tests {
     }
 
     fn account(status: &str, last_sync: Option<i64>) -> crate::model::Account {
-        crate::model::Account { id: 1, provider: "google".into(), email: "a@b.c".into(), status: status.into(), last_sync, last_error: None }
+        crate::model::Account { id: 1, provider: "google".into(), email: "a@b.c".into(), label: None, status: status.into(), last_sync, last_error: None }
     }
 
     #[test]

@@ -1,21 +1,24 @@
 //! `--cleanup`: run by the uninstaller (after it closed the app) when the user also wants
 //! their data removed: sign-in tokens, the start-with-Windows entry, settings, database and logs.
 
-use crate::{auth, autostart, config};
+use crate::model::ProviderKind;
+use crate::{autostart, config, secrets};
 
 pub fn run() {
     let dir = config::app_dir();
     let db = dir.join("outatime.db");
     if db.exists() {
-        let emails = rusqlite::Connection::open_with_flags(&db, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+        let accounts = rusqlite::Connection::open_with_flags(&db, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
             .and_then(|conn| {
-                let mut stmt = conn.prepare("SELECT email FROM accounts")?;
-                let rows = stmt.query_map([], |r| r.get::<_, String>(0))?;
+                let mut stmt = conn.prepare("SELECT provider, email FROM accounts")?;
+                let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
                 rows.collect::<Result<Vec<_>, _>>()
             })
             .unwrap_or_default();
-        for email in emails {
-            auth::delete_refresh_token(&email);
+        for (provider, identity) in accounts {
+            if let Some(kind) = ProviderKind::parse(&provider) {
+                secrets::delete(kind, &identity);
+            }
         }
     }
     let _ = autostart::set(false);

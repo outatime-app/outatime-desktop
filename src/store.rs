@@ -100,6 +100,10 @@ CREATE TABLE alert_state (
 ALTER TABLE calendars ADD COLUMN lead_minutes TEXT;
 "#, r#"
 ALTER TABLE calendars ADD COLUMN full_at INTEGER;
+"#, r#"
+ALTER TABLE calendars RENAME COLUMN google_color TO provider_color;
+"#, r#"
+ALTER TABLE accounts ADD COLUMN label TEXT;
 "#];
 
 pub struct Store {
@@ -108,10 +112,10 @@ pub struct Store {
 
 type Result<T> = rusqlite::Result<T>;
 
-const ACCOUNT_COLS: &str = "id, provider, email, status, last_sync, last_error";
+const ACCOUNT_COLS: &str = "id, provider, email, status, last_sync, last_error, label";
 
 fn account_row(r: &rusqlite::Row) -> Result<Account> {
-    Ok(Account { id: r.get(0)?, provider: r.get(1)?, email: r.get(2)?, status: r.get(3)?, last_sync: r.get(4)?, last_error: r.get(5)? })
+    Ok(Account { id: r.get(0)?, provider: r.get(1)?, email: r.get(2)?, status: r.get(3)?, last_sync: r.get(4)?, last_error: r.get(5)?, label: r.get(6)? })
 }
 
 impl Store {
@@ -189,6 +193,11 @@ impl Store {
         Ok(())
     }
 
+    pub fn set_account_label(&self, id: i64, label: Option<&str>) -> Result<()> {
+        self.conn.execute("UPDATE accounts SET label=?2 WHERE id=?1", params![id, label])?;
+        Ok(())
+    }
+
     pub fn set_account_synced(&self, id: i64, at: i64) -> Result<()> {
         self.conn.execute("UPDATE accounts SET last_sync=?2, last_error=NULL WHERE id=?1", params![id, at])?;
         Ok(())
@@ -214,10 +223,10 @@ impl Store {
         let tx = self.conn.transaction()?;
         for c in remote {
             tx.execute(
-                "INSERT INTO calendars(account_id, remote_id, name, google_color, enabled, is_primary, access_role, time_zone)
+                "INSERT INTO calendars(account_id, remote_id, name, provider_color, enabled, is_primary, access_role, time_zone)
                  VALUES(?1,?2,?3,?4,?5,?6,?7,?8)
                  ON CONFLICT(account_id, remote_id) DO UPDATE SET
-                   name=excluded.name, google_color=excluded.google_color,
+                   name=excluded.name, provider_color=excluded.provider_color,
                    is_primary=excluded.is_primary, access_role=excluded.access_role, time_zone=excluded.time_zone",
                 params![account_id, c.remote_id, c.name, c.color, c.primary || c.selected, c.primary, c.access_role, c.time_zone],
             )?;
@@ -238,7 +247,7 @@ impl Store {
 
     pub fn calendars(&self) -> Result<Vec<Calendar>> {
         let mut st = self.conn.prepare(
-            "SELECT c.id, c.account_id, c.remote_id, c.name, a.email, c.google_color, c.color_override, c.enabled, c.sync_token, c.lead_minutes, c.full_at
+            "SELECT c.id, c.account_id, c.remote_id, c.name, COALESCE(NULLIF(a.label, ''), a.email), c.provider_color, c.color_override, c.enabled, c.sync_token, c.lead_minutes, c.full_at
              FROM calendars c JOIN accounts a ON a.id = c.account_id
              ORDER BY a.id, c.is_primary DESC, c.name COLLATE NOCASE",
         )?;
@@ -249,7 +258,7 @@ impl Store {
                 remote_id: r.get(2)?,
                 name: r.get(3)?,
                 account_email: r.get(4)?,
-                google_color: r.get(5)?,
+                provider_color: r.get(5)?,
                 color_override: r.get(6)?,
                 enabled: r.get(7)?,
                 sync_token: r.get(8)?,
@@ -372,7 +381,7 @@ impl Store {
             "SELECT e.id, e.remote_id, e.ical_uid, e.html_link, e.title, e.start_ts, e.end_ts, e.all_day, e.start_tz, e.location,
                     e.description, e.status, e.recurring_id, e.organizer_email, e.organizer_self, e.creator_email, e.creator_self,
                     e.my_response, e.transparency, e.visibility, e.event_type, e.updated, e.attachments_json, e.links_json, e.raw,
-                    c.id, c.name, COALESCE(c.color_override, c.google_color), a.email, c.lead_minutes
+                    c.id, c.name, COALESCE(c.color_override, c.provider_color), COALESCE(NULLIF(a.label, ''), a.email), c.lead_minutes
              FROM events e JOIN calendars c ON c.id = e.calendar_id JOIN accounts a ON a.id = c.account_id
              WHERE c.enabled = 1 AND e.status != 'cancelled' /* model::EVENT_CANCELLED */ AND e.start_ts < ?2 AND e.end_ts > ?1
              ORDER BY e.start_ts, e.end_ts, e.title",
@@ -493,6 +502,40 @@ mod tests {
         s.sync_calendars(acc, &[remote("main", true, true), remote("other", false, false)]).unwrap();
         let cal = s.calendars().unwrap().into_iter().find(|c| c.remote_id == "main").unwrap().id;
         (s, acc, cal)
+    }
+
+    #[test]
+    fn a_labelled_account_shows_its_label_not_its_id() {
+        let mut s = Store::open_memory().unwrap();
+        let acc = s.upsert_account("ics", "ics-abc123").unwrap();
+        s.set_account_label(acc, Some("Team Rome")).unwrap();
+        s.sync_calendars(
+            acc,
+            &[RemoteCalendar { remote_id: "feed".into(), name: "Team Rome".into(), color: "#000000".into(), primary: true, selected: true, access_role: "reader".into(), time_zone: "UTC".into() }],
+        )
+        .unwrap();
+        assert_eq!(s.calendars().unwrap()[0].account_email, "Team Rome");
+        assert_eq!(s.account(acc).unwrap().unwrap().title(), "Team Rome");
+        s.set_account_label(acc, None).unwrap();
+        assert_eq!(s.calendars().unwrap()[0].account_email, "ics-abc123");
+    }
+
+    #[test]
+    fn calendar_color_column_is_renamed_keeping_the_data() {
+        let conn = Connection::open_in_memory().unwrap();
+        let rename = MIGRATIONS.iter().position(|m| m.contains("RENAME COLUMN google_color")).unwrap();
+        for (i, sql) in MIGRATIONS.iter().enumerate().take(rename) {
+            conn.execute_batch(sql).unwrap();
+            conn.execute_batch(&format!("PRAGMA user_version = {}", i + 1)).unwrap();
+        }
+        conn.execute_batch(
+            "INSERT INTO accounts(provider, email) VALUES('google', 'me@x.com');
+             INSERT INTO calendars(account_id, remote_id, name, google_color, enabled, is_primary, access_role, time_zone)
+             VALUES(1, 'main', 'Main', '#123456', 1, 1, 'owner', 'UTC');",
+        )
+        .unwrap();
+        let s = Store::init(conn).unwrap();
+        assert_eq!(s.calendars().unwrap()[0].provider_color, "#123456");
     }
 
     #[test]

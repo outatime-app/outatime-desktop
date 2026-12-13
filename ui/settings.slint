@@ -1,5 +1,5 @@
 import { Theme } from "theme.slint";
-import { Card, SettingRow, StackedRow, Toggle, VolumeSlider, Chip, Segmented, ChoiceGrid, GhostButton, PrimaryButton, CoffeeButton, Divider, Dot, CalendarItem, AccountItem, GoogleLogo, AddMenuButton } from "widgets.slint";
+import { Card, SettingRow, StackedRow, Toggle, VolumeSlider, Chip, Segmented, ChoiceGrid, GhostButton, PrimaryButton, CoffeeButton, Divider, Dot, CalendarItem, AccountItem, GoogleLogo, CalendarLogo, AddMenuButton, Spinner } from "widgets.slint";
 
 component NavItem inherits Rectangle {
     in property <string> label;
@@ -92,6 +92,40 @@ component HexBox inherits Rectangle {
     }
 }
 
+component TextBox inherits Rectangle {
+    in-out property <string> value;
+    in property <string> placeholder;
+    callback accepted();
+    callback edited();
+    height: 34px;
+    border-radius: 6px;
+    background: Theme.bg;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.text : Theme.border-strong;
+    input := TextInput {
+        x: 10px;
+        width: parent.width - 20px;
+        height: parent.height;
+        text <=> root.value;
+        accepted => { root.accepted(); }
+        edited => { root.edited(); }
+        color: Theme.text;
+        font-size: 13px;
+        vertical-alignment: center;
+        single-line: true;
+    }
+    if root.value == "" : Text {
+        x: 10px;
+        width: parent.width - 20px;
+        height: parent.height;
+        text: root.placeholder;
+        color: Theme.text-muted;
+        font-size: 13px;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}
+
 component CalendarsPage inherits VerticalLayout {
     in property <[CalendarItem]> calendars;
     in-out property <int> open-row: -1;
@@ -103,12 +137,59 @@ component CalendarsPage inherits VerticalLayout {
     callback reset-color(int);
     property <[color]> palette: [#5b6bb5, #3f8a8a, #7d8a3c, #c08a2c, #b5527a, #8a5bb5, #6b7785, #8a6a4a, #3f78b0, #4f955a, #7a4a6e, #3b3f45];
     callback toggled(int, bool);
+    callback open-accounts();
     spacing: 20px;
     PageTitle {
         title: @tr("Calendars");
         subtitle: @tr("Choose which calendars alert you, and pick a color for each so you can tell them apart at a glance.");
     }
-    Card {
+    if root.calendars.length == 0 : Card {
+        VerticalLayout {
+            alignment: center;
+            spacing: 14px;
+            padding-top: 36px;
+            padding-bottom: 36px;
+            padding-left: 32px;
+            padding-right: 32px;
+            Rectangle {
+                height: 60px;
+                Rectangle {
+                    x: (parent.width - self.width) / 2;
+                    width: 60px;
+                    height: 60px;
+                    border-radius: 30px;
+                    background: Theme.bg;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    CalendarLogo { size: 28px; x: 16px; y: 16px; }
+                }
+            }
+            Text {
+                text: @tr("No calendars yet");
+                color: Theme.text;
+                font-size: 16px;
+                font-weight: 500;
+                horizontal-alignment: center;
+            }
+            Text {
+                text: @tr("Connect an account in Accounts and its calendars will show up here, ready to be switched on or off.");
+                color: Theme.text-muted;
+                font-size: 13px;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+            Rectangle {
+                height: 36px;
+                GhostButton {
+                    x: (parent.width - self.width) / 2;
+                    width: self.preferred-width;
+                    text: @tr("Go to Accounts");
+                    clicked => { root.open-accounts(); }
+                }
+            }
+        }
+    }
+    if root.calendars.length > 0 : Card {
         for c[i] in root.calendars : VerticalLayout {
             // The list is sorted by account: a header starts each group.
             if i == 0 || root.calendars[i - 1].account != c.account : VerticalLayout {
@@ -230,7 +311,17 @@ component AccountsPage inherits VerticalLayout {
     in property <[AccountItem]> accounts;
     in property <bool> login-pending;
     in property <string> note;
+    // The form for adding an ICS calendar by its web address.
+    in-out property <bool> ics-open;
+    in-out property <string> ics-url;
+    in-out property <string> ics-name;
+    // True once the user typed in the name field: the suggested name then stops following the address.
+    property <bool> name-touched;
+    // Account being asked "remove it?"; -1 when none.
+    property <int> confirm-id: -1;
+    callback ics-url-edited(string);
     callback add();
+    callback add-ics(string, string);
     callback cancel-login();
     callback reconnect(int);
     callback remove(int);
@@ -244,8 +335,9 @@ component AccountsPage inherits VerticalLayout {
     }
     HorizontalLayout {
         spacing: 12px;
+        if root.login-pending : VerticalLayout { alignment: center; Spinner { } }
         Text {
-            text: root.login-pending ? @tr("Waiting for the browser to finish signing in…") : @tr("More providers (Outlook and others) are planned.");
+            text: root.login-pending ? (root.ics-open ? @tr("Checking the calendar…") : @tr("Waiting for the browser to finish signing in…")) : "";
             color: Theme.text-muted;
             font-size: 12px;
             vertical-alignment: center;
@@ -253,16 +345,65 @@ component AccountsPage inherits VerticalLayout {
             overflow: elide;
         }
         if !root.login-pending : AddMenuButton {
-            text: @tr("Add account");
+            text: @tr("Add calendar");
+            ics-label: @tr("ICS calendar (web address)");
             google-label: "Google";
-            google => { root.add(); }
+            ics => { root.ics-open = true; root.name-touched = false; root.ics-name = ""; }
+            google => { root.ics-open = false; root.add(); }
         }
         if root.login-pending : GhostButton {
             text: @tr("Cancel");
             clicked => { root.cancel-login(); }
         }
     }
-    if root.accounts.length == 0 : Card {
+    if root.ics-open : Card {
+        VerticalLayout {
+            padding: 20px;
+            spacing: 10px;
+            Text { text: @tr("Add an ICS calendar"); color: Theme.text; font-size: 15px; font-weight: 500; }
+            Text {
+                text: @tr("Paste the address of a calendar published as an .ics file (https:// or webcal://). Most calendar services can publish one. The address is kept in the Windows Credential Manager.");
+                color: Theme.text-muted;
+                font-size: 12px;
+                wrap: word-wrap;
+            }
+            TextBox {
+                value <=> root.ics-url;
+                placeholder: @tr("Calendar address");
+                edited => { if (!root.name-touched) { root.ics-name = ""; } root.ics-url-edited(root.ics-url); }
+                accepted => { root.add-ics(root.ics-url, root.ics-name); }
+            }
+            TextBox {
+                value <=> root.ics-name;
+                placeholder: @tr("Name (filled in from the calendar)");
+                edited => { root.name-touched = true; }
+                accepted => { root.add-ics(root.ics-url, root.ics-name); }
+            }
+            if root.note != "" : Text {
+                text: root.note;
+                color: Theme.accent;
+                font-size: 12px;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                if root.login-pending : VerticalLayout { alignment: center; Spinner { } }
+                if root.login-pending : VerticalLayout {
+                    alignment: center;
+                    Text { text: @tr("Checking the calendar…"); color: Theme.text-muted; font-size: 12px; }
+                }
+                GhostButton { text: @tr("Cancel"); clicked => { if (root.login-pending) { root.cancel-login(); } root.ics-open = false; } }
+                PrimaryButton {
+                    text: @tr("Add");
+                    compact: true;
+                    opacity: root.login-pending || root.ics-url == "" ? 0.5 : 1;
+                    clicked => { root.add-ics(root.ics-url, root.ics-name); }
+                }
+            }
+        }
+    }
+    if root.accounts.length == 0 && !root.ics-open : Card {
         // Every piece sits in a box without a size of its own: a fixed-width child would cap
         // the width of the whole page.
         VerticalLayout {
@@ -316,21 +457,12 @@ component AccountsPage inherits VerticalLayout {
                 Text {
                     width: parent.width;
                     height: parent.height;
-                    text: @tr("Add a Google account to get an alert before every event, with a Join button when there is a link.");
+                    text: @tr("Add a calendar to get an alert before every event, with a Join button when there is a link.");
                     color: Theme.text-muted;
                     font-size: 13px;
                     horizontal-alignment: center;
                     vertical-alignment: top;
                     wrap: word-wrap;
-                }
-            }
-            Rectangle {
-                height: 40px;
-                if !root.login-pending : PrimaryButton {
-                    x: (parent.width - self.width) / 2;
-                    width: self.preferred-width;
-                    text: @tr("Add Google account");
-                    clicked => { root.add(); }
                 }
             }
         }
@@ -351,7 +483,8 @@ component AccountsPage inherits VerticalLayout {
                             background: Theme.bg;
                             border-width: 1px;
                             border-color: Theme.border;
-                            GoogleLogo { size: 20px; x: 9px; y: 9px; }
+                            if a.kind != "ics" : GoogleLogo { size: 20px; x: 9px; y: 9px; }
+                            if a.kind == "ics" : CalendarLogo { size: 20px; x: 9px; y: 9px; }
                         }
                     }
                     VerticalLayout {
@@ -359,7 +492,8 @@ component AccountsPage inherits VerticalLayout {
                         alignment: center;
                         spacing: 2px;
                         Text { text: a.email; color: Theme.text; font-size: 14px; overflow: elide; }
-                        HorizontalLayout {
+                        if root.confirm-id == a.id : Text { text: @tr("Remove this account and its calendars?"); color: Theme.accent; font-size: 12px; overflow: elide; }
+                        if root.confirm-id != a.id : HorizontalLayout {
                             spacing: 6px;
                             alignment: start;
                             VerticalLayout { alignment: center; Dot { tone: a.needs-reauth ? Theme.accent : Theme.success; } }
@@ -368,7 +502,11 @@ component AccountsPage inherits VerticalLayout {
                     }
                     HorizontalLayout {
                         spacing: 8px;
-                        VerticalLayout {
+                        if root.confirm-id == a.id : VerticalLayout {
+                            alignment: center;
+                            GhostButton { text: @tr("Cancel"); height: 32px; clicked => { root.confirm-id = -1; } }
+                        }
+                        if root.confirm-id != a.id : VerticalLayout {
                             alignment: center;
                             if a.needs-reauth : PrimaryButton {
                                 text: @tr("Reconnect");
@@ -388,10 +526,17 @@ component AccountsPage inherits VerticalLayout {
                         VerticalLayout {
                             alignment: center;
                             GhostButton {
-                                text: @tr("Remove");
+                                text: root.confirm-id == a.id ? @tr("Yes, remove") : @tr("Remove");
                                 height: 32px;
                                 tone: Theme.accent;
-                                clicked => { root.remove(i); }
+                                clicked => {
+                                    if (root.confirm-id == a.id) {
+                                        root.confirm-id = -1;
+                                        root.remove(i);
+                                    } else {
+                                        root.confirm-id = a.id;
+                                    }
+                                }
                             }
                         }
                     }
@@ -399,7 +544,7 @@ component AccountsPage inherits VerticalLayout {
             }
         }
     }
-    if root.note != "" : Text {
+    if root.note != "" && !root.ics-open : Text {
         text: root.note;
         color: Theme.accent;
         font-size: 13px;
@@ -952,7 +1097,12 @@ export component SettingsWindow inherits Window {
     callback custom-calendar-color(int, string);
     callback reset-calendar-color(int);
     callback calendar-toggled(int, bool);
+    in-out property <bool> ics-open;
+    in-out property <string> ics-url;
+    in-out property <string> ics-name;
+    callback ics-url-edited(string);
     callback add-account();
+    callback add-ics(string, string);
     callback cancel-login();
     callback reconnect-account(int);
     callback remove-account(int);
@@ -1070,7 +1220,12 @@ export component SettingsWindow inherits Window {
                     sync-state: root.sync-state;
                     login-pending: root.login-pending;
                     note: root.note;
+                    ics-open <=> root.ics-open;
+                    ics-url <=> root.ics-url;
+                    ics-name <=> root.ics-name;
+                    ics-url-edited(u) => { root.ics-url-edited(u); }
                     add => { root.add-account(); }
+                    add-ics(url, name) => { root.add-ics(url, name); }
                     cancel-login => { root.cancel-login(); }
                     reconnect(i) => { root.reconnect-account(i); }
                     remove(i) => { root.remove-account(i); }
@@ -1084,6 +1239,7 @@ export component SettingsWindow inherits Window {
                 if root.page == 1 : CalendarsPage {
                     open-row <=> root.open-calendar-row;
                     calendars: root.calendars;
+                    open-accounts => { root.page = 0; }
                     global-lead-on: root.lead-on;
                     lead-toggled(i, j, v) => { root.calendar-lead-toggled(i, j, v); }
                     lead-reset(i) => { root.calendar-lead-reset(i); }

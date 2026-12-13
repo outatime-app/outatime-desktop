@@ -1,8 +1,11 @@
-//! Calendar provider abstraction. Google is the only implementation for now.
+//! Calendar provider abstraction: the traits every provider implements, plus the shared error type.
 
 use std::fmt;
+use std::time::{Duration, Instant};
 
-use crate::model::{EventRec, RemoteCalendar};
+use async_trait::async_trait;
+
+use crate::model::{Account, EventRec, ProviderKind, RemoteCalendar};
 
 #[derive(Debug)]
 pub enum ApiError {
@@ -88,10 +91,78 @@ pub struct EventsResult {
     pub next_sync_token: Option<String>,
 }
 
-#[allow(async_fn_in_trait)]
-pub trait CalendarProvider {
-    async fn list_calendars(&self, access_token: &str) -> Result<Vec<RemoteCalendar>, ApiError>;
-    async fn fetch_events(&self, access_token: &str, calendar_id: &str, req: &EventsRequest) -> Result<EventsResult, ApiError>;
+/// What a provider needs to authenticate one request.
+#[derive(Debug, Clone)]
+pub enum Credential {
+    /// Nothing to send (e.g. a feed URL that is its own secret).
+    None,
+    Bearer { token: String, expires: Instant },
+}
+
+impl Credential {
+    pub fn bearer(token: String, expires_in_secs: u64) -> Self {
+        Credential::Bearer { token, expires: Instant::now() + Duration::from_secs(expires_in_secs) }
+    }
+
+    pub fn token(&self) -> Option<&str> {
+        match self {
+            Credential::None => None,
+            Credential::Bearer { token, .. } => Some(token),
+        }
+    }
+
+    /// False when it is about to expire and should be renewed.
+    pub fn is_fresh(&self) -> bool {
+        match self {
+            Credential::None => true,
+            Credential::Bearer { expires, .. } => *expires > Instant::now() + Duration::from_secs(60),
+        }
+    }
+}
+
+/// How the user adds an account.
+#[derive(Debug, Clone)]
+pub enum ConnectInput {
+    /// Sign in in the browser.
+    Interactive,
+    /// A calendar given by its web address (ICS feed), with an optional name chosen by the user.
+    Url { url: String, name: Option<String> },
+}
+
+/// A freshly connected account. The provider has already stored its secrets.
+pub struct Connected {
+    /// Stable name of the account (the email for Google); unique per provider.
+    pub identity: String,
+    /// Name to show for the account; None to show the identity.
+    pub label: Option<String>,
+    pub credential: Credential,
+}
+
+/// Reads calendars and events of one account. Kept apart from `Provider` so the sync logic (and
+/// its tests) need nothing else.
+#[async_trait]
+pub trait CalendarSource: Send + Sync {
+    async fn list_calendars(&self, acc: &Account, cred: &Credential) -> Result<Vec<RemoteCalendar>, ApiError>;
+    async fn fetch_events(&self, acc: &Account, cred: &Credential, calendar_id: &str, req: &EventsRequest) -> Result<EventsResult, ApiError>;
+}
+
+/// One kind of calendar service: how to connect an account, how to authorize requests, and (via
+/// `CalendarSource`) how to read it. Everything else (sync, storage, alerts) is shared.
+#[async_trait]
+pub trait Provider: CalendarSource {
+    fn kind(&self) -> ProviderKind;
+    /// Run the sign-in / validation and store the account's secrets. `expect` is the identity a
+    /// reconnect must end up with.
+    async fn connect(&self, input: ConnectInput, expect: Option<&str>) -> Result<Connected, String>;
+    /// A credential usable now (renewed from the stored secret if needed).
+    async fn authorize(&self, acc: &Account) -> Result<Credential, ApiError>;
+    /// Delete the secrets of a removed account.
+    fn forget(&self, acc: &Account);
+}
+
+/// Message for a reconnect that ended on another account.
+pub fn identity_mismatch(got: &str, expected: &str) -> String {
+    crate::t!("You signed in as {}, but this account is {}.", got, expected)
 }
 
 #[cfg(test)]

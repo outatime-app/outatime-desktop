@@ -1,13 +1,16 @@
 //! Google Calendar API v3 (read-only).
 
+use async_trait::async_trait;
 use jiff::civil::Date;
-use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use serde_json::Value;
 
 use crate::links::{self, EntryPoint};
-use crate::model::{Attendee, EventRec, RemoteCalendar};
-use crate::provider::{ApiError, CalendarProvider, EventsRequest, EventsResult};
+use crate::model::{Account, Attendee, EventRec, ProviderKind, RemoteCalendar};
+use crate::oauth::{self, OAuthConfig};
+use crate::provider::{self, ApiError, CalendarSource, ConnectInput, Connected, Credential, EventsRequest, EventsResult, Provider};
+use crate::timeutil::{local_day_start, rfc3339};
+use crate::{http, secrets};
 
 const API: &str = "https://www.googleapis.com/calendar/v3";
 
@@ -15,45 +18,82 @@ pub struct GoogleProvider {
     http: reqwest::Client,
 }
 
+const CLIENT_ID: &str = env!("OUTATIME_GOOGLE_CLIENT_ID");
+const CLIENT_SECRET: &str = env!("OUTATIME_GOOGLE_CLIENT_SECRET");
+
+fn oauth_config() -> OAuthConfig {
+    OAuthConfig {
+        name: "Google",
+        auth_url: "https://accounts.google.com/o/oauth2/v2/auth",
+        token_url: "https://oauth2.googleapis.com/token",
+        scopes: "openid email https://www.googleapis.com/auth/calendar.readonly",
+        client_id: CLIENT_ID,
+        client_secret: Some(CLIENT_SECRET),
+        extra_auth_params: &[("access_type", "offline"), ("prompt", "consent")],
+    }
+}
+
+fn configured() -> bool {
+    !CLIENT_ID.is_empty() && !CLIENT_SECRET.is_empty()
+}
+
 impl GoogleProvider {
     pub fn new(http: reqwest::Client) -> Self {
         Self { http }
     }
 
-    async fn get(&self, token: &str, url: &str, query: &[(&str, String)]) -> Result<Value, ApiError> {
-        let resp = self
-            .http
-            .get(url)
-            .bearer_auth(token)
-            .query(query)
-            .send()
-            .await
-            .map_err(|e| ApiError::Network(e.without_url().to_string()))?;
-        let status = resp.status().as_u16();
-        match status {
-            200 => resp.json::<Value>().await.map_err(|e| ApiError::Other(crate::t!("bad response: {}", e))),
-            401 => Err(ApiError::Unauthorized),
-            410 => Err(ApiError::Gone),
-            _ => {
-                let body = resp.text().await.unwrap_or_default();
-                let msg = serde_json::from_str::<Value>(&body)
-                    .ok()
-                    .and_then(|v| v["error"]["message"].as_str().map(str::to_owned))
-                    .unwrap_or_default();
-                Err(ApiError::Http(status, msg))
-            }
-        }
+    /// Email address of the signed-in account.
+    async fn account_email(&self, token: &str) -> Result<String, ApiError> {
+        let v = http::get_json(&self.http, Some(token), "https://openidconnect.googleapis.com/v1/userinfo", &[]).await?;
+        v["email"].as_str().map(str::to_lowercase).ok_or_else(|| ApiError::Other("account has no email".into()))
     }
 
-    /// Email address of the signed-in account.
-    pub async fn account_email(&self, token: &str) -> Result<String, ApiError> {
-        let v = self.get(token, "https://openidconnect.googleapis.com/v1/userinfo", &[]).await?;
-        v["email"].as_str().map(str::to_lowercase).ok_or_else(|| ApiError::Other("account has no email".into()))
+    async fn get(&self, cred: &Credential, url: &str, query: &[(&str, String)]) -> Result<Value, ApiError> {
+        http::get_json(&self.http, cred.token(), url, query).await
     }
 }
 
-impl CalendarProvider for GoogleProvider {
-    async fn list_calendars(&self, token: &str) -> Result<Vec<RemoteCalendar>, ApiError> {
+#[async_trait]
+impl Provider for GoogleProvider {
+    fn kind(&self) -> ProviderKind {
+        ProviderKind::Google
+    }
+
+    async fn connect(&self, input: ConnectInput, expect: Option<&str>) -> Result<Connected, String> {
+        if !matches!(input, ConnectInput::Interactive) {
+            return Err(crate::t!("This account type is added with a sign-in."));
+        }
+        if !configured() {
+            return Err(crate::t!("This build has no Google client configured (see secrets/google_client.json)."));
+        }
+        let tokens = oauth::login(&self.http, &oauth_config(), expect).await?;
+        let identity = self.account_email(&tokens.access_token).await.map_err(|e| e.to_string())?;
+        if let Some(expected) = expect {
+            if expected != identity {
+                return Err(provider::identity_mismatch(&identity, expected));
+            }
+        }
+        let Some(refresh) = tokens.refresh_token.as_deref() else {
+            return Err(crate::t!("Google did not return a refresh token. Remove the app's access in your Google account and try again."));
+        };
+        secrets::save(ProviderKind::Google, &identity, refresh).map_err(|e| crate::t!("Cannot store the sign-in securely: {}", e))?;
+        Ok(Connected { identity, label: None, credential: Credential::bearer(tokens.access_token, tokens.expires_in) })
+    }
+
+    async fn authorize(&self, acc: &Account) -> Result<Credential, ApiError> {
+        let refresh = secrets::load(ProviderKind::Google, &acc.email).ok_or(ApiError::ReauthRequired)?;
+        let t = oauth::refresh(&self.http, &oauth_config(), &refresh).await?;
+        Ok(Credential::bearer(t.access_token, t.expires_in))
+    }
+
+    fn forget(&self, acc: &Account) {
+        secrets::delete(ProviderKind::Google, &acc.email);
+    }
+}
+
+#[async_trait]
+impl CalendarSource for GoogleProvider {
+    async fn list_calendars(&self, _acc: &Account, cred: &Credential) -> Result<Vec<RemoteCalendar>, ApiError> {
         let mut out = Vec::new();
         let mut page: Option<String> = None;
         loop {
@@ -61,7 +101,7 @@ impl CalendarProvider for GoogleProvider {
             if let Some(p) = &page {
                 q.push(("pageToken", p.clone()));
             }
-            let v = self.get(token, &format!("{API}/users/me/calendarList"), &q).await?;
+            let v = self.get(cred, &format!("{API}/users/me/calendarList"), &q).await?;
             out.extend(parse_calendar_list(&v));
             page = v["nextPageToken"].as_str().map(str::to_owned);
             if page.is_none() {
@@ -70,7 +110,7 @@ impl CalendarProvider for GoogleProvider {
         }
     }
 
-    async fn fetch_events(&self, token: &str, calendar_id: &str, req: &EventsRequest) -> Result<EventsResult, ApiError> {
+    async fn fetch_events(&self, _acc: &Account, cred: &Credential, calendar_id: &str, req: &EventsRequest) -> Result<EventsResult, ApiError> {
         let url = format!("{API}/calendars/{}/events", encode_path(calendar_id));
         let mut result = EventsResult::default();
         let mut page: Option<String> = None;
@@ -90,7 +130,7 @@ impl CalendarProvider for GoogleProvider {
             if let Some(p) = &page {
                 q.push(("pageToken", p.clone()));
             }
-            let v = self.get(token, &url, &q).await?;
+            let v = self.get(cred, &url, &q).await?;
             let (mut up, mut del) = parse_events_page(&v);
             result.upserts.append(&mut up);
             result.deleted.append(&mut del);
@@ -101,10 +141,6 @@ impl CalendarProvider for GoogleProvider {
             }
         }
     }
-}
-
-fn rfc3339(ts: i64) -> String {
-    Timestamp::from_second(ts).unwrap_or(Timestamp::UNIX_EPOCH).to_string()
 }
 
 /// Percent-encode a calendar id for use as a URL path segment ("@" and "#" are common in ids).
@@ -168,12 +204,6 @@ fn parse_when(w: &Value) -> Option<(i64, bool, String)> {
     }
     let d: Date = w["date"].as_str()?.parse().ok()?;
     Some((local_day_start(d)?, true, w["timeZone"].as_str().unwrap_or_default().to_string()))
-}
-
-/// Unix time of the first moment of `d` in the local zone. Where a DST change skips midnight,
-/// the first hour that exists is used instead of dropping the event.
-pub(crate) fn local_day_start(d: Date) -> Option<i64> {
-    d.to_zoned_datetime(TimeZone::system()).ok().map(|z| z.timestamp().as_second())
 }
 
 pub fn parse_event(e: &Value) -> Option<EventRec> {
@@ -337,12 +367,6 @@ mod tests {
     }
 
     #[test]
-    fn rfc3339_has_whole_seconds_and_a_z() {
-        assert_eq!(rfc3339(0), "1970-01-01T00:00:00Z");
-        assert_eq!(rfc3339(1_781_170_200), "2026-06-11T09:30:00Z");
-    }
-
-    #[test]
     fn times_parse_with_offsets_fractions_and_z() {
         let w = |s: &str| parse_when(&json!({ "dateTime": s })).map(|r| r.0);
         let base = w("2026-12-11T08:30:00Z").unwrap();
@@ -360,12 +384,5 @@ mod tests {
         assert!(d("2026-02-30").is_none());
         assert!(d("2026-13-01").is_none());
         assert!(d("11/12/2026").is_none());
-    }
-
-    #[test]
-    fn a_local_day_starts_before_the_next_one() {
-        let a = local_day_start(jiff::civil::date(2026, 12, 11)).unwrap();
-        let b = local_day_start(jiff::civil::date(2026, 12, 12)).unwrap();
-        assert!((23 * 3600..=25 * 3600).contains(&(b - a)));
     }
 }

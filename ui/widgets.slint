@@ -40,6 +40,8 @@ export struct AccountItem {
     id: int,
     email: string,
     provider: string,
+    // "google" or "ics": picks the icon of the row.
+    kind: string,
     status: string,
     needs-reauth: bool,
 }
@@ -661,10 +663,51 @@ export component GoogleLogo inherits Rectangle {
         commands: "M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"; }
 }
 
-// A dropdown button: opens a small menu with one entry per provider (for now only Google).
+// A small turning arc: something is in progress. The arc is redrawn every frame from the clock.
+export component Spinner inherits Rectangle {
+    in property <length> size: 16px;
+    property <angle> start: mod(animation-tick() / 1s, 1) * 360deg;
+    property <angle> end: root.start + 270deg;
+    width: root.size;
+    height: root.size;
+    Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: Theme.accent;
+        stroke-width: 3px;
+        stroke-line-cap: round;
+        fill: transparent;
+        commands: "M " + (12 + 9 * Math.cos(root.start)) + " " + (12 + 9 * Math.sin(root.start)) + " A 9 9 0 1 1 " + (12 + 9 * Math.cos(root.end)) + " " + (12 + 9 * Math.sin(root.end));
+    }
+}
+
+// A calendar page: stands for an ICS calendar.
+export component CalendarLogo inherits Rectangle {
+    in property <length> size: 20px;
+    width: root.size;
+    height: root.size;
+    Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: Theme.accent;
+        stroke-width: 1.7px;
+        stroke-line-cap: round;
+        stroke-line-join: round;
+        fill: transparent;
+        commands: "M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M3 10h18 M8 2v4 M16 2v4";
+    }
+}
+
+// A dropdown button: opens a small menu with one entry per provider (ICS first, then Google).
 export component AddMenuButton inherits Rectangle {
     in property <string> text;
+    in property <string> ics-label;
     in property <string> google-label;
+    callback ics();
     callback google();
     height: 36px;
     preferred-width: lay.preferred-width;
@@ -707,6 +750,21 @@ export component AddMenuButton inherits Rectangle {
             border-color: Theme.border-strong;
             VerticalLayout {
                 padding: 6px;
+                Rectangle {
+                    height: 40px;
+                    border-radius: 6px;
+                    background: ics-item.has-hover ? Theme.surface : transparent;
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        spacing: 12px;
+                        VerticalLayout { alignment: center; CalendarLogo { size: 20px; } }
+                        Text { text: root.ics-label; color: Theme.text; font-size: 14px; vertical-alignment: center; }
+                    }
+                    ics-item := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.ics(); }
+                    }
+                }
                 Rectangle {
                     height: 40px;
                     border-radius: 6px;

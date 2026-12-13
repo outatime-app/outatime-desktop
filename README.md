@@ -29,14 +29,14 @@ gives you a big **Join** button. Then it gets out of the way and lives in the tr
 
 ## Features
 
-- **Alert popup** before every event, with one-click **Join** for Google Meet. More providers are planned.
+- **Alert popup** before every event, with one-click **Join** for Meet, Teams, Zoom and Webex links.
 - **Several reminders per event** (1, 2, 5, 10, 30 min; 10 and 2 by default), also per calendar.
 - **Final alert** a few seconds before the start, with a countdown that is hard to miss.
 - **Sound you control**: eight sounds or silence, a volume slider, an optional fade in, and repeats that get louder if you ignore the alert. The final alert can have its own volume.
 - **Snooze, Postpone, Close, Dismiss** right from the popup.
 - **Live tray icon** showing the time left to your next event (`2h`, `45m`, `<1m`).
 - **Day popover** on a click on the tray icon: next event, the rest of the day, arrows to browse other days.
-- **Multiple Google accounts** and per-calendar colors.
+- **Google Calendar** (multiple accounts) and **ICS calendars** by web address (iCloud, Outlook, Fastmail, Nextcloud and others), with per-calendar colors.
 - **Quiet hours and mute**: silent days, a nightly mute window, a quick "mute 1 h" from the tray menu.
 - **Privacy mode** to hide event titles while you share your screen.
 - **Filters**: only events with a meeting link, skip all-day, skip declined.

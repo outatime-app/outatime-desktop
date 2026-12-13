@@ -9,10 +9,9 @@ use tokio::sync::mpsc::{self, UnboundedSender};
 use tokio::task::AbortHandle;
 
 use crate::t;
-use crate::auth::{self, Tokens};
-use crate::google::GoogleProvider;
-use crate::model::{Account, Calendar, STATUS_OK, STATUS_REAUTH};
-use crate::provider::{ApiError, CalendarProvider, EventsRequest};
+use crate::model::{Account, Calendar, ProviderKind, STATUS_OK, STATUS_REAUTH};
+use crate::provider::{ApiError, CalendarSource, ConnectInput, Connected, Credential, EventsRequest, Provider};
+use crate::providers::Registry;
 use crate::store::{LockExt, Store};
 
 const POLL: Duration = Duration::from_secs(300);
@@ -27,7 +26,7 @@ const FULL_RESYNC_SECS: i64 = 7 * 86_400;
 
 #[derive(Debug)]
 pub enum Cmd {
-    AddAccount,
+    AddAccount(ProviderKind, ConnectInput),
     Reconnect(i64),
     CancelLogin,
     RemoveAccount(i64),
@@ -36,6 +35,8 @@ pub enum Cmd {
     CalendarEnabled(i64, bool),
     CalendarColor(i64, Option<String>),
     CalendarLeads(i64, Option<Vec<u32>>),
+    /// The user is typing the address of an ICS calendar: look up the name the feed gives itself.
+    SuggestName(String),
 }
 
 /// What the service tells the UI.
@@ -45,13 +46,17 @@ pub enum Note {
     Changed,
     LoginPending(bool),
     Message(String),
+    /// A new account was connected.
+    Connected,
+    /// The name a calendar feed gives itself, for the address the user typed.
+    SuggestedName { url: String, name: String },
     /// A one-off sync of one account finished.
     SyncDone { id: i64, ok: bool },
 }
 
 enum Msg {
     Cmd(Cmd),
-    LoginDone { reconnect: Option<i64>, result: Result<(Tokens, String), String> },
+    LoginDone { kind: ProviderKind, result: Result<Connected, String> },
 }
 
 pub struct Service {
@@ -66,23 +71,34 @@ impl Service {
 
 pub fn start(store: Arc<Mutex<Store>>, notify: Arc<dyn Fn(Note) + Send + Sync>) -> Service {
     let (tx, rx) = mpsc::unbounded_channel();
-    let worker = Worker { store: store.clone(), notify, tx: tx.clone(), tokens: HashMap::new(), login: None, only: None };
+    let tx_service = tx.clone();
     std::thread::Builder::new()
         .name("sync".into())
-        .spawn(move || match tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build() {
-            Ok(rt) => rt.block_on(worker.run(rx)),
-            Err(e) => tracing::error!("cannot start sync runtime: {e}"),
+        .spawn(move || {
+            let http = match reqwest::Client::builder().timeout(Duration::from_secs(30)).build() {
+                Ok(c) => c,
+                Err(e) => return tracing::error!("cannot build http client: {e}"),
+            };
+            let worker = Worker { store, notify, tx, registry: Registry::new(&http), http, peek: None, creds: HashMap::new(), login: None, only: None };
+            match tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build() {
+                Ok(rt) => rt.block_on(worker.run(rx)),
+                Err(e) => tracing::error!("cannot start sync runtime: {e}"),
+            }
         })
         .expect("spawn sync thread");
-    Service { tx }
+    Service { tx: tx_service }
 }
 
 struct Worker {
     store: Arc<Mutex<Store>>,
     notify: Arc<dyn Fn(Note) + Send + Sync>,
     tx: UnboundedSender<Msg>,
-    /// Cached access tokens by account id.
-    tokens: HashMap<i64, (String, Instant)>,
+    http: reqwest::Client,
+    registry: Registry,
+    /// Lookup of a suggested name in progress; replaced by the next keystroke.
+    peek: Option<AbortHandle>,
+    /// Cached credentials by account id.
+    creds: HashMap<i64, Credential>,
     login: Option<AbortHandle>,
     /// Account of a pending one-off sync (`Cmd::SyncAccount`).
     only: Option<i64>,
@@ -94,11 +110,6 @@ fn now() -> i64 {
 
 impl Worker {
     async fn run(mut self, mut rx: mpsc::UnboundedReceiver<Msg>) {
-        let http = match reqwest::Client::builder().timeout(Duration::from_secs(30)).build() {
-            Ok(c) => c,
-            Err(e) => return tracing::error!("cannot build http client: {e}"),
-        };
-        let provider = GoogleProvider::new(http.clone());
         let mut next_sync = Instant::now();
         let mut backoff = BACKOFF_MIN;
         let mut last_tick = Instant::now();
@@ -107,8 +118,8 @@ impl Worker {
             let sync_now = tokio::select! {
                 msg = rx.recv() => match msg {
                     None => return,
-                    Some(Msg::Cmd(cmd)) => self.command(cmd, &http),
-                    Some(Msg::LoginDone { reconnect, result }) => self.login_done(reconnect, result).await,
+                    Some(Msg::Cmd(cmd)) => self.command(cmd),
+                    Some(Msg::LoginDone { kind, result }) => self.login_done(kind, result),
                 },
                 _ = tick.tick() => {
                     // A gap far longer than the tick means the machine slept: sync on wake.
@@ -121,7 +132,7 @@ impl Worker {
             last_tick = Instant::now();
             if sync_now {
                 let only = self.only.take();
-                let result = self.sync_all(only, &provider, &http).await;
+                let result = self.sync_all(only).await;
                 if let Some(id) = only {
                     let ok = self.account(id).is_some_and(|a| a.status == STATUS_OK && a.last_error.is_none());
                     (self.notify)(Note::SyncDone { id, ok });
@@ -149,10 +160,13 @@ impl Worker {
         self.store.lock_recover().account(id).ok().flatten()
     }
 
-    fn command(&mut self, cmd: Cmd, http: &reqwest::Client) -> bool {
+    fn command(&mut self, cmd: Cmd) -> bool {
         match cmd {
-            Cmd::AddAccount => self.start_login(None, http),
-            Cmd::Reconnect(id) => self.start_login(Some(id), http),
+            Cmd::AddAccount(kind, input) => self.start_login(kind, input, None),
+            Cmd::Reconnect(id) => match self.account(id).and_then(|a| a.kind()) {
+                Some(kind) => self.start_login(kind, ConnectInput::Interactive, Some(id)),
+                None => false,
+            },
             Cmd::CancelLogin => {
                 if let Some(h) = self.login.take() {
                     h.abort();
@@ -163,9 +177,11 @@ impl Worker {
             Cmd::RemoveAccount(id) => {
                 let acc = self.account(id);
                 if let Some(acc) = acc {
-                    auth::delete_refresh_token(&acc.email);
+                    if let Some(provider) = acc.kind().and_then(|k| self.registry.get(k)) {
+                        provider.forget(&acc);
+                    }
                     let _ = self.store.lock_recover().delete_account(id);
-                    self.tokens.remove(&id);
+                    self.creds.remove(&id);
                     (self.notify)(Note::Changed);
                 }
                 false
@@ -184,6 +200,23 @@ impl Worker {
                 (self.notify)(Note::Changed);
                 false
             }
+            Cmd::SuggestName(url) => {
+                if let Some(h) = self.peek.take() {
+                    h.abort();
+                }
+                let (http, notify) = (self.http.clone(), self.notify.clone());
+                self.peek = Some(
+                    tokio::spawn(async move {
+                        // Wait for the typing to stop, so half-typed addresses are not requested.
+                        tokio::time::sleep(Duration::from_millis(700)).await;
+                        if let Some(name) = crate::ics::peek_name(&http, &url).await {
+                            notify(Note::SuggestedName { url, name });
+                        }
+                    })
+                    .abort_handle(),
+                );
+                false
+            }
             Cmd::CalendarColor(id, color) => {
                 let _ = self.store.lock_recover().set_calendar_color(id, color.as_deref());
                 (self.notify)(Note::Changed);
@@ -192,61 +225,43 @@ impl Worker {
         }
     }
 
-    fn start_login(&mut self, reconnect: Option<i64>, http: &reqwest::Client) -> bool {
+    fn start_login(&mut self, kind: ProviderKind, input: ConnectInput, reconnect: Option<i64>) -> bool {
         if self.login.is_some() {
             return false;
         }
-        if !auth::configured() {
-            (self.notify)(Note::Message(t!("This build has no Google client configured (see secrets/google_client.json).")));
-            return false;
-        }
-        let hint = reconnect.and_then(|id| self.account(id)).map(|a| a.email);
-        let (http, tx) = (http.clone(), self.tx.clone());
+        let Some(provider) = self.registry.get(kind) else { return false };
+        let expect = reconnect.and_then(|id| self.account(id)).map(|a| a.email);
+        let tx = self.tx.clone();
         let task = tokio::spawn(async move {
-            let provider = GoogleProvider::new(http.clone());
-            let result = async {
-                let tokens = auth::login(&http, hint.as_deref()).await?;
-                let email = provider.account_email(&tokens.access_token).await.map_err(|e| e.to_string())?;
-                Ok((tokens, email))
-            }
-            .await;
-            let _ = tx.send(Msg::LoginDone { reconnect, result });
+            let result = provider.connect(input, expect.as_deref()).await;
+            let _ = tx.send(Msg::LoginDone { kind, result });
         });
         self.login = Some(task.abort_handle());
         (self.notify)(Note::LoginPending(true));
         false
     }
 
-    async fn login_done(&mut self, reconnect: Option<i64>, result: Result<(Tokens, String), String>) -> bool {
+    fn login_done(&mut self, kind: ProviderKind, result: Result<Connected, String>) -> bool {
         self.login = None;
         (self.notify)(Note::LoginPending(false));
-        let (tokens, email) = match result {
+        let connected = match result {
             Ok(v) => v,
             Err(e) => {
                 tracing::warn!("sign-in failed: {e}");
-                (self.notify)(Note::Message(t!("Sign-in failed: {}", e)));
+                // An address problem is not a "sign-in" problem: only browser sign-ins get that prefix.
+                (self.notify)(Note::Message(if kind == ProviderKind::Ics { e } else { t!("Sign-in failed: {}", e) }));
                 return false;
             }
         };
-        if let Some(id) = reconnect {
-            let expected = self.account(id).map(|a| a.email);
-            if expected.as_deref() != Some(email.as_str()) {
-                (self.notify)(Note::Message(t!("You signed in as {}, but this account is {}.", email, expected.unwrap_or_default())));
-                return false;
-            }
-        }
-        let Some(refresh) = tokens.refresh_token.as_deref() else {
-            (self.notify)(Note::Message(t!("Google did not return a refresh token. Remove the app's access in your Google account and try again.")));
-            return false;
-        };
-        if let Err(e) = auth::save_refresh_token(&email, refresh) {
-            (self.notify)(Note::Message(t!("Cannot store the sign-in securely: {}", e)));
-            return false;
-        }
-        match self.store.lock_recover().upsert_account("google", &email) {
+        // Not `match store.lock()...`: the guard would live through the arms and the second lock
+        // below would wait for the first one forever, freezing every window that reads the store.
+        let saved = self.store.lock_recover().upsert_account(kind.as_str(), &connected.identity);
+        match saved {
             Ok(id) => {
-                self.tokens.insert(id, (tokens.access_token, Instant::now() + Duration::from_secs(tokens.expires_in)));
+                let _ = self.store.lock_recover().set_account_label(id, connected.label.as_deref());
+                self.creds.insert(id, connected.credential);
                 tracing::info!("account connected");
+                (self.notify)(Note::Connected);
                 (self.notify)(Note::Changed);
                 true
             }
@@ -257,29 +272,27 @@ impl Worker {
         }
     }
 
-    async fn access_token(&mut self, acc: &Account, http: &reqwest::Client) -> Result<String, ApiError> {
-        if let Some((t, exp)) = self.tokens.get(&acc.id) {
-            if *exp > Instant::now() + Duration::from_secs(60) {
-                return Ok(t.clone());
-            }
+    /// A credential for the account: the cached one while it is fresh, else a renewed one.
+    async fn credential(&mut self, acc: &Account, provider: &dyn Provider) -> Result<Credential, ApiError> {
+        if let Some(c) = self.creds.get(&acc.id).filter(|c| c.is_fresh()) {
+            return Ok(c.clone());
         }
-        let refresh = auth::load_refresh_token(&acc.email).ok_or(ApiError::ReauthRequired)?;
-        let t = auth::refresh(http, &refresh).await?;
-        self.tokens.insert(acc.id, (t.access_token.clone(), Instant::now() + Duration::from_secs(t.expires_in)));
-        Ok(t.access_token)
+        let c = provider.authorize(acc).await?;
+        self.creds.insert(acc.id, c.clone());
+        Ok(c)
     }
 
     /// Sync every healthy account, or just `only`. Err(()) when something failed and a retry is due.
-    async fn sync_all(&mut self, only: Option<i64>, provider: &GoogleProvider, http: &reqwest::Client) -> Result<(), ()> {
+    async fn sync_all(&mut self, only: Option<i64>) -> Result<(), ()> {
         let accounts = self.store.lock_recover().accounts().unwrap_or_default();
         let mut failed = false;
         for acc in accounts.iter().filter(|a| a.status == STATUS_OK && only.is_none_or(|id| id == a.id)) {
-            if let Err(e) = self.sync_account(acc, provider, http).await {
+            if let Err(e) = self.sync_account(acc).await {
                 match e {
                     ApiError::ReauthRequired => {
                         tracing::warn!("account needs sign-in again");
                         let _ = self.store.lock_recover().set_account_status(acc.id, STATUS_REAUTH, Some(&ApiError::ReauthRequired.code()));
-                        self.tokens.remove(&acc.id);
+                        self.creds.remove(&acc.id);
                     }
                     e => {
                         tracing::warn!("sync failed: {e}");
@@ -297,13 +310,14 @@ impl Worker {
         }
     }
 
-    async fn sync_account(&mut self, acc: &Account, provider: &GoogleProvider, http: &reqwest::Client) -> Result<(), ApiError> {
-        let mut token = self.access_token(acc, http).await?;
-        let remote = match provider.list_calendars(&token).await {
+    async fn sync_account(&mut self, acc: &Account) -> Result<(), ApiError> {
+        let provider = acc.kind().and_then(|k| self.registry.get(k)).ok_or_else(|| ApiError::Other(format!("unknown provider {}", acc.provider)))?;
+        let mut cred = self.credential(acc, &*provider).await?;
+        let remote = match provider.list_calendars(acc, &cred).await {
             Err(ApiError::Unauthorized) => {
-                self.tokens.remove(&acc.id);
-                token = self.access_token(acc, http).await?;
-                provider.list_calendars(&token).await?
+                self.creds.remove(&acc.id);
+                cred = self.credential(acc, &*provider).await?;
+                provider.list_calendars(acc, &cred).await?
             }
             r => r?,
         };
@@ -312,11 +326,11 @@ impl Worker {
         let mut first_err = None;
         let mut any_ok = calendars.is_empty();
         for cal in &calendars {
-            let mut result = sync_calendar(provider, &token, &self.store, cal, now()).await;
+            let mut result = sync_calendar(&*provider, acc, &cred, &self.store, cal, now()).await;
             if matches!(result, Err(ApiError::Unauthorized)) {
-                self.tokens.remove(&acc.id);
-                token = self.access_token(acc, http).await?;
-                result = sync_calendar(provider, &token, &self.store, cal, now()).await;
+                self.creds.remove(&acc.id);
+                cred = self.credential(acc, &*provider).await?;
+                result = sync_calendar(&*provider, acc, &cred, &self.store, cal, now()).await;
             }
             match result {
                 Ok(()) => any_ok = true,
@@ -339,15 +353,15 @@ impl Worker {
 
 /// Download one calendar and store the result. Uses the sync token when there is one; an
 /// expired token (410) falls back to a full download of the window.
-pub async fn sync_calendar<P: CalendarProvider>(provider: &P, token: &str, store: &Mutex<Store>, cal: &Calendar, now: i64) -> Result<(), ApiError> {
+pub async fn sync_calendar(provider: &dyn CalendarSource, acc: &Account, cred: &Credential, store: &Mutex<Store>, cal: &Calendar, now: i64) -> Result<(), ApiError> {
     let window = EventsRequest::Window { from: now - PAST_SECS, to: now + FUTURE_SECS };
     let due = cal.full_at.is_none_or(|t| now - t > FULL_RESYNC_SECS);
     let (res, full) = match cal.sync_token.as_ref().filter(|_| !due) {
-        Some(t) => match provider.fetch_events(token, &cal.remote_id, &EventsRequest::Incremental { sync_token: t.clone() }).await {
-            Err(ApiError::Gone) => (provider.fetch_events(token, &cal.remote_id, &window).await?, true),
+        Some(t) => match provider.fetch_events(acc, cred, &cal.remote_id, &EventsRequest::Incremental { sync_token: t.clone() }).await {
+            Err(ApiError::Gone) => (provider.fetch_events(acc, cred, &cal.remote_id, &window).await?, true),
             r => (r?, false),
         },
-        None => (provider.fetch_events(token, &cal.remote_id, &window).await?, true),
+        None => (provider.fetch_events(acc, cred, &cal.remote_id, &window).await?, true),
     };
     store
         .lock_recover()
@@ -367,17 +381,43 @@ mod tests {
         seen: Mutex<Vec<String>>,
     }
 
-    impl CalendarProvider for Fake {
-        async fn list_calendars(&self, _: &str) -> Result<Vec<RemoteCalendar>, ApiError> {
+    #[async_trait::async_trait]
+    impl CalendarSource for Fake {
+        async fn list_calendars(&self, _: &Account, _: &Credential) -> Result<Vec<RemoteCalendar>, ApiError> {
             Ok(vec![])
         }
-        async fn fetch_events(&self, _: &str, _: &str, req: &EventsRequest) -> Result<EventsResult, ApiError> {
+        async fn fetch_events(&self, _: &Account, _: &Credential, _: &str, req: &EventsRequest) -> Result<EventsResult, ApiError> {
             self.seen.lock_recover().push(match req {
                 EventsRequest::Window { .. } => "window".into(),
                 EventsRequest::Incremental { sync_token } => format!("inc:{sync_token}"),
             });
             self.results.lock_recover().remove(0)
         }
+    }
+
+    fn acc() -> Account {
+        Account { id: 1, provider: "google".into(), email: "me@x.com".into(), status: STATUS_OK.into(), last_sync: None, last_error: None, label: None }
+    }
+
+    /// Adding an account saves its label right after creating it, both under the store lock.
+    #[test]
+    fn connecting_an_account_does_not_deadlock_and_saves_the_label() {
+        let store = Arc::new(Mutex::new(Store::open_memory().unwrap()));
+        let (tx, rx) = std::sync::mpsc::channel();
+        let (store2, tx2) = (store.clone(), tx.clone());
+        std::thread::spawn(move || {
+            let (utx, _urx) = mpsc::unbounded_channel();
+            let http = reqwest::Client::new();
+            let mut worker = Worker { store: store2, notify: Arc::new(|_| {}), tx: utx, registry: Registry::new(&http), http, peek: None, creds: HashMap::new(), login: None, only: None };
+            let connected = Connected { identity: "ics-abc".into(), label: Some("Team Rome".into()), credential: Credential::None };
+            let sync_now = worker.login_done(ProviderKind::Ics, Ok(connected));
+            let _ = tx2.send(sync_now);
+        });
+        assert_eq!(rx.recv_timeout(Duration::from_secs(5)), Ok(true), "login_done hung");
+        let acc = store.lock_recover().accounts().unwrap().remove(0);
+        assert_eq!(acc.provider, "ics");
+        assert_eq!(acc.label.as_deref(), Some("Team Rome"));
+        drop(tx);
     }
 
     fn ev(id: &str) -> EventRec {
@@ -410,11 +450,11 @@ mod tests {
             ]),
             seen: Mutex::new(vec![]),
         };
-        block(sync_calendar(&fake, "tok", &store, &cal, 0)).unwrap();
+        block(sync_calendar(&fake, &acc(), &Credential::None, &store, &cal, 0)).unwrap();
         let stored = store.lock_recover().calendars().unwrap().remove(0);
         (cal.sync_token, cal.full_at) = (stored.sync_token, stored.full_at);
         assert_eq!(cal.sync_token.as_deref(), Some("t1"));
-        block(sync_calendar(&fake, "tok", &store, &cal, 0)).unwrap();
+        block(sync_calendar(&fake, &acc(), &Credential::None, &store, &cal, 0)).unwrap();
         assert_eq!(*fake.seen.lock_recover(), ["window", "inc:t1"]);
         let evs = store.lock_recover().events_between(0, 10_000).unwrap();
         assert_eq!(evs.iter().map(|e| e.event.remote_id.as_str()).collect::<Vec<_>>(), ["b"]);
@@ -426,10 +466,10 @@ mod tests {
         cal.sync_token = Some("t".into());
         cal.full_at = Some(1_000);
         let fake = Fake { results: Mutex::new(vec![Ok(EventsResult { upserts: vec![ev("a")], deleted: vec![], next_sync_token: Some("t2".into()) })]), seen: Mutex::new(vec![]) };
-        block(sync_calendar(&fake, "tok", &store, &cal, 1_000 + FULL_RESYNC_SECS + 1)).unwrap();
+        block(sync_calendar(&fake, &acc(), &Credential::None, &store, &cal, 1_000 + FULL_RESYNC_SECS + 1)).unwrap();
         assert_eq!(*fake.seen.lock_recover(), ["window"]);
         let fresh = Fake { results: Mutex::new(vec![Ok(EventsResult::default())]), seen: Mutex::new(vec![]) };
-        block(sync_calendar(&fresh, "tok", &store, &cal, 1_000 + FULL_RESYNC_SECS)).unwrap();
+        block(sync_calendar(&fresh, &acc(), &Credential::None, &store, &cal, 1_000 + FULL_RESYNC_SECS)).unwrap();
         assert_eq!(*fresh.seen.lock_recover(), ["inc:t"]);
     }
 
@@ -443,7 +483,7 @@ mod tests {
             results: Mutex::new(vec![Err(ApiError::Gone), Ok(EventsResult { upserts: vec![ev("fresh")], deleted: vec![], next_sync_token: Some("new".into()) })]),
             seen: Mutex::new(vec![]),
         };
-        block(sync_calendar(&fake, "tok", &store, &cal, 0)).unwrap();
+        block(sync_calendar(&fake, &acc(), &Credential::None, &store, &cal, 0)).unwrap();
         assert_eq!(*fake.seen.lock_recover(), ["inc:old", "window"]);
         let evs = store.lock_recover().events_between(0, 10_000).unwrap();
         assert_eq!(evs.len(), 1);
@@ -457,7 +497,7 @@ mod tests {
         let fake = Fake { results: Mutex::new(vec![Err(ApiError::Network("offline".into()))]), seen: Mutex::new(vec![]) };
         let mut c = cal.clone();
         c.sync_token = Some("t".into());
-        assert!(block(sync_calendar(&fake, "tok", &store, &c, 0)).is_err());
+        assert!(block(sync_calendar(&fake, &acc(), &Credential::None, &store, &c, 0)).is_err());
         assert_eq!(store.lock_recover().events_between(0, 10_000).unwrap().len(), 1);
     }
 }
