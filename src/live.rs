@@ -80,6 +80,14 @@ pub fn fmt_span(secs: i64) -> String {
     }
 }
 
+/// How much of `[start, end)` has passed at `now`, from 0 to 1.
+pub fn progress_of(start: i64, end: i64, now: i64) -> f32 {
+    if end <= start || now <= start {
+        return 0.0;
+    }
+    ((now - start) as f32 / (end - start) as f32).clamp(0.0, 1.0)
+}
+
 /// Countdown text for the "Next" card.
 pub fn fmt_countdown(start: i64, now: i64) -> String {
     if start > now {
@@ -243,6 +251,7 @@ fn to_item(e: &StoredEvent, now: i64, today: bool) -> (EventItem, Urls) {
         tone: color_from_hex(&e.calendar_color),
         link: ev.links.first().map(|l| l.kind.clone()).unwrap_or_default().into(),
         live: today && !ev.all_day && ev.start <= now && now < ev.end,
+        progress: if today && !ev.all_day { progress_of(ev.start, ev.end, now) } else { 0.0 },
     };
     let urls = Urls { details: ev.html_link.clone(), join: ev.links.first().map(|l| l.url.clone()).unwrap_or_default() };
     (item, urls)
@@ -678,6 +687,14 @@ mod tests {
         assert!(v.next.is_none());
         assert_eq!(v.list.len(), 1);
         assert_eq!(v.label, "Tomorrow");
+    }
+
+    #[test]
+    fn progress_runs_from_start_to_end() {
+        assert_eq!(progress_of(100, 200, 50), 0.0);
+        assert_eq!(progress_of(100, 200, 150), 0.5);
+        assert_eq!(progress_of(100, 200, 300), 1.0);
+        assert_eq!(progress_of(100, 100, 100), 0.0, "zero length");
     }
 
     #[test]

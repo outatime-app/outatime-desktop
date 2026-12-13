@@ -54,6 +54,7 @@ fn ev(e: Ev) -> EventItem {
         tone: pal(e.tone),
         link: e.link.into(),
         live: false,
+        progress: 0.0,
         location: "".into(),
         description: "".into(),
         organizer: "".into(),

@@ -74,6 +74,20 @@ pub fn run(cli: &Cli) {
     }
     popover.set_privacy(cli.tag.contains("priv"));
     popover.set_revealed(cli.tag.contains("shown"));
+    // A tag containing "live" shows the first event of the list in progress.
+    if cli.tag.contains("live") {
+        use slint::Model;
+        let mut evs: Vec<crate::ui::EventItem> = popover.get_events().iter().collect();
+        if let Some(e) = evs.first_mut() {
+            e.live = true;
+            e.progress = 0.4;
+        }
+        popover.set_events(slint::ModelRc::new(slint::VecModel::from(evs)));
+        let mut next = popover.get_next();
+        next.live = true;
+        next.progress = 0.65;
+        popover.set_next(next);
+    }
     // A tag containing "month" opens the day picker.
     if cli.tag.contains("month") {
         popover.set_picker_open(true);
