@@ -202,7 +202,7 @@ fn guest_item(a: &crate::model::Attendee) -> AttendeeItem {
         "accepted" => (1, t!("yes")),
         "declined" => (2, t!("no")),
         "tentative" => (3, t!("maybe")),
-        _ => (0, t!("no reply")),
+        _ => (0, String::new()),
     };
     let name = if !a.name.is_empty() { a.name.clone() } else { a.email.clone() };
     AttendeeItem { name: name.into(), status, status_text: status_text.into() }
