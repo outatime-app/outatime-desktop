@@ -330,6 +330,9 @@ export component TrayPopover inherits Window {
     callback pick-day(int);
     callback go-today();
     callback close-popover();
+    // Empty day: the closest later day with events (offset -1 when none is known).
+    in property <string> later-label;
+    in property <int> later-offset: -1;
     callback prev-day();
     callback next-day();
     callback join();
@@ -448,6 +451,14 @@ export component TrayPopover inherits Window {
                 border-width: 1px;
                 border-color: Theme.border;
                 preferred-height: picker-lay.preferred-height;
+                // The mouse wheel changes month.
+                TouchArea {
+                    scroll-event(e) => {
+                        if (e.delta-y < 0 && root.can-next-month) { root.month-next(); return accept; }
+                        if (e.delta-y > 0 && root.can-prev-month) { root.month-prev(); return accept; }
+                        reject
+                    }
+                }
                 picker-lay := VerticalLayout {
                     padding: 12px;
                     spacing: 6px;
@@ -592,6 +603,21 @@ export component TrayPopover inherits Window {
                     text: @tr("Nothing scheduled.");
                     color: Theme.text-muted;
                     font-size: 14px;
+                }
+                if root.events.length == 0 && root.later-offset >= 0 : Rectangle {
+                    height: 34px;
+                    border-radius: 6px;
+                    background: later-ta.has-hover ? Theme.surface-2 : Theme.surface;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        spacing: 8px;
+                        Text { text: @tr("Next: {}", root.later-label); color: Theme.text; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                        Text { text: "›"; color: Theme.text-dim; font-size: 16px; vertical-alignment: center; }
+                    }
+                    later-ta := TouchArea { mouse-cursor: pointer; clicked => { root.pick-day(root.later-offset); } }
                 }
             }
 

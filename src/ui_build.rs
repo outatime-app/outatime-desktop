@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use slint::{ComponentHandle, ModelRc, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, VecModel};
 
 use crate::platform;
 use crate::ui::{AlertPopup, CalCell, EventItem, SettingsWindow, TrayPopover};
@@ -69,8 +69,23 @@ pub fn render_popover(p: &TrayPopover, source: &dyn DaySource) {
         p.set_next_in(next_in.into());
     }
     p.set_events(ModelRc::new(VecModel::from(v.list.into_iter().map(|(e, _)| e).collect::<Vec<_>>())));
+    set_later(p, source);
     if p.get_picker_open() {
         render_calendar(p, source);
+    }
+}
+
+/// On an empty day, offer a shortcut to the closest later day that has events.
+fn set_later(p: &TrayPopover, source: &dyn DaySource) {
+    let day = current_day(p, source);
+    let later = if p.get_events().row_count() == 0 { source.busy().iter().enumerate().skip(day + 1).find(|(_, b)| **b).map(|(i, _)| i) } else { None };
+    match later {
+        Some(i) => {
+            let v = source.view(i);
+            p.set_later_label(format!("{} {}", v.label, v.sub).into());
+            p.set_later_offset(i as i32);
+        }
+        None => p.set_later_offset(-1),
     }
 }
 

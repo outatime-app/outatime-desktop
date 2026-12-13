@@ -827,3 +827,6 @@ msgstr "Il nome deve avere almeno 3 caratteri."
 
 msgid "Name (filled in from the calendar)"
 msgstr "Nome (preso dal calendario)"
+
+msgid "Next: {}"
+msgstr "Prossimo: {}"
