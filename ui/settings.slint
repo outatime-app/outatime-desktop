@@ -1370,8 +1370,8 @@ export component SettingsWindow inherits Window {
             root.hl-tick += 1;
             if (root.hl-tick == 2) { Highlight.peak = true; }
             if (root.hl-tick == 4) {
-                let target = fl.viewport-y - (Highlight.row-y - fl.absolute-position.y) + 120px;
-                fl.viewport-y = Math.min(0px, Math.max(target, fl.height - fl.viewport-height));
+                let target = fl.content-y - (Highlight.row-y - fl.absolute-position.y) + 120px;
+                fl.content-y = Math.min(0px, Math.max(target, fl.height - fl.content-height));
             }
             if (root.hl-tick == 12) { Highlight.peak = false; }
             if (root.hl-tick >= 24) {
@@ -1775,8 +1775,8 @@ export component SettingsWindow inherits Window {
         height: root.panel-h;
         clip: true;
         Flickable {
-          viewport-y <=> root.search-scroll;
-          viewport-height: root.list-h;
+          content-y <=> root.search-scroll;
+          content-height: root.list-h;
           results := VerticalLayout {
             width: parent.width;
             padding: 6px;
