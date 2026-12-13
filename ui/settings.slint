@@ -42,6 +42,14 @@ component PageTitle inherits VerticalLayout {
     }
 }
 
+// A small heading above a group of settings.
+component SectionTitle inherits Text {
+    color: Theme.text-muted;
+    font-size: 12px;
+    font-weight: 600;
+    horizontal-stretch: 1;
+}
+
 component TimeBox inherits Rectangle {
     in-out property <string> value;
     callback edited(string);
@@ -641,7 +649,10 @@ component AlertsPage inherits VerticalLayout {
         title: @tr("Alerts");
         subtitle: @tr("When and where reminders appear.");
     }
-    Card {
+    VerticalLayout {
+      spacing: 8px;
+      SectionTitle { text: @tr("Timing"); }
+      Card {
         SettingRow {
             label: @tr("Remind me before");
             hint: @tr("Pick several to get more than one reminder.");
@@ -689,7 +700,12 @@ component AlertsPage inherits VerticalLayout {
                 }
             }
         }
-        Divider { }
+      }
+    }
+    VerticalLayout {
+      spacing: 8px;
+      SectionTitle { text: @tr("Where it appears"); }
+      Card {
         SettingRow {
             label: @tr("Show alert on");
             Segmented {
@@ -738,7 +754,12 @@ component AlertsPage inherits VerticalLayout {
                 clicked => { root.test-alert(); }
             }
         }
-        Divider { }
+      }
+    }
+    VerticalLayout {
+      spacing: 8px;
+      SectionTitle { text: @tr("Sound"); }
+      Card {
         StackedRow {
             label: @tr("Sound");
             hint: @tr("Click a sound to hear it.");
@@ -759,6 +780,7 @@ component AlertsPage inherits VerticalLayout {
             changed => { root.changed(); }
             preview => { root.volume-released(false); }
         }
+      }
     }
     if root.sound-index != 8 : Card {
         SettingRow {
@@ -776,7 +798,10 @@ component AlertsPage inherits VerticalLayout {
             preview => { root.volume-released(true); }
         }
     }
-    Card {
+    VerticalLayout {
+      spacing: 8px;
+      SectionTitle { text: @tr("Which events"); }
+      Card {
         SettingRow {
             label: @tr("Only events with a meeting link");
             hint: @tr("Meet, Zoom, Teams and Webex links are detected.");
@@ -810,6 +835,7 @@ component AlertsPage inherits VerticalLayout {
                 toggled(v) => { root.changed(); }
             }
         }
+      }
     }
     HorizontalLayout {
         GhostButton { text: @tr("Restore defaults"); clicked => { root.restore(); } }

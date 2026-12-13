@@ -842,3 +842,12 @@ msgstr "Mis à jour à l'instant"
 
 msgid "Updated {} ago"
 msgstr "Mis à jour il y a {}"
+
+msgid "Timing"
+msgstr "Délais"
+
+msgid "Where it appears"
+msgstr "Où il apparaît"
+
+msgid "Which events"
+msgstr "Quels événements"
