@@ -951,7 +951,10 @@ component GeneralPage inherits VerticalLayout {
         title: @tr("General");
         subtitle: @tr("App behavior and appearance.");
     }
-    Card {
+    VerticalLayout {
+      spacing: 8px;
+      SectionTitle { text: @tr("Appearance and startup"); }
+      Card {
         SettingRow {
             label: @tr("Theme");
             hint: @tr("System follows the Windows light or dark setting.");
@@ -988,25 +991,6 @@ component GeneralPage inherits VerticalLayout {
             }
         }
         Divider { }
-        SettingRow {
-            label: @tr("Low-memory graphics");
-            // The hint is long: the row is made tall enough for it.
-            min-height: root.graphics-restart ? 60px : 100px;
-            hint: root.graphics-restart ? @tr("Restart OUTATIME to apply the change.")
-                : @tr("Significant RAM savings, but the CPU does more of the drawing and animations can be less smooth, especially on very large screens. Takes effect after a restart.");
-            HorizontalLayout {
-                spacing: 12px;
-                if root.graphics-restart : PrimaryButton { text: @tr("Restart now"); compact: true; clicked => { root.restart-app(); } }
-                VerticalLayout {
-                    alignment: center;
-                    Toggle {
-                        checked <=> root.graphics-software;
-                        toggled(v) => { root.graphics-changed(v); }
-                    }
-                }
-            }
-        }
-        Divider { }
         VerticalLayout {
             padding-top: 12px;
             padding-bottom: 14px;
@@ -1018,8 +1002,12 @@ component GeneralPage inherits VerticalLayout {
                 selected(i) => { root.language-changed(i); }
             }
         }
+      }
     }
-    Card {
+    VerticalLayout {
+      spacing: 8px;
+      SectionTitle { text: @tr("Updates"); }
+      Card {
         if root.update-notice != "" : VerticalLayout {
             padding: 14px;
             Text { text: root.update-notice; color: Theme.success; font-size: 13px; font-weight: 600; wrap: word-wrap; }
@@ -1053,6 +1041,31 @@ component GeneralPage inherits VerticalLayout {
             Text { text: @tr("What's new"); color: Theme.text; font-size: 14px; font-weight: 600; }
             Text { text: root.update-notes; color: Theme.text-dim; font-size: 13px; wrap: word-wrap; }
         }
+      }
+    }
+    VerticalLayout {
+      spacing: 8px;
+      SectionTitle { text: @tr("Advanced"); }
+      Card {
+        SettingRow {
+            label: @tr("Low-memory graphics");
+            // The hint is long: the row is made tall enough for it.
+            min-height: root.graphics-restart ? 60px : 100px;
+            hint: root.graphics-restart ? @tr("Restart OUTATIME to apply the change.")
+                : @tr("Significant RAM savings, but the CPU does more of the drawing and animations can be less smooth, especially on very large screens. Takes effect after a restart.");
+            HorizontalLayout {
+                spacing: 12px;
+                if root.graphics-restart : PrimaryButton { text: @tr("Restart now"); compact: true; clicked => { root.restart-app(); } }
+                VerticalLayout {
+                    alignment: center;
+                    Toggle {
+                        checked <=> root.graphics-software;
+                        toggled(v) => { root.graphics-changed(v); }
+                    }
+                }
+            }
+        }
+      }
     }
     Card {
         SettingRow {

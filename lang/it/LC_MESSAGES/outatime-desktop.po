@@ -851,3 +851,12 @@ msgstr "Dove appare"
 
 msgid "Which events"
 msgstr "Quali eventi"
+
+msgid "Appearance and startup"
+msgstr "Aspetto e avvio"
+
+msgid "Updates"
+msgstr "Aggiornamenti"
+
+msgid "Advanced"
+msgstr "Avanzate"
