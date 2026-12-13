@@ -85,9 +85,13 @@ export component AlertPopup inherits Window {
             reject
         }
     }
-    // Shrinks while the Dismiss confirmation waits, so the timeout is visible.
-    property <float> confirm-frac: root.confirm-dismiss ? 0 : 1;
-    animate confirm-frac { duration: root.confirm-dismiss ? 4s : 0s; easing: linear; }
+    // Milliseconds left of the Dismiss confirmation, drawn as a bar on the button.
+    property <int> confirm-left: 4000;
+    Timer {
+        interval: 50ms;
+        running: root.confirm-dismiss;
+        triggered => { root.confirm-left = Math.max(0, root.confirm-left - 50); }
+    }
 
     Rectangle {
         background: root.is-final ? Theme.accent.mix(Theme.bg, 0.1) : Theme.bg;
@@ -101,14 +105,6 @@ export component AlertPopup inherits Window {
         }
         if root.postpone-open : TouchArea {
             clicked => { root.postpone-open = false; }
-        }
-        if root.confirm-dismiss : Rectangle {
-            x: 24px * Zoom.factor;
-            y: parent.height - 12px * Zoom.factor;
-            width: (parent.width - 48px * Zoom.factor) * root.confirm-frac;
-            height: 3px * Zoom.factor;
-            border-radius: 2px * Zoom.factor;
-            background: Theme.accent;
         }
 
         VerticalLayout {
@@ -233,6 +229,8 @@ export component AlertPopup inherits Window {
 
             if root.has-link : PrimaryButton {
                 icon-kind: root.masked ? "" : root.link-kind;
+                keycap: "\u{21B5}";
+                keycap-active: root.armed;
                 text: root.masked ? @tr("Join meeting") : root.link-label;
                 fill: root.is-final ? Theme.accent : Theme.primary;
                 on-fill: root.is-final ? Theme.on-accent : Theme.on-primary;
@@ -243,6 +241,8 @@ export component AlertPopup inherits Window {
                 spacing: 8px * Zoom.factor;
                 if root.can-snooze : GhostButton {
                     icon: "snooze";
+                    keycap: "S";
+                    keycap-active: root.armed;
                     text: root.snooze-label;
                     clicked => { root.snooze(); }
                 }
@@ -302,12 +302,13 @@ export component AlertPopup inherits Window {
                         }
                     }
                 }
-                GhostButton { icon: "close"; text: @tr("Close"); clicked => { root.close-alert(); } }
+                GhostButton { icon: "close"; keycap: "Esc"; keycap-active: root.armed; text: @tr("Close"); clicked => { root.close-alert(); } }
                 // Two clicks: the first one asks for confirmation (and goes back after a few seconds).
                 GhostButton {
                     icon: root.confirm-dismiss ? "check" : "dismiss";
                     text: root.confirm-dismiss ? @tr("Confirm") : @tr("Dismiss");
                     tone: root.confirm-dismiss ? Theme.on-accent : Theme.accent;
+                    progress: root.confirm-dismiss ? root.confirm-left / 4000 : -1;
                     fill: root.confirm-dismiss ? Theme.accent : transparent;
                     edge: root.confirm-dismiss ? Theme.accent : Theme.border-strong;
                     clicked => {
@@ -315,6 +316,7 @@ export component AlertPopup inherits Window {
                             root.confirm-dismiss = false;
                             root.dismiss();
                         } else {
+                            root.confirm-left = 4000;
                             root.confirm-dismiss = true;
                         }
                     }

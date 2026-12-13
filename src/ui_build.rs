@@ -89,7 +89,7 @@ fn set_later(p: &TrayPopover, source: &dyn DaySource) {
     match later {
         Some(i) => {
             let v = source.view(i);
-            p.set_later_label(format!("{} {}", v.label, v.sub).into());
+            p.set_later_label(v.sub.into());
             p.set_later_offset(i as i32);
         }
         None => p.set_later_offset(-1),

@@ -146,6 +146,9 @@ export component PrimaryButton inherits Rectangle {
     in property <string> icon-kind;
     // Same height and type size as GhostButton, for rows that hold both.
     in property <bool> compact: false;
+    // Name of the keyboard shortcut, drawn as a small key cap; dimmed until `keycap-active`.
+    in property <string> keycap;
+    in property <bool> keycap-active: true;
     callback clicked();
     height: (root.compact ? 34px : 40px) * Zoom.factor;
     preferred-width: lay.preferred-width;
@@ -166,6 +169,27 @@ export component PrimaryButton inherits Rectangle {
             font-weight: 500;
             horizontal-alignment: center;
             vertical-alignment: center;
+        }
+        if root.keycap != "" : VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: kc-text.preferred-width + 10px * Zoom.factor;
+                height: 16px * Zoom.factor;
+                border-radius: 4px * Zoom.factor;
+                border-width: 1px * Zoom.factor;
+                border-color: root.on-fill.with-alpha(0.55);
+                opacity: root.keycap-active ? 1 : 0.5;
+                kc-text := Text {
+                    width: parent.width;
+                    height: parent.height;
+                    text: root.keycap;
+                    color: root.on-fill;
+                    font-size: 10px * Zoom.factor;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
         }
     }
     // Keyboard: Tab reaches it, Space or Enter presses it, a ring shows where the focus is.
@@ -233,6 +257,10 @@ export component GhostButton inherits Rectangle {
     in property <bool> enabled: true;
     in property <brush> fill: transparent;
     in property <color> edge: Theme.border-strong;
+    in property <string> keycap;
+    in property <bool> keycap-active: true;
+    // 0..1 draws a thin bar along the bottom edge that shrinks (a timeout); -1 for none.
+    in property <float> progress: -1;
     callback clicked();
     height: 34px * Zoom.factor;
     preferred-width: lay.preferred-width;
@@ -259,6 +287,35 @@ export component GhostButton inherits Rectangle {
             horizontal-alignment: center;
             vertical-alignment: center;
         }
+        if root.keycap != "" : VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: kc-text.preferred-width + 10px * Zoom.factor;
+                height: 16px * Zoom.factor;
+                border-radius: 4px * Zoom.factor;
+                border-width: 1px * Zoom.factor;
+                border-color: root.tone.with-alpha(0.55);
+                opacity: root.keycap-active ? 1 : 0.5;
+                kc-text := Text {
+                    width: parent.width;
+                    height: parent.height;
+                    text: root.keycap;
+                    color: root.tone;
+                    font-size: 10px * Zoom.factor;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+    if root.progress >= 0 : Rectangle {
+        x: 6px * Zoom.factor;
+        y: parent.height - 5px * Zoom.factor;
+        width: (parent.width - 12px * Zoom.factor) * root.progress;
+        height: 3px * Zoom.factor;
+        border-radius: 2px * Zoom.factor;
+        background: root.tone;
     }
     // Keyboard: Tab reaches it, Space or Enter presses it, a ring shows where the focus is.
     fs := FocusScope {
