@@ -34,6 +34,10 @@ pub trait DaySource: Send + Sync {
     fn busy(&self) -> Vec<bool> {
         Vec::new()
     }
+    /// Text for the footer about the freshness of the data, and whether it is a problem.
+    fn sync_status(&self) -> (String, bool) {
+        (String::new(), false)
+    }
 }
 
 pub type Source = Arc<dyn DaySource>;
@@ -70,6 +74,9 @@ pub fn render_popover(p: &TrayPopover, source: &dyn DaySource) {
     }
     p.set_events(ModelRc::new(VecModel::from(v.list.into_iter().map(|(e, _)| e).collect::<Vec<_>>())));
     set_later(p, source);
+    let (text, problem) = source.sync_status();
+    p.set_sync_text(text.into());
+    p.set_sync_problem(problem);
     if p.get_picker_open() {
         render_calendar(p, source);
     }

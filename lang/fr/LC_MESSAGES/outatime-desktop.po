@@ -830,3 +830,15 @@ msgstr "Nom (repris du calendrier)"
 
 msgid "Next: {}"
 msgstr "Prochain : {}"
+
+msgid "Sync problem, click to retry"
+msgstr "Problème de synchronisation, cliquez pour réessayer"
+
+msgid "Not synced yet"
+msgstr "Pas encore synchronisé"
+
+msgid "Updated just now"
+msgstr "Mis à jour à l'instant"
+
+msgid "Updated {} ago"
+msgstr "Mis à jour il y a {}"

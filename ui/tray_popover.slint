@@ -330,6 +330,10 @@ export component TrayPopover inherits Window {
     callback pick-day(int);
     callback go-today();
     callback close-popover();
+    // Freshness of the data; a click asks for a sync now.
+    in property <string> sync-text;
+    in property <bool> sync-problem: false;
+    callback sync-now();
     // Empty day: the closest later day with events (offset -1 when none is known).
     in property <string> later-label;
     in property <int> later-offset: -1;
@@ -650,13 +654,29 @@ export component TrayPopover inherits Window {
             }
             HorizontalLayout {
                 spacing: 8px;
-                Text {
-                    text: root.quiet-text;
-                    color: Theme.text-muted;
-                    font-size: 12px;
-                    vertical-alignment: center;
-                    overflow: elide;
+                VerticalLayout {
                     horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 2px;
+                    if root.sync-text != "" : Rectangle {
+                        height: 16px;
+                        Text {
+                            x: 0px;
+                            width: parent.width;
+                            text: root.sync-text;
+                            color: root.sync-problem ? Theme.danger : sync-ta.has-hover ? Theme.text : Theme.text-muted;
+                            font-size: 11px;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                        sync-ta := TouchArea { mouse-cursor: pointer; clicked => { root.sync-now(); } }
+                    }
+                    Text {
+                        text: root.quiet-text;
+                        color: Theme.text-muted;
+                        font-size: 12px;
+                        overflow: elide;
+                    }
                 }
                 if root.custom-size : FooterIcon {
                     glyph: "\u{E7A7}";

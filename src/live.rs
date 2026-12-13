@@ -91,6 +91,22 @@ pub fn fmt_countdown(start: i64, now: i64) -> String {
     }
 }
 
+/// The popover's sync line: how fresh the data is, or that something needs attention.
+/// Returns the text and whether it is a problem. Empty without accounts.
+pub fn sync_status(accounts: &[crate::model::Account], now: i64) -> (String, bool) {
+    if accounts.is_empty() {
+        return (String::new(), false);
+    }
+    if accounts.iter().any(|a| a.status == STATUS_REAUTH || a.last_error.is_some()) {
+        return (t!("Sync problem, click to retry"), true);
+    }
+    match accounts.iter().map(|a| a.last_sync).min().flatten() {
+        None => (t!("Not synced yet"), false),
+        Some(ts) if now - ts < 60 => (t!("Updated just now"), false),
+        Some(ts) => (t!("Updated {} ago", fmt_span(now - ts)), false),
+    }
+}
+
 /// [start, end) of the local day `offset` days from today, as unix seconds.
 fn day_bounds(offset: usize) -> (i64, i64) {
     let today = ZonedDateTime::now().date();
@@ -269,6 +285,11 @@ impl DaySource for LiveSource {
             Vec::new()
         });
         build_day_view(events, day, now)
+    }
+
+    fn sync_status(&self) -> (String, bool) {
+        let accounts = self.store.lock_recover().accounts().unwrap_or_default();
+        sync_status(&accounts, jiff::Timestamp::now().as_second())
     }
 
     fn busy(&self) -> Vec<bool> {
@@ -498,6 +519,21 @@ pub fn attach_settings(settings: &SettingsWindow, service: Rc<Service>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn account(last_sync: Option<i64>, last_error: Option<&str>) -> crate::model::Account {
+        crate::model::Account { id: 1, provider: "ics".into(), email: "x".into(), status: crate::model::STATUS_OK.into(), last_sync, last_error: last_error.map(String::from), label: None }
+    }
+
+    #[test]
+    fn sync_status_reports_freshness_and_problems() {
+        assert_eq!(sync_status(&[], 1000), (String::new(), false));
+        assert!(sync_status(&[account(Some(990), None)], 1000).0.len() > 3);
+        assert!(!sync_status(&[account(Some(990), None)], 1000).1);
+        assert!(sync_status(&[account(Some(990), Some("boom"))], 1000).1, "an error is a problem");
+        let two = [account(Some(990), None), account(Some(1000 - 7200), None)];
+        assert!(sync_status(&two, 1000).0.contains("2h"), "the oldest account counts");
+        assert!(!sync_status(&[account(None, None)], 1000).1);
+    }
 
     #[test]
     fn busy_days_mark_every_day_an_event_touches() {

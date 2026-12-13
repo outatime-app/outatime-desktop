@@ -10,7 +10,7 @@ use slint::ComponentHandle;
 
 use crate::cli::Cli;
 use crate::config::{self, Appearance, Config};
-use crate::store::Store;
+use crate::store::{LockExt, Store};
 use crate::alerts::Alerts;
 use crate::ui::{AlertPopup, SettingsWindow, Theme, TrayPopover};
 use crate::{autostart, i18n, links, live, logging, platform, prefs, renderer, support, sync, tray, ui_build, update_ui};
@@ -75,6 +75,15 @@ pub fn run(cli: &Cli) -> Exit {
 
     let service = Rc::new(sync::start(store.clone(), live::notifier(settings.as_weak(), popover.as_weak(), store.clone(), source.clone())));
     live::attach_settings(&settings, service.clone());
+    {
+        let (svc, store) = (service.clone(), store.clone());
+        popover.on_sync_now(move || {
+            let ids: Vec<i64> = store.lock_recover().accounts().unwrap_or_default().iter().map(|a| a.id).collect();
+            for id in ids {
+                svc.send(sync::Cmd::SyncAccount(id));
+            }
+        });
+    }
     live::refresh_settings(&settings, &store);
     settings.set_start_with_windows(config.start_with_windows);
     settings.set_tray_countdown(config.tray_countdown);
