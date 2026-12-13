@@ -73,7 +73,7 @@ fn with_details(mut item: EventItem) -> EventItem {
         guest("Luca Bianchi", 1, "yes"),
         guest("Marco Verdi", 3, "maybe"),
         guest("Sara Neri", 2, "no"),
-        guest("giulia@example.com", 0, "no reply"),
+        guest("giulia@example.com", 0, ""),
     ]));
     item.more_attendees = 3;
     item
