@@ -36,6 +36,17 @@ export struct CalendarItem {
     leads: [bool],
 }
 
+// One cell of the popover's month grid.
+export struct CalCell {
+    // Day of the month; 0 for the blanks around the month.
+    day: int,
+    // Days from today when selectable, -1 otherwise.
+    offset: int,
+    today: bool,
+    selected: bool,
+    busy: bool,
+}
+
 export struct AccountItem {
     id: int,
     email: string,

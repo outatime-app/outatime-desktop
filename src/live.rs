@@ -18,7 +18,7 @@ use crate::ui::{AccountItem, AttendeeItem, CalendarItem, EventItem, SettingsWind
 use crate::ui_build::{render_popover, DaySource, DayView, Source, Urls};
 
 /// How many days ahead the popover can scroll (matches the sync window).
-const DAYS_AHEAD: usize = 30;
+const DAYS_AHEAD: usize = 60;
 
 pub fn color_from_hex(hex: &str) -> Color {
     let h = hex.trim_start_matches('#');
@@ -270,6 +270,26 @@ impl DaySource for LiveSource {
         });
         build_day_view(events, day, now)
     }
+
+    fn busy(&self) -> Vec<bool> {
+        let bounds: Vec<(i64, i64)> = (0..DAYS_AHEAD).map(day_bounds).collect();
+        let events = self.store.lock_recover().events_between(bounds[0].0, bounds[DAYS_AHEAD - 1].1).unwrap_or_default();
+        busy_days(&bounds, events.iter().map(|e| (e.event.start, e.event.end)))
+    }
+}
+
+/// Which of the days (`[start, end)` bounds) hold at least one of the events (`(start, end)`).
+fn busy_days(bounds: &[(i64, i64)], events: impl Iterator<Item = (i64, i64)>) -> Vec<bool> {
+    let mut busy = vec![false; bounds.len()];
+    for (start, end) in events {
+        for (i, (day_start, day_end)) in bounds.iter().enumerate() {
+            // A zero-length event still belongs to the day it starts in.
+            if start < *day_end && end.max(start + 1) > *day_start {
+                busy[i] = true;
+            }
+        }
+    }
+    busy
 }
 
 /// Rebuild the account and calendar lists from the cache.
@@ -478,6 +498,15 @@ pub fn attach_settings(settings: &SettingsWindow, service: Rc<Service>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn busy_days_mark_every_day_an_event_touches() {
+        let day = 86_400;
+        let bounds: Vec<(i64, i64)> = (0..4).map(|i| (i * day, (i + 1) * day)).collect();
+        let busy = busy_days(&bounds, [(day + 10, day + 20), (2 * day - 5, 3 * day + 5)].into_iter());
+        assert_eq!(busy, [false, true, true, true]);
+        assert_eq!(busy_days(&bounds, [(0, 0)].into_iter()), [true, false, false, false], "zero length");
+    }
 
     #[test]
     fn notes_lose_markup_and_keep_line_breaks() {

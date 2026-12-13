@@ -134,6 +134,24 @@ fn short_date_in(code: &str, d: jiff::civil::Date) -> String {
     format!("{} {} {}", n.days_short[weekday_index(d)], d.day(), n.months_short[short_month_index(d)])
 }
 
+/// "Dec 2026", "dic 2026"
+pub fn month_year(d: jiff::civil::Date) -> String {
+    format!("{} {}", names_for(current()).months_short[short_month_index(d)], d.year())
+}
+
+/// Two-letter column headers of a month grid, Monday first: "Mo", "Tu"..., "Lu", "Ma"...
+pub fn weekday_initials() -> Vec<String> {
+    names_for(current())
+        .days_short
+        .iter()
+        .map(|d| {
+            let mut chars = d.chars();
+            let first: String = chars.next().into_iter().flat_map(char::to_uppercase).collect();
+            first + &chars.take(1).collect::<String>()
+        })
+        .collect()
+}
+
 /// Entries of the language selector: "System default" first, then each language in its own name.
 pub fn options() -> Vec<String> {
     std::iter::once(tr("System default")).chain(LANGS.iter().map(|(_, name)| name.to_string())).collect()

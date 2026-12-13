@@ -114,6 +114,10 @@ impl DaySource for DemoSource {
         DAYS.len()
     }
 
+    fn busy(&self) -> Vec<bool> {
+        (0..DAYS.len()).map(|d| !events_for(d).is_empty()).collect()
+    }
+
     fn view(&self, day: usize) -> DayView {
         let day = day.min(DAYS.len() - 1);
         let mut list = events_for(day);

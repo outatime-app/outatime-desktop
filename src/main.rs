@@ -3,6 +3,7 @@
 mod alerts;
 mod app;
 mod brand;
+mod calendar;
 mod autostart;
 mod cleanup;
 mod cli;

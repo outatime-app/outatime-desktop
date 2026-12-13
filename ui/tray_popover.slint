@@ -1,5 +1,5 @@
 import { Theme } from "theme.slint";
-import { PrimaryButton, Divider, Dot, EventItem, EyeButton, FooterIcon, ResizeZone, LinkLogo } from "widgets.slint";
+import { PrimaryButton, Divider, Dot, EventItem, CalCell, EyeButton, FooterIcon, ResizeZone, LinkLogo } from "widgets.slint";
 
 export { AttendeeItem } from "widgets.slint";
 
@@ -24,6 +24,75 @@ component NavButton inherits Rectangle {
     ta := TouchArea {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
+    }
+}
+
+// Back to today: shown while another day is on screen.
+component TodayButton inherits Rectangle {
+    callback clicked();
+    height: 32px;
+    preferred-width: lbl.preferred-width + 24px;
+    max-width: lbl.preferred-width + 24px;
+    horizontal-stretch: 0;
+    border-radius: 6px;
+    background: ta.pressed ? Theme.surface-2 : ta.has-hover ? Theme.surface : transparent;
+    border-width: 1px;
+    border-color: Theme.border-strong;
+    lbl := Text {
+        x: 12px;
+        width: parent.width - 24px;
+        height: parent.height;
+        horizontal-alignment: center;
+        text: @tr("Today");
+        color: Theme.text;
+        font-size: 13px;
+        vertical-alignment: center;
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// One day of the month grid.
+component DayCell inherits Rectangle {
+    in property <CalCell> cell;
+    callback pick(int);
+    horizontal-stretch: 1;
+    height: 36px;
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: 2px;
+        width: 32px;
+        height: 32px;
+        border-radius: 16px;
+        background: root.cell.selected ? Theme.primary : (ta.has-hover && root.cell.offset >= 0 ? Theme.surface-2 : transparent);
+        border-width: root.cell.today && !root.cell.selected ? 1px : 0px;
+        border-color: Theme.accent;
+        Text {
+            width: parent.width;
+            height: parent.height;
+            text: root.cell.day == 0 ? "" : "\{root.cell.day}";
+            color: root.cell.selected ? Theme.on-primary : (root.cell.offset < 0 ? Theme.text-muted.with-alpha(0.45) : Theme.text);
+            font-size: 13px;
+            font-weight: root.cell.today ? 600 : 400;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        // Dot under the number: the day has events.
+        if root.cell.busy : Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: parent.height - 7px;
+            width: 4px;
+            height: 4px;
+            border-radius: 2px;
+            background: root.cell.selected ? Theme.on-primary : Theme.accent;
+        }
+    }
+    ta := TouchArea {
+        enabled: root.cell.offset >= 0;
+        mouse-cursor: root.cell.offset >= 0 ? pointer : default;
+        clicked => { root.pick(root.cell.offset); }
     }
 }
 
@@ -246,6 +315,20 @@ export component TrayPopover inherits Window {
     in-out property <bool> revealed: false;
     property <bool> masked: root.privacy && !root.revealed;
 
+    // Day picker: a month grid that replaces the day's events while it is open.
+    in property <[CalCell]> cells;
+    in property <[string]> weekdays;
+    in property <string> month-label;
+    in property <bool> can-prev-month;
+    in property <bool> can-next-month;
+    in-out property <bool> picker-open: false;
+    // Months from the current one; Rust keeps it in range.
+    in-out property <int> month-shift: 0;
+    callback toggle-picker();
+    callback month-prev();
+    callback month-next();
+    callback pick-day(int);
+    callback go-today();
     callback prev-day();
     callback next-day();
     callback join();
@@ -281,25 +364,42 @@ export component TrayPopover inherits Window {
             spacing: 14px;
 
             HorizontalLayout {
-                NavButton { glyph: "‹"; clicked => { root.prev-day(); } }
-                VerticalLayout {
+                spacing: 6px;
+                NavButton { glyph: "‹"; height: 42px; clicked => { root.prev-day(); } }
+                // The title opens the day picker.
+                Rectangle {
                     horizontal-stretch: 1;
-                    alignment: center;
-                    Text {
-                        text: root.day-label;
-                        color: Theme.text;
-                        font-size: 16px;
-                        font-weight: 500;
-                        horizontal-alignment: center;
+                    preferred-height: 42px;
+                    border-radius: 8px;
+                    background: title-ta.has-hover ? Theme.surface-2 : transparent;
+                    title-lay := VerticalLayout {
+                        alignment: center;
+                        Text {
+                            text: root.day-label;
+                            color: Theme.text;
+                            font-size: 16px;
+                            font-weight: 500;
+                            horizontal-alignment: center;
+                        }
+                        HorizontalLayout {
+                            alignment: center;
+                            spacing: 8px;
+                            Text {
+                                text: root.day-sub;
+                                color: Theme.text-muted;
+                                font-size: 12px;
+                                vertical-alignment: center;
+                            }
+                            Chevron { open: root.picker-open; hot: title-ta.has-hover; background: transparent; width: 16px; height: 16px; }
+                        }
                     }
-                    Text {
-                        text: root.day-sub;
-                        color: Theme.text-muted;
-                        font-size: 12px;
-                        horizontal-alignment: center;
+                    title-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.toggle-picker(); }
                     }
                 }
-                NavButton { glyph: "›"; clicked => { root.next-day(); } }
+                if root.day-index != 0 : TodayButton { height: 42px; clicked => { root.go-today(); } }
+                NavButton { glyph: "›"; height: 42px; clicked => { root.next-day(); } }
             }
 
             // The part between the day header and the footer scrolls, so opened details never push
@@ -314,7 +414,57 @@ export component TrayPopover inherits Window {
                     width: parent.width - 10px;
                     alignment: start;
                     spacing: 14px;
-            if root.has-next : Rectangle {
+            if root.picker-open : Rectangle {
+                background: Theme.surface;
+                border-radius: 10px;
+                border-width: 1px;
+                border-color: Theme.border;
+                preferred-height: picker-lay.preferred-height;
+                picker-lay := VerticalLayout {
+                    padding: 12px;
+                    spacing: 6px;
+                    HorizontalLayout {
+                        spacing: 6px;
+                        NavButton {
+                            glyph: "‹";
+                            opacity: root.can-prev-month ? 1 : 0.3;
+                            clicked => { if (root.can-prev-month) { root.month-prev(); } }
+                        }
+                        Text {
+                            horizontal-stretch: 1;
+                            text: root.month-label;
+                            color: Theme.text;
+                            font-size: 14px;
+                            font-weight: 500;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        NavButton {
+                            glyph: "›";
+                            opacity: root.can-next-month ? 1 : 0.3;
+                            clicked => { if (root.can-next-month) { root.month-next(); } }
+                        }
+                    }
+                    HorizontalLayout {
+                        for w in root.weekdays : Text {
+                            horizontal-stretch: 1;
+                            text: w;
+                            color: Theme.text-muted;
+                            font-size: 11px;
+                            font-weight: 600;
+                            horizontal-alignment: center;
+                        }
+                    }
+                    for r in 6 : HorizontalLayout {
+                        for c in 7 : DayCell {
+                            cell: root.cells[r * 7 + c];
+                            pick(offset) => { root.pick-day(offset); }
+                        }
+                    }
+                }
+            }
+
+            if root.has-next && !root.picker-open : Rectangle {
                 background: Theme.surface;
                 border-radius: 10px;
                 border-width: 1px;
@@ -388,13 +538,13 @@ export component TrayPopover inherits Window {
                 }
             }
 
-            Text {
+            if !root.picker-open : Text {
                 text: root.has-next ? @tr("Later today") : @tr("Schedule");
                 color: Theme.text-muted;
                 font-size: 12px;
             }
 
-            VerticalLayout {
+            if !root.picker-open : VerticalLayout {
                 spacing: 2px;
                 for ev[i] in root.events : VerticalLayout {
                     spacing: 2px;

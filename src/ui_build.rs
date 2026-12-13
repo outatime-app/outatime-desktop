@@ -5,7 +5,7 @@ use std::sync::Arc;
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 use crate::platform;
-use crate::ui::{AlertPopup, EventItem, SettingsWindow, TrayPopover};
+use crate::ui::{AlertPopup, CalCell, EventItem, SettingsWindow, TrayPopover};
 
 /// Where a row in the popover leads.
 #[derive(Debug, Clone, Default)]
@@ -29,6 +29,11 @@ pub struct DayView {
 pub trait DaySource: Send + Sync {
     fn days(&self) -> usize;
     fn view(&self, day: usize) -> DayView;
+    /// For each day from today (`days()` of them), whether it has events; shown as a dot in the
+    /// day picker. Empty when unknown.
+    fn busy(&self) -> Vec<bool> {
+        Vec::new()
+    }
 }
 
 pub type Source = Arc<dyn DaySource>;
@@ -64,6 +69,35 @@ pub fn render_popover(p: &TrayPopover, source: &dyn DaySource) {
         p.set_next_in(next_in.into());
     }
     p.set_events(ModelRc::new(VecModel::from(v.list.into_iter().map(|(e, _)| e).collect::<Vec<_>>())));
+    if p.get_picker_open() {
+        render_calendar(p, source);
+    }
+}
+
+/// Fill the month grid of the day picker for the month it is showing.
+fn render_calendar(p: &TrayPopover, source: &dyn DaySource) {
+    let today = jiff::ZonedDateTime::now().date();
+    let month = crate::calendar::month_grid(today, p.get_month_shift(), current_day(p, source), source.days(), &source.busy());
+    let cells: Vec<CalCell> = month
+        .cells
+        .iter()
+        .map(|c| CalCell { day: c.day, offset: c.offset, today: c.today, selected: c.selected, busy: c.busy })
+        .collect();
+    p.set_cells(ModelRc::new(VecModel::from(cells)));
+    p.set_month_label(month.label.into());
+    p.set_can_prev_month(month.can_prev);
+    p.set_can_next_month(month.can_next);
+    let weekdays: Vec<slint::SharedString> = crate::i18n::weekday_initials().into_iter().map(Into::into).collect();
+    p.set_weekdays(ModelRc::new(VecModel::from(weekdays)));
+}
+
+/// Show another day and close the picker.
+fn show_day(p: &TrayPopover, source: &dyn DaySource, day: usize) {
+    p.set_day_index(day.min(source.days().saturating_sub(1)) as i32);
+    p.set_picker_open(false);
+    p.set_expanded(-1);
+    p.set_next_expanded(false);
+    render_popover(p, source);
 }
 
 pub fn build_popover(settings: &SettingsWindow, start_day: usize, source: Source) -> TrayPopover {
@@ -76,15 +110,53 @@ pub fn build_popover(settings: &SettingsWindow, start_day: usize, source: Source
         move || {
             if let Some(p) = weak.upgrade() {
                 let d = (current_day(&p, source.as_ref()) as i32 + delta).clamp(0, source.days() as i32 - 1);
-                p.set_day_index(d);
-                p.set_expanded(-1);
-                p.set_next_expanded(false);
-                render_popover(&p, source.as_ref());
+                show_day(&p, source.as_ref(), d as usize);
             }
         }
     };
     popover.on_next_day(step(1));
     popover.on_prev_day(step(-1));
+    {
+        let (weak, source) = (popover.as_weak(), source.clone());
+        popover.on_go_today(move || {
+            if let Some(p) = weak.upgrade() {
+                p.set_month_shift(0);
+                show_day(&p, source.as_ref(), 0);
+            }
+        });
+    }
+    {
+        let (weak, source) = (popover.as_weak(), source.clone());
+        popover.on_pick_day(move |offset| {
+            if let Some(p) = weak.upgrade() {
+                if offset >= 0 {
+                    show_day(&p, source.as_ref(), offset as usize);
+                }
+            }
+        });
+    }
+    {
+        // Opening the picker starts on the month of the day being shown.
+        let (weak, source) = (popover.as_weak(), source.clone());
+        popover.on_toggle_picker(move || {
+            if let Some(p) = weak.upgrade() {
+                if !p.get_picker_open() {
+                    p.set_month_shift(crate::calendar::month_shift_of(jiff::ZonedDateTime::now().date(), current_day(&p, source.as_ref())));
+                }
+                p.set_picker_open(!p.get_picker_open());
+                render_popover(&p, source.as_ref());
+            }
+        });
+    }
+    for (delta, register) in [(-1, TrayPopover::on_month_prev as fn(&TrayPopover, _)), (1, TrayPopover::on_month_next as fn(&TrayPopover, _))] {
+        let (weak, source) = (popover.as_weak(), source.clone());
+        register(&popover, move || {
+            if let Some(p) = weak.upgrade() {
+                p.set_month_shift((p.get_month_shift() + delta).max(0));
+                render_popover(&p, source.as_ref());
+            }
+        });
+    }
 
     {
         let (weak, source) = (popover.as_weak(), source.clone());
