@@ -48,6 +48,8 @@ component SearchBox inherits Rectangle {
     in property <string> placeholder;
     callback edited();
     callback accepted();
+    out property <bool> focused: input.has-focus;
+    public function focus-input() { input.focus(); }
     height: 36px;
     border-radius: 6px;
     background: Theme.bg;
@@ -1391,6 +1393,17 @@ export component SettingsWindow inherits Window {
     callback dark-changed(bool);
     changed dark-now => { root.dark-changed(root.dark-now); }
 
+    // Ctrl+F focuses the search box from anywhere in the window.
+    keys := FocusScope {
+        width: 100%;
+        height: 100%;
+        capture-key-pressed(e) => {
+            if (e.modifiers.control && (e.text == "f" || e.text == "F" || e.text == "\u{6}")) {
+                search-box.focus-input();
+                return accept;
+            }
+            reject
+        }
     HorizontalLayout {
         Rectangle {
             width: 210px;
@@ -1413,14 +1426,7 @@ export component SettingsWindow inherits Window {
                         vertical-alignment: center;
                     }
                 }
-                Rectangle { height: 14px; }
-                search-box := SearchBox {
-                    value <=> root.search-text;
-                    placeholder: @tr("Search settings");
-                    edited => { root.search-edited(root.search-text); }
-                    accepted => { if (root.search-hits.length > 0) { root.choose(root.search-hits[0]); } }
-                }
-                Rectangle { height: 8px; }
+                Rectangle { height: 22px; }
                 NavItem { label: @tr("Accounts"); active: root.page == 0; clicked => { root.page = 0; } }
                 NavItem { label: @tr("Calendars"); active: root.page == 1; clicked => { root.page = 1; } }
                 NavItem { label: @tr("Alerts"); active: root.page == 2; clicked => { root.page = 2; } }
@@ -1433,8 +1439,8 @@ export component SettingsWindow inherits Window {
         Rectangle {
             horizontal-stretch: 1;
             Rectangle {
-                x: parent.width - self.width - 20px;
-                y: 14px;
+                x: search-box.x - (root.width - parent.width) - self.width - 12px;
+                y: 20px;
                 width: saved-text.preferred-width + 20px;
                 height: 24px;
                 border-radius: 12px;
@@ -1637,12 +1643,26 @@ export component SettingsWindow inherits Window {
         }
     }
 
+    }
+
+    // Search: top right of every page. It widens while it has the focus.
+    search-box := SearchBox {
+        width: self.focused || root.search-text != "" ? 300px : 220px;
+        animate width { duration: 150ms; easing: ease-out; }
+        x: root.width - self.width - 20px;
+        y: 14px;
+        value <=> root.search-text;
+        placeholder: @tr("Search settings") + "  (Ctrl+F)";
+        edited => { root.search-edited(root.search-text); }
+        accepted => { if (root.search-hits.length > 0) { root.choose(root.search-hits[0]); } }
+    }
+
     // Results of the search: a panel under the box, over everything else. Click outside closes it.
     if root.search-text != "" : TouchArea {
         clicked => { root.search-text = ""; }
     }
     if root.search-text != "" : Rectangle {
-        x: search-box.absolute-position.x;
+        x: search-box.absolute-position.x + search-box.width - self.width;
         y: search-box.absolute-position.y + search-box.height + 6px;
         width: 330px;
         background: Theme.bg;
