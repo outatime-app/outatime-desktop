@@ -114,7 +114,7 @@ component DayCell inherits Rectangle {
         y: 2px;
         width: 32px;
         height: 32px;
-        border-radius: 16px;
+        border-radius: 6px;
         background: root.cell.selected ? Theme.primary : (ta.has-hover && root.cell.offset >= 0 ? Theme.surface-2 : transparent);
         border-width: root.cell.today && !root.cell.selected ? 1px : 0px;
         border-color: Theme.accent;
