@@ -329,6 +329,7 @@ export component TrayPopover inherits Window {
     callback month-next();
     callback pick-day(int);
     callback go-today();
+    callback close-popover();
     callback prev-day();
     callback next-day();
     callback join();
@@ -351,6 +352,33 @@ export component TrayPopover inherits Window {
 
     pure function join-label(link: string) -> string {
         link == "Meet" ? @tr("Join Google Meet") : (link == "" ? "" : @tr("Join {}", link))
+    }
+
+    // Keyboard: arrows change day (month while the picker is open), T goes to today, Esc closes
+    // the picker first and the popover after.
+    forward-focus: keys;
+    keys := FocusScope {
+        width: 0px;
+        height: 0px;
+        key-pressed(e) => {
+            if (e.text == Key.LeftArrow) {
+                if (root.picker-open) { if (root.can-prev-month) { root.month-prev(); } } else { root.prev-day(); }
+                return accept;
+            }
+            if (e.text == Key.RightArrow) {
+                if (root.picker-open) { if (root.can-next-month) { root.month-next(); } } else { root.next-day(); }
+                return accept;
+            }
+            if (e.text == "t" || e.text == "T") {
+                root.go-today();
+                return accept;
+            }
+            if (e.text == Key.Escape) {
+                if (root.picker-open) { root.toggle-picker(); } else { root.close-popover(); }
+                return accept;
+            }
+            reject
+        }
     }
 
     Rectangle {

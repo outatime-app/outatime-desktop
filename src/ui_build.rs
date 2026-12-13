@@ -148,6 +148,14 @@ pub fn build_popover(settings: &SettingsWindow, start_day: usize, source: Source
             }
         });
     }
+    {
+        let weak = popover.as_weak();
+        popover.on_close_popover(move || {
+            if let Some(p) = weak.upgrade() {
+                p.hide().ok();
+            }
+        });
+    }
     for (delta, register) in [(-1, TrayPopover::on_month_prev as fn(&TrayPopover, _)), (1, TrayPopover::on_month_next as fn(&TrayPopover, _))] {
         let (weak, source) = (popover.as_weak(), source.clone());
         register(&popover, move || {
