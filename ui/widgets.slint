@@ -281,6 +281,7 @@ export component GhostButton inherits Rectangle {
     border-radius: 6px * Zoom.factor;
     border-width: 1px * Zoom.factor;
     border-color: root.edge;
+    clip: true;
     background: root.fill != transparent ? root.fill : !root.enabled ? transparent : ta.pressed ? Theme.surface-2 : ta.has-hover ? Theme.surface : transparent;
     opacity: root.enabled ? 1 : 0.55;
     animate background { duration: Motion.quick; }
@@ -322,12 +323,12 @@ export component GhostButton inherits Rectangle {
             }
         }
     }
+    // Runs the full width of the button; the rounded corners of the button trim its ends.
     if root.progress >= 0 : Rectangle {
-        x: 6px * Zoom.factor;
-        y: parent.height - 5px * Zoom.factor;
-        width: (parent.width - 12px * Zoom.factor) * root.progress;
+        x: 0px;
+        y: parent.height - 3px * Zoom.factor;
+        width: parent.width * root.progress;
         height: 3px * Zoom.factor;
-        border-radius: 2px * Zoom.factor;
         background: root.tone;
     }
     // Keyboard: Tab reaches it, Space or Enter presses it, a ring shows where the focus is.

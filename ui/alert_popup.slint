@@ -15,7 +15,7 @@ export component AlertPopup inherits Window {
     in property <string> account: "matteo@example.com";
     in property <string> link-label: "Join Google Meet";
     in property <string> link-kind: "Meet";
-    property <bool> confirm-dismiss: false;
+    in-out property <bool> confirm-dismiss: false;
     Timer {
         interval: 4s;
         running: root.confirm-dismiss;
@@ -229,7 +229,7 @@ export component AlertPopup inherits Window {
 
             if root.has-link : PrimaryButton {
                 icon-kind: root.masked ? "" : root.link-kind;
-                keycap: "\u{21B5}";
+                keycap: "Enter";
                 keycap-active: root.armed;
                 text: root.masked ? @tr("Join meeting") : root.link-label;
                 fill: root.is-final ? Theme.accent : Theme.primary;
