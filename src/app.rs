@@ -10,9 +10,9 @@ use slint::ComponentHandle;
 
 use crate::cli::Cli;
 use crate::config::{self, Appearance, Config};
-use crate::store::Store;
+use crate::store::{LockExt, Store};
 use crate::alerts::Alerts;
-use crate::ui::{AlertPopup, SettingsWindow, Theme, TrayPopover};
+use crate::ui::{AlertPopup, Motion, SettingsWindow, Theme, TrayPopover};
 use crate::{autostart, i18n, links, live, logging, platform, prefs, renderer, support, sync, tray, ui_build, update_ui};
 
 fn apply_theme(settings: &SettingsWindow, popover: &TrayPopover, mode: i32) {
@@ -75,6 +75,15 @@ pub fn run(cli: &Cli) -> Exit {
 
     let service = Rc::new(sync::start(store.clone(), live::notifier(settings.as_weak(), popover.as_weak(), store.clone(), source.clone())));
     live::attach_settings(&settings, service.clone());
+    {
+        let (svc, store) = (service.clone(), store.clone());
+        popover.on_sync_now(move || {
+            let ids: Vec<i64> = store.lock_recover().accounts().unwrap_or_default().iter().map(|a| a.id).collect();
+            for id in ids {
+                svc.send(sync::Cmd::SyncAccount(id));
+            }
+        });
+    }
     live::refresh_settings(&settings, &store);
     settings.set_start_with_windows(config.start_with_windows);
     settings.set_tray_countdown(config.tray_countdown);
@@ -94,6 +103,11 @@ pub fn run(cli: &Cli) -> Exit {
     }
     settings.on_restart_app(renderer::request_restart);
     popover.set_privacy(config.privacy_mode);
+    // Windows with its own animations off starts Outatime calm too.
+    let calm = config.reduce_motion || platform::system_reduces_motion();
+    settings.set_reduce_motion(calm);
+    settings.global::<Motion>().set_reduced(calm);
+    popover.global::<Motion>().set_reduced(calm);
     apply_theme(&settings, &popover, config.appearance.to_mode());
 
     // Autostart passes --minimized: tray only. A normal launch (exe, shortcut) opens Settings.
@@ -162,6 +176,7 @@ pub fn run(cli: &Cli) -> Exit {
             s.set_start_with_windows(d.start_with_windows);
             s.set_tray_countdown(d.tray_countdown);
             s.set_privacy_mode(d.privacy_mode);
+            s.set_reduce_motion(d.reduce_motion);
             s.set_auto_update(d.check_updates);
             s.set_support_reminders(d.support_reminders);
             s.invoke_language_changed(i18n::index_of(&d.language));
@@ -194,6 +209,7 @@ pub fn run(cli: &Cli) -> Exit {
         })
     };
     alerts.popup().global::<Theme>().set_mode(config.borrow().appearance.to_mode());
+    alerts.popup().global::<Motion>().set_reduced(settings.get_reduce_motion());
     alerts.tick();
     {
         let alerts = alerts.clone();
@@ -213,10 +229,16 @@ pub fn run(cli: &Cli) -> Exit {
         });
     }
     {
-        let settings_weak = settings.as_weak();
-        let (config, set_privacy) = (config.clone(), set_privacy.clone());
+        let (settings_weak, popover_weak) = (settings.as_weak(), popover.as_weak());
+        let (config, set_privacy, alerts) = (config.clone(), set_privacy.clone(), alerts.clone());
         settings.on_general_changed(move || {
             let Some(s) = settings_weak.upgrade() else { return };
+            let reduced = s.get_reduce_motion();
+            s.global::<Motion>().set_reduced(reduced);
+            alerts.popup().global::<Motion>().set_reduced(reduced);
+            if let Some(p) = popover_weak.upgrade() {
+                p.global::<Motion>().set_reduced(reduced);
+            }
             if s.get_privacy_mode() != config.borrow().privacy_mode {
                 set_privacy(s.get_privacy_mode());
             }
@@ -231,6 +253,7 @@ pub fn run(cli: &Cli) -> Exit {
             }
             cfg.start_with_windows = wanted;
             cfg.tray_countdown = s.get_tray_countdown();
+            cfg.reduce_motion = reduced;
             cfg.check_updates = s.get_auto_update();
             cfg.support_reminders = s.get_support_reminders();
             cfg.save();

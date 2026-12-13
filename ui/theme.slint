@@ -15,12 +15,14 @@ export global Theme {
     // text
     out property <color> text: dark ? #efece4 : #1d1c19;
     out property <color> text-dim: dark ? #bdb8ab : #4a473f;
-    out property <color> text-muted: dark ? #8d8879 : #7a766b;
+    out property <color> text-muted: dark ? #a09b8b : #6b675c;
 
     // primary action (ink) and the single accent, used only for urgency
     out property <color> primary: dark ? #efece4 : #1d1c19;
     out property <color> on-primary: dark ? #1a1917 : #fbfaf7;
     out property <color> accent: dark ? #ff8a3c : #d95f06;
+    // The accent as text: darker in light mode so small text keeps 4.5:1 against the surfaces.
+    out property <color> accent-text: dark ? #ff8a3c : #b34b00;
     out property <color> on-accent: #ffffff;
     out property <color> selected: text.with-alpha(0.08);
     out property <color> success: dark ? #6fb383 : #3f7d4e;
@@ -30,6 +32,15 @@ export global Theme {
 /// Scale of the alert popup (Settings: Normal / Large / Huge / Random). Every length in the popup
 /// and in the widgets it uses is multiplied by it, so text stays sharp (unlike a render transform).
 /// Each window has its own copy; everything else leaves it at 1.
+/// Animation lengths. "Reduce animations" (Settings) sets `reduced`, which turns every transition into
+/// an instant change; each window has its own copy of this.
+export global Motion {
+    in-out property <bool> reduced: false;
+    out property <duration> quick: reduced ? 0ms : 120ms;
+    out property <duration> normal: reduced ? 0ms : 200ms;
+    out property <duration> glow: reduced ? 0ms : 1s;
+}
+
 export global Zoom {
     in-out property <float> factor: 1.0;
 }

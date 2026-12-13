@@ -15,9 +15,6 @@ msgstr "<1 Min."
 msgid "Accounts"
 msgstr "Konten"
 
-msgid "Add Google account"
-msgstr "Google-Konto hinzufügen"
-
 msgid "Alerts"
 msgstr "Erinnerungen"
 
@@ -164,9 +161,6 @@ msgstr "Minuten ab dem Klick. Optionen, die nach dem Termin enden, verschwinden.
 
 msgid "Mon"
 msgstr "Mo"
-
-msgid "More providers (Outlook and others) are planned."
-msgstr "Weitere Anbieter (Outlook und andere) sind geplant."
 
 msgid "Mute alerts for 1 hour"
 msgstr "Erinnerungen 1 Stunde stummschalten"
@@ -489,8 +483,8 @@ msgstr "Browser kann nicht geöffnet werden: {}"
 msgid "Access was denied"
 msgstr "Zugriff wurde verweigert"
 
-msgid "Google returned: {}"
-msgstr "Google meldete: {}"
+msgid "{} returned: {}"
+msgstr "{} antwortete: {}"
 
 msgid "Sign-in timed out"
 msgstr "Zeitüberschreitung bei der Anmeldung"
@@ -590,9 +584,6 @@ msgstr "Termindetails ausblenden"
 
 msgid "Show event details"
 msgstr "Termindetails anzeigen"
-
-msgid "Add account"
-msgstr "Konto hinzufügen"
 
 msgid "Syncing…"
 msgstr "Synchronisiere…"
@@ -696,9 +687,6 @@ msgstr "keine Erinnerungen"
 msgid "No calendar connected yet"
 msgstr "Noch kein Kalender verbunden"
 
-msgid "Add a Google account to get an alert before every event, with a Join button when there is a link."
-msgstr "Füge ein Google-Konto hinzu, um vor jedem Termin eine Erinnerung zu erhalten, mit einer Beitreten-Schaltfläche, wenn es einen Link gibt."
-
 msgid "Outatime has alerted you {} times"
 msgstr "Outatime hat dich {} Mal erinnert"
 
@@ -770,3 +758,123 @@ msgstr "Deutlich weniger RAM, aber die CPU übernimmt mehr Zeichenarbeit und Ani
 
 msgid "Restart now"
 msgstr "Jetzt neu starten"
+
+msgid "Add"
+msgstr "Hinzufügen"
+
+msgid "Add a calendar to get an alert before every event, with a Join button when there is a link."
+msgstr "Füge einen Kalender hinzu, um vor jedem Termin eine Erinnerung zu erhalten, mit einer Beitreten-Schaltfläche, wenn es einen Link gibt."
+
+msgid "Add an ICS calendar"
+msgstr "ICS-Kalender hinzufügen"
+
+msgid "Add calendar"
+msgstr "Kalender hinzufügen"
+
+msgid "Calendar address"
+msgstr "Kalenderadresse"
+
+msgid "Cannot download the calendar: {}"
+msgstr "Der Kalender konnte nicht heruntergeladen werden: {}"
+
+msgid "Checking the calendar…"
+msgstr "Kalender wird geprüft…"
+
+msgid "Enter a valid calendar address (https:// or webcal://)."
+msgstr "Gib eine gültige Kalenderadresse ein (https:// oder webcal://)."
+
+msgid "ICS calendar (web address)"
+msgstr "ICS-Kalender (Webadresse)"
+
+msgid "Paste the address of a calendar published as an .ics file (https:// or webcal://). Most calendar services can publish one. The address is kept in the Windows Credential Manager."
+msgstr "Füge die Adresse eines als .ics-Datei veröffentlichten Kalenders ein (https:// oder webcal://). Die meisten Kalenderdienste können einen veröffentlichen. Die Adresse wird in der Windows-Anmeldeinformationsverwaltung gespeichert."
+
+msgid "The address does not point to a calendar file (.ics)."
+msgstr "Die Adresse verweist nicht auf eine Kalenderdatei (.ics)."
+
+msgid "The calendar address is missing. Remove this calendar and add it again."
+msgstr "Die Kalenderadresse fehlt. Entferne diesen Kalender und füge ihn erneut hinzu."
+
+msgid "The calendar is too large."
+msgstr "Der Kalender ist zu groß."
+
+msgid "The server answered with HTTP {}."
+msgstr "Der Server antwortete mit HTTP {}."
+
+msgid "This account type is added with a sign-in."
+msgstr "Dieser Kontotyp wird per Anmeldung hinzugefügt."
+
+msgid "This account type is added with an address."
+msgstr "Dieser Kalendertyp wird mit einer Adresse hinzugefügt."
+
+msgid "No calendars yet"
+msgstr "Noch keine Kalender"
+
+msgid "Connect an account in Accounts and its calendars will show up here, ready to be switched on or off."
+msgstr "Verbinde ein Konto unter Konten und seine Kalender erscheinen hier, bereit zum Ein- oder Ausschalten."
+
+msgid "Go to Accounts"
+msgstr "Zu Konten"
+
+msgid "Remove this account and its calendars?"
+msgstr "Dieses Konto und seine Kalender entfernen?"
+
+msgid "Yes, remove"
+msgstr "Ja, entfernen"
+
+msgid "The name needs at least 3 characters."
+msgstr "Der Name muss mindestens 3 Zeichen lang sein."
+
+msgid "Name (filled in from the calendar)"
+msgstr "Name (aus dem Kalender übernommen)"
+
+msgid "Next: {}"
+msgstr "Nächster: {}"
+
+msgid "Sync problem, click to retry"
+msgstr "Synchronisierungsproblem, zum Wiederholen klicken"
+
+msgid "Not synced yet"
+msgstr "Noch nicht synchronisiert"
+
+msgid "Updated just now"
+msgstr "Gerade aktualisiert"
+
+msgid "Updated {} ago"
+msgstr "Vor {} aktualisiert"
+
+msgid "Timing"
+msgstr "Zeitpunkte"
+
+msgid "Where it appears"
+msgstr "Wo er erscheint"
+
+msgid "Which events"
+msgstr "Welche Termine"
+
+msgid "Appearance and startup"
+msgstr "Darstellung und Start"
+
+msgid "Updates"
+msgstr "Updates"
+
+msgid "Advanced"
+msgstr "Erweitert"
+
+msgid "Saved"
+msgstr "Gespeichert"
+
+msgid "+{} waiting"
+msgstr "+{} wartend"
+
+msgid "Search settings"
+msgstr "Einstellungen suchen"
+
+msgid "No match"
+msgstr "Keine Treffer"
+
+msgid "Reduce animations"
+msgstr "Animationen reduzieren"
+
+msgid "Fewer fades and transitions, for a calmer, more responsive interface."
+msgstr "Weniger Überblendungen und Übergänge für eine ruhigere, reaktionsschnellere Oberfläche."

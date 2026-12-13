@@ -15,7 +15,7 @@ use crate::platform;
 use crate::quiet::Quiet;
 use crate::scheduler::{self, Params};
 use crate::store::{LockExt, Store};
-use crate::ui::{AlertPopup, Theme, Zoom};
+use crate::ui::{AlertPopup, Motion, Theme, Zoom};
 
 /// Postpone choices, in minutes from the moment of the click.
 const POSTPONE_DEFAULT: [i32; 3] = [2, 5, 10];
@@ -331,8 +331,20 @@ impl Alerts {
         let decision = route(self.current.borrow().as_ref(), &self.queue.borrow(), &e);
         match decision {
             Route::Show => self.show(e, now),
-            Route::Queue => self.queue.borrow_mut().push_back(e),
+            Route::Queue => {
+                self.queue.borrow_mut().push_back(e);
+                self.show_waiting();
+            }
             Route::Skip => {}
+        }
+    }
+
+    /// Tell every popup how many alerts wait behind the one on screen.
+    fn show_waiting(&self) {
+        let n = self.queue.borrow().len() as i32;
+        self.popup.set_waiting(n);
+        for p in self.extras.borrow().iter() {
+            p.set_waiting(n);
         }
     }
 
@@ -392,6 +404,7 @@ impl Alerts {
             self.extras.borrow_mut().push(p);
         }
         let theme = self.popup.global::<Theme>().get_mode();
+        let reduced = self.popup.global::<Motion>().get_reduced();
         for (k, p) in self.extras.borrow().iter().enumerate() {
             if k >= extra_count {
                 p.window().hide().ok();
@@ -399,6 +412,7 @@ impl Alerts {
             }
             let was = p.window().is_visible() && !retrying;
             p.global::<Theme>().set_mode(theme);
+            p.global::<Motion>().set_reduced(reduced);
             self.fill(p, &e, now);
             if !was {
                 p.global::<Zoom>().set_factor(zoom);
@@ -414,6 +428,7 @@ impl Alerts {
             }
         }
         *self.current.borrow_mut() = Some(e);
+        self.show_waiting();
     }
 
     fn place_again(&self) {

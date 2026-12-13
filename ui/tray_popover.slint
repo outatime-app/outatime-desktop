@@ -1,13 +1,13 @@
-import { Theme } from "theme.slint";
-import { PrimaryButton, Divider, Dot, EventItem, EyeButton, FooterIcon, ResizeZone, LinkLogo } from "widgets.slint";
+import { Theme, Motion } from "theme.slint";
+import { PrimaryButton, GhostButton, Divider, Dot, EventItem, CalCell, EyeButton, FooterIcon, ResizeZone, LinkLogo } from "widgets.slint";
 
 export { AttendeeItem } from "widgets.slint";
 
 component NavButton inherits Rectangle {
     in property <string> glyph;
     callback clicked();
-    width: 32px;
-    height: 32px;
+    width: 40px;
+    height: 36px;
     border-radius: 6px;
     background: ta.pressed ? Theme.surface-2 : ta.has-hover ? Theme.surface : transparent;
     border-width: 1px;
@@ -21,9 +21,135 @@ component NavButton inherits Rectangle {
         horizontal-alignment: center;
         vertical-alignment: center;
     }
+    // Keyboard: Tab reaches it, Space or Enter presses it, a ring shows where the focus is.
+    fs := FocusScope {
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) { root.clicked(); return accept; }
+            reject
+        }
+    }
+    Rectangle {
+        visible: fs.has-focus;
+        border-width: 2px;
+        border-color: Theme.text.with-alpha(0.5);
+        border-radius: root.border-radius;
+    }
     ta := TouchArea {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
+    }
+}
+
+// Back to today: shown while another day is on screen.
+component TodayButton inherits Rectangle {
+    callback clicked();
+    height: 32px;
+    preferred-width: lay.preferred-width;
+    max-width: lay.preferred-width;
+    horizontal-stretch: 0;
+    border-radius: 6px;
+    background: ta.pressed ? Theme.surface-2 : ta.has-hover ? Theme.surface : transparent;
+    border-width: 1px;
+    border-color: Theme.border-strong;
+    lay := HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 10px;
+        spacing: 8px;
+        alignment: center;
+        Text {
+            text: @tr("Today");
+            color: Theme.text;
+            font-size: 13px;
+            vertical-alignment: center;
+        }
+        // The shortcut, drawn as a small key cap.
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 18px;
+                height: 16px;
+                border-radius: 4px;
+                border-width: 1px;
+                border-color: Theme.text-muted.with-alpha(0.6);
+                Text {
+                    width: parent.width;
+                    height: parent.height;
+                    text: "T";
+                    color: Theme.text-muted;
+                    font-size: 10px;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+    // Keyboard: Tab reaches it, Space or Enter presses it, a ring shows where the focus is.
+    fs := FocusScope {
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) { root.clicked(); return accept; }
+            reject
+        }
+    }
+    Rectangle {
+        visible: fs.has-focus;
+        border-width: 2px;
+        border-color: Theme.text.with-alpha(0.5);
+        border-radius: root.border-radius;
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// One day of the month grid.
+component DayCell inherits Rectangle {
+    in property <CalCell> cell;
+    callback pick(int);
+    horizontal-stretch: 1;
+    height: 36px;
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: 2px;
+        width: 32px;
+        height: 32px;
+        border-radius: 6px;
+        background: root.cell.selected ? Theme.primary : (ta.has-hover && root.cell.offset >= 0 ? Theme.surface-2 : transparent);
+        border-width: root.cell.today && !root.cell.selected ? 1px : 0px;
+        border-color: Theme.accent;
+        Text {
+            width: parent.width;
+            height: parent.height;
+            text: root.cell.day == 0 ? "" : "\{root.cell.day}";
+            color: root.cell.selected ? Theme.on-primary : (root.cell.offset < 0 ? Theme.text-muted.with-alpha(0.7) : Theme.text);
+            font-size: 13px;
+            font-weight: root.cell.today ? 600 : 400;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        // Dots under the number: one per calendar that has events (a single accent dot when the colors are unknown).
+        if root.cell.busy && root.cell.tones.length == 0 : Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: parent.height - 7px;
+            width: 4px;
+            height: 4px;
+            border-radius: 2px;
+            background: root.cell.selected ? Theme.on-primary : Theme.accent;
+        }
+        for t[i] in root.cell.tones : Rectangle {
+            x: (parent.width - root.cell.tones.length * 4px - (root.cell.tones.length - 1) * 2px) / 2 + i * 6px;
+            y: parent.height - 7px;
+            width: 4px;
+            height: 4px;
+            border-radius: 2px;
+            background: root.cell.selected ? Theme.on-primary : t;
+        }
+    }
+    ta := TouchArea {
+        enabled: root.cell.offset >= 0;
+        mouse-cursor: root.cell.offset >= 0 ? pointer : default;
+        clicked => { root.pick(root.cell.offset); }
     }
 }
 
@@ -41,6 +167,11 @@ component EventDetails inherits Rectangle {
     background: Theme.surface;
     border-radius: 8px;
     preferred-height: lay.preferred-height;
+    // Fades in when it opens.
+    property <float> shown: 0;
+    init => { self.shown = 1; }
+    opacity: root.shown;
+    animate opacity { duration: Motion.normal; easing: ease-out; }
     lay := VerticalLayout {
         padding: 12px;
         spacing: 10px;
@@ -143,6 +274,23 @@ component EventRow inherits Rectangle {
     height: 54px;
     border-radius: 6px;
     background: ta.has-hover ? Theme.surface : transparent;
+    // An event in progress shows how far it has got: a thin bar along the bottom.
+    if root.ev.live : Rectangle {
+        x: 6px;
+        y: parent.height - 3px;
+        width: parent.width - 12px;
+        height: 2px;
+        border-radius: 1px;
+        background: Theme.accent.with-alpha(0.2);
+        Rectangle {
+            x: 0px;
+            y: 0px;
+            width: parent.width * root.ev.progress;
+            height: parent.height;
+            border-radius: 1px;
+            background: Theme.accent;
+        }
+    }
     HorizontalLayout {
         padding-left: 6px;
         padding-right: 8px;
@@ -160,7 +308,7 @@ component EventRow inherits Rectangle {
             spacing: 1px;
             Text {
                 text: root.ev.start;
-                color: root.ev.live ? Theme.accent : Theme.text;
+                color: root.ev.live ? Theme.accent-text : Theme.text;
                 font-size: 14px;
                 font-weight: 500;
             }
@@ -212,6 +360,19 @@ component EventRow inherits Rectangle {
             Chevron { open: root.expanded; hot: ta.has-hover; }
         }
     }
+    // Keyboard: Tab reaches the row, Space or Enter opens its details.
+    fs := FocusScope {
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) { root.open(); return accept; }
+            reject
+        }
+    }
+    Rectangle {
+        visible: fs.has-focus;
+        border-width: 2px;
+        border-color: Theme.text.with-alpha(0.5);
+        border-radius: root.border-radius;
+    }
     ta := TouchArea {
         mouse-cursor: pointer;
         clicked => { root.open(); }
@@ -246,6 +407,29 @@ export component TrayPopover inherits Window {
     in-out property <bool> revealed: false;
     property <bool> masked: root.privacy && !root.revealed;
 
+    // Day picker: a month grid that replaces the day's events while it is open.
+    in property <[CalCell]> cells;
+    in property <[string]> weekdays;
+    in property <[int]> weeks;
+    in property <string> month-label;
+    in property <bool> can-prev-month;
+    in property <bool> can-next-month;
+    in-out property <bool> picker-open: false;
+    // Months from the current one; Rust keeps it in range.
+    in-out property <int> month-shift: 0;
+    callback toggle-picker();
+    callback month-prev();
+    callback month-next();
+    callback pick-day(int);
+    callback go-today();
+    callback close-popover();
+    // Freshness of the data; a click asks for a sync now.
+    in property <string> sync-text;
+    in property <bool> sync-problem: false;
+    callback sync-now();
+    // Empty day: the closest later day with events (offset -1 when none is known).
+    in property <string> later-label;
+    in property <int> later-offset: -1;
     callback prev-day();
     callback next-day();
     callback join();
@@ -270,6 +454,52 @@ export component TrayPopover inherits Window {
         link == "Meet" ? @tr("Join Google Meet") : (link == "" ? "" : @tr("Join {}", link))
     }
 
+    // Keyboard: arrows change day (month while the picker is open), T goes to today, Esc closes
+    // the picker first and the popover after.
+    // A new day, or the picker opening or closing, fades the content in: it drops to 0 at once
+    // (`enter-snap`), then rises.
+    property <float> enter: 1;
+    property <bool> enter-snap: false;
+    changed day-index => { root.restart-enter(); }
+    changed picker-open => { root.restart-enter(); }
+    function restart-enter() {
+        root.enter-snap = true;
+        root.enter = 0;
+        enter-timer.running = true;
+    }
+    enter-timer := Timer {
+        interval: 30ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.enter-snap = false;
+            root.enter = 1;
+        }
+    }
+    forward-focus: keys;
+    keys := FocusScope {
+        width: 100%;
+        height: 100%;
+        key-pressed(e) => {
+            if (e.text == Key.LeftArrow) {
+                if (root.picker-open) { if (root.can-prev-month) { root.month-prev(); } } else { root.prev-day(); }
+                return accept;
+            }
+            if (e.text == Key.RightArrow) {
+                if (root.picker-open) { if (root.can-next-month) { root.month-next(); } } else { root.next-day(); }
+                return accept;
+            }
+            if (e.text == "t" || e.text == "T") {
+                root.go-today();
+                return accept;
+            }
+            if (e.text == Key.Escape) {
+                if (root.picker-open) { root.toggle-picker(); } else { root.close-popover(); }
+                return accept;
+            }
+            reject
+        }
+
     Rectangle {
         background: Theme.bg;
         border-radius: 12px;
@@ -281,25 +511,54 @@ export component TrayPopover inherits Window {
             spacing: 14px;
 
             HorizontalLayout {
-                NavButton { glyph: "‹"; clicked => { root.prev-day(); } }
-                VerticalLayout {
+                spacing: 6px;
+                NavButton { glyph: "‹"; height: 42px; clicked => { root.prev-day(); } }
+                // The title opens the day picker.
+                Rectangle {
                     horizontal-stretch: 1;
-                    alignment: center;
-                    Text {
-                        text: root.day-label;
-                        color: Theme.text;
-                        font-size: 16px;
-                        font-weight: 500;
-                        horizontal-alignment: center;
+                    preferred-height: 42px;
+                    border-radius: 8px;
+                    background: title-ta.has-hover ? Theme.surface-2 : transparent;
+                    title-lay := VerticalLayout {
+                        alignment: center;
+                        Text {
+                            text: root.day-label;
+                            color: Theme.text;
+                            font-size: 16px;
+                            font-weight: 500;
+                            horizontal-alignment: center;
+                        }
+                        HorizontalLayout {
+                            alignment: center;
+                            spacing: 8px;
+                            Text {
+                                text: root.day-sub;
+                                color: Theme.text-muted;
+                                font-size: 12px;
+                                vertical-alignment: center;
+                            }
+                            Chevron { open: root.picker-open; hot: title-ta.has-hover; background: transparent; width: 16px; height: 16px; }
+                        }
                     }
-                    Text {
-                        text: root.day-sub;
-                        color: Theme.text-muted;
-                        font-size: 12px;
-                        horizontal-alignment: center;
+                    title-fs := FocusScope {
+                        key-pressed(e) => {
+                            if (e.text == " " || e.text == Key.Return) { root.toggle-picker(); return accept; }
+                            reject
+                        }
+                    }
+                    Rectangle {
+                        visible: title-fs.has-focus;
+                        border-width: 2px;
+                        border-color: Theme.text.with-alpha(0.5);
+                        border-radius: 8px;
+                    }
+                    title-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.toggle-picker(); }
                     }
                 }
-                NavButton { glyph: "›"; clicked => { root.next-day(); } }
+                if root.day-index != 0 : TodayButton { height: 42px; clicked => { root.go-today(); } }
+                NavButton { glyph: "›"; height: 42px; clicked => { root.next-day(); } }
             }
 
             // The part between the day header and the footer scrolls, so opened details never push
@@ -307,6 +566,8 @@ export component TrayPopover inherits Window {
             Rectangle {
               vertical-stretch: 1;
               fl := Flickable {
+                opacity: root.enter;
+                animate opacity { duration: root.enter-snap ? 0ms : Motion.normal; easing: ease-out; }
                 width: parent.width;
                 height: parent.height;
                 content-height: max(body.preferred-height, self.height);
@@ -314,13 +575,93 @@ export component TrayPopover inherits Window {
                     width: parent.width - 10px;
                     alignment: start;
                     spacing: 14px;
-            if root.has-next : Rectangle {
+            if root.picker-open : Rectangle {
+                background: Theme.surface;
+                border-radius: 10px;
+                border-width: 1px;
+                border-color: Theme.border;
+                preferred-height: picker-lay.preferred-height;
+                // The mouse wheel changes month.
+                TouchArea {
+                    scroll-event(e) => {
+                        if (e.delta-y < 0 && root.can-next-month) { root.month-next(); return accept; }
+                        if (e.delta-y > 0 && root.can-prev-month) { root.month-prev(); return accept; }
+                        reject
+                    }
+                }
+                picker-lay := VerticalLayout {
+                    padding: 12px;
+                    spacing: 6px;
+                    HorizontalLayout {
+                        spacing: 6px;
+                        NavButton {
+                            glyph: "‹";
+                            opacity: root.can-prev-month ? 1 : 0.3;
+                            clicked => { if (root.can-prev-month) { root.month-prev(); } }
+                        }
+                        Text {
+                            horizontal-stretch: 1;
+                            text: root.month-label;
+                            color: Theme.text;
+                            font-size: 14px;
+                            font-weight: 500;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        NavButton {
+                            glyph: "›";
+                            opacity: root.can-next-month ? 1 : 0.3;
+                            clicked => { if (root.can-next-month) { root.month-next(); } }
+                        }
+                    }
+                    HorizontalLayout {
+                        // Week numbers get their own narrow column.
+                        Rectangle { width: 22px; }
+                        for w in root.weekdays : Text {
+                            horizontal-stretch: 1;
+                            text: w;
+                            color: Theme.text-muted;
+                            font-size: 11px;
+                            font-weight: 600;
+                            horizontal-alignment: center;
+                        }
+                    }
+                    for r in 6 : HorizontalLayout {
+                        Text {
+                            width: 22px;
+                            text: root.weeks[r];
+                            color: Theme.text-muted;
+                            font-size: 11px;
+                            horizontal-alignment: left;
+                            vertical-alignment: center;
+                        }
+                        for c in 7 : DayCell {
+                            cell: root.cells[r * 7 + c];
+                            pick(offset) => { root.pick-day(offset); }
+                        }
+                    }
+                }
+            }
+
+            if root.has-next && !root.picker-open : Rectangle {
                 background: Theme.surface;
                 border-radius: 10px;
                 border-width: 1px;
                 border-color: Theme.border;
                 preferred-height: next-lay.preferred-height;
                 // The whole card toggles the details; the buttons above it keep their own clicks.
+                next-fs := FocusScope {
+                    key-pressed(e) => {
+                        if (e.text == " " || e.text == Key.Return) { root.next-expanded = !root.next-expanded && !root.masked; return accept; }
+                        reject
+                    }
+                }
+                Rectangle {
+                    visible: next-fs.has-focus;
+                    border-width: 2px;
+                    border-color: Theme.text.with-alpha(0.5);
+                    border-radius: 10px;
+                }
                 next-ta := TouchArea {
                     mouse-cursor: pointer;
                     clicked => { root.next-expanded = !root.next-expanded && !root.masked; }
@@ -375,6 +716,19 @@ export component TrayPopover inherits Window {
                         }
                         Rectangle { horizontal-stretch: 1; }
                     }
+                    if root.next.live : Rectangle {
+                        height: 3px;
+                        border-radius: 1.5px;
+                        background: Theme.accent.with-alpha(0.2);
+                        Rectangle {
+                            x: 0px;
+                            y: 0px;
+                            width: parent.width * root.next.progress;
+                            height: parent.height;
+                            border-radius: 1.5px;
+                            background: Theme.accent;
+                        }
+                    }
                     if root.next-expanded && !root.masked : EventDetails {
                         ev: root.next;
                         open-calendar => { root.open-next(); }
@@ -388,13 +742,13 @@ export component TrayPopover inherits Window {
                 }
             }
 
-            Text {
+            if !root.picker-open && root.events.length > 0 : Text {
                 text: root.has-next ? @tr("Later today") : @tr("Schedule");
                 color: Theme.text-muted;
                 font-size: 12px;
             }
 
-            VerticalLayout {
+            if !root.picker-open : VerticalLayout {
                 spacing: 2px;
                 for ev[i] in root.events : VerticalLayout {
                     spacing: 2px;
@@ -410,10 +764,50 @@ export component TrayPopover inherits Window {
                         join => { root.join-event(i); }
                     }
                 }
-                if root.events.length == 0 : Text {
-                    text: @tr("Nothing scheduled.");
-                    color: Theme.text-muted;
-                    font-size: 14px;
+                if root.events.length == 0 : VerticalLayout {
+                    padding-top: 22px;
+                    padding-bottom: 10px;
+                    spacing: 12px;
+                    alignment: center;
+                    // A calm "free day" mark: a circle with a check.
+                    HorizontalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 48px;
+                            height: 48px;
+                            border-radius: 24px;
+                            background: Theme.surface;
+                            border-width: 1px;
+                            border-color: Theme.border;
+                            Path {
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                                width: 20px;
+                                height: 15px;
+                                viewbox-width: 20;
+                                viewbox-height: 15;
+                                commands: "M 1.5 8 L 7.5 13.5 L 18.5 1.5";
+                                stroke: Theme.success;
+                                stroke-width: 2.4px;
+                                stroke-line-cap: round;
+                                stroke-line-join: round;
+                                fill: transparent;
+                            }
+                        }
+                    }
+                    Text {
+                        text: @tr("Nothing scheduled.");
+                        color: Theme.text-dim;
+                        font-size: 14px;
+                        horizontal-alignment: center;
+                    }
+                    if root.later-offset >= 0 : HorizontalLayout {
+                        alignment: center;
+                        GhostButton {
+                            text: @tr("Next: {}", root.later-label) + "  ›";
+                            clicked => { root.pick-day(root.later-offset); }
+                        }
+                    }
                 }
             }
 
@@ -470,7 +864,32 @@ export component TrayPopover inherits Window {
                     clicked => { root.open-settings(); }
                 }
             }
+            // Freshness of the data, at the very bottom; a click syncs now.
+            if root.sync-text != "" : Rectangle {
+                height: 14px;
+                HorizontalLayout {
+                    spacing: 5px;
+                    Text {
+                        text: "\u{E72C}";
+                        font-family: "Segoe MDL2 Assets";
+                        font-size: 10px;
+                        color: root.sync-problem ? Theme.danger : sync-ta.has-hover ? Theme.text : Theme.text-muted;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        text: root.sync-text;
+                        color: root.sync-problem ? Theme.danger : sync-ta.has-hover ? Theme.text : Theme.text-muted;
+                        font-size: 11px;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                    }
+                }
+                sync-ta := TouchArea { mouse-cursor: pointer; clicked => { root.sync-now(); } }
+            }
         }
+    }
+
     }
 
     // Resize handles on top of everything else.

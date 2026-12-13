@@ -36,6 +36,43 @@ pub fn run(cli: &Cli) {
         settings.set_show_index(2);
     }
     settings.set_page(cli.page);
+    // A tag "glow_<name>" shows the row of that name lit, as after a click in the search results.
+    if let Some(name) = cli.tag.strip_prefix("-glow_") {
+        use slint::ComponentHandle;
+        // Lit a moment after the window opens, so the fade has started when the picture is taken.
+        let (weak, name) = (settings.as_weak(), name.to_string());
+        slint::Timer::single_shot(std::time::Duration::from_millis(150), move || {
+            if let Some(s) = weak.upgrade() {
+                let h = s.global::<crate::ui::Highlight>();
+                h.set_label(name.as_str().into());
+                h.set_peak(true);
+            }
+        });
+    }
+    // A tag "find_<text>" types that text in the search box (results open), "findN" adds N arrow-downs.
+    if let Some(rest) = cli.tag.strip_prefix("-find") {
+        use slint::ComponentHandle;
+        let (downs, text) = match rest.split_once('_') {
+            Some((n, t)) => (n.parse::<i32>().unwrap_or(0), t.to_string()),
+            None => (0, String::new()),
+        };
+        let weak = settings.as_weak();
+        slint::Timer::single_shot(std::time::Duration::from_millis(150), move || {
+            if let Some(s) = weak.upgrade() {
+                s.set_search_text(text.as_str().into());
+                {
+                    use slint::Model;
+                    let index: Vec<_> = s.get_search_index().iter().collect();
+                    let keys: Vec<(String, String, String)> = index.iter().map(|e| (e.label.to_string(), e.place.to_string(), e.hint.to_string())).collect();
+                    let hits: Vec<_> = crate::prefs::search_matches(&keys, &text).into_iter().map(|i| index[i].clone()).collect();
+                    s.set_search_hits(slint::ModelRc::new(slint::VecModel::from(hits)));
+                }
+                for _ in 0..downs {
+                    s.invoke_step(1);
+                }
+            }
+        });
+    }
     // Tag "tall" opens the window high enough to see long pages whole.
     if cli.tag.contains("tall") {
         settings.window().set_size(slint::LogicalSize::new(880.0, 1000.0));
@@ -74,6 +111,25 @@ pub fn run(cli: &Cli) {
     }
     popover.set_privacy(cli.tag.contains("priv"));
     popover.set_revealed(cli.tag.contains("shown"));
+    // A tag containing "live" shows the first event of the list in progress.
+    if cli.tag.contains("live") {
+        use slint::Model;
+        let mut evs: Vec<crate::ui::EventItem> = popover.get_events().iter().collect();
+        if let Some(e) = evs.first_mut() {
+            e.live = true;
+            e.progress = 0.4;
+        }
+        popover.set_events(slint::ModelRc::new(slint::VecModel::from(evs)));
+        let mut next = popover.get_next();
+        next.live = true;
+        next.progress = 0.65;
+        popover.set_next(next);
+    }
+    // A tag containing "month" opens the day picker.
+    if cli.tag.contains("month") {
+        popover.set_picker_open(true);
+        crate::ui_build::render_popover(&popover, &crate::demo::DemoSource);
+    }
     let popup = build_popup();
     if let Some(secs) = cli.secs {
         popup.set_secs(secs);
@@ -85,6 +141,7 @@ pub fn run(cli: &Cli) {
     popup.set_postpone_open(cli.tag.contains("menu"));
     popup.set_privacy(cli.tag.contains("priv"));
     popup.set_revealed(cli.tag.contains("shown"));
+    popup.set_confirm_dismiss(cli.tag.contains("confirm"));
     // Tags containing "expand" / "nextexp" open the details of the first row / the Next card.
     popover.set_expanded(if cli.tag.contains("expand") { 0 } else { -1 });
     popover.set_next_expanded(cli.tag.contains("nextexp"));

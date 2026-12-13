@@ -137,6 +137,8 @@ pub struct Config {
     pub tray_countdown: bool,
     /// Popups, the popover and the tray tooltip hide event details until the eye is clicked.
     pub privacy_mode: bool,
+    /// Turn every fade and transition into an instant change (for older computers).
+    pub reduce_motion: bool,
     /// Look for a new release on GitHub at start and once a day.
     pub check_updates: bool,
     /// Show the small "buy me a coffee" note near the tray after many alerts.
@@ -202,6 +204,7 @@ impl Default for Config {
             start_with_windows: true,
             tray_countdown: true,
             privacy_mode: false,
+            reduce_motion: false,
             check_updates: true,
             support_reminders: true,
             alerts_total: 0,
@@ -415,6 +418,13 @@ mod tests {
         assert_eq!(cfg.appearance, Appearance::Dark);
         assert!(!cfg.start_with_windows);
         assert!(cfg.tray_countdown);
+    }
+
+    #[test]
+    fn animations_are_on_unless_the_file_says_otherwise() {
+        assert!(!Config::default().reduce_motion);
+        assert!(!Config::parse("tray_countdown = false\n").reduce_motion);
+        assert!(Config::parse("reduce_motion = true\n").reduce_motion);
     }
 
     #[test]

@@ -54,6 +54,7 @@ fn ev(e: Ev) -> EventItem {
         tone: pal(e.tone),
         link: e.link.into(),
         live: false,
+        progress: 0.0,
         location: "".into(),
         description: "".into(),
         organizer: "".into(),
@@ -102,8 +103,9 @@ pub fn events_for(day: usize) -> Vec<EventItem> {
 }
 
 pub fn accounts() -> Vec<AccountItem> {
-    let acc = |id: i32, email: &str| AccountItem { id, email: email.into(), provider: "Google".into(), status: "Connected".into(), needs_reauth: false };
-    vec![acc(1, "matteo@example.com"), acc(2, "team@example.org")]
+    let acc = |id: i32, email: &str| AccountItem { id, email: email.into(), provider: "Google".into(), kind: "google".into(), status: "Connected".into(), needs_reauth: false, failing: false };
+    let ics = AccountItem { id: 3, email: "Team Rome".into(), provider: "ICS".into(), kind: "ics".into(), status: "Connected".into(), needs_reauth: false, failing: false };
+    vec![acc(1, "matteo@example.com"), acc(2, "team@example.org"), ics]
 }
 
 pub struct DemoSource;
@@ -111,6 +113,24 @@ pub struct DemoSource;
 impl DaySource for DemoSource {
     fn days(&self) -> usize {
         DAYS.len()
+    }
+
+    fn busy(&self) -> Vec<bool> {
+        (0..DAYS.len()).map(|d| !events_for(d).is_empty()).collect()
+    }
+
+    fn marks(&self) -> Vec<Vec<slint::Color>> {
+        (0..DAYS.len())
+            .map(|d| {
+                let mut tones: Vec<slint::Color> = Vec::new();
+                for e in events_for(d) {
+                    if tones.len() < 3 && !tones.contains(&e.tone) {
+                        tones.push(e.tone);
+                    }
+                }
+                tones
+            })
+            .collect()
     }
 
     fn view(&self, day: usize) -> DayView {

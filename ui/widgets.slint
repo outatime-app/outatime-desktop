@@ -1,4 +1,4 @@
-import { Theme, Zoom } from "theme.slint";
+import { Theme, Zoom, Motion } from "theme.slint";
 
 export struct AttendeeItem {
     name: string,
@@ -16,12 +16,23 @@ export struct EventItem {
     tone: color,
     link: string,
     live: bool,
+    // How far an event in progress has got, 0 to 1 (0 when it is not in progress).
+    progress: float,
     // Shown in the expandable details.
     location: string,
     description: string,
     organizer: string,
     attendees: [AttendeeItem],
     more-attendees: int,
+}
+
+// A setting the search box can lead to: its name, the page it lives on and that page's name.
+export struct SearchEntry {
+    label: string,
+    page: int,
+    place: string,
+    // The row's description, searched too but never shown.
+    hint: string,
 }
 
 export struct CalendarItem {
@@ -36,12 +47,29 @@ export struct CalendarItem {
     leads: [bool],
 }
 
+// One cell of the popover's month grid.
+export struct CalCell {
+    // Day of the month; 0 for the blanks around the month.
+    day: int,
+    // Days from today when selectable, -1 otherwise.
+    offset: int,
+    today: bool,
+    selected: bool,
+    busy: bool,
+    // Colors of the calendars that have events that day (at most three).
+    tones: [color],
+}
+
 export struct AccountItem {
     id: int,
     email: string,
     provider: string,
+    // "google" or "ics": picks the icon of the row.
+    kind: string,
     status: string,
     needs-reauth: bool,
+    // The last sync failed (red dot); needs-reauth is the orange one.
+    failing: bool,
 }
 
 export component Dot inherits Rectangle {
@@ -89,7 +117,7 @@ export component CoffeeButton inherits Rectangle {
     min-width: lay.min-width;
     border-radius: 8px;
     background: ta.pressed ? #e6c800 : ta.has-hover ? #f5d400 : #ffdd00;
-    animate background { duration: 120ms; }
+    animate background { duration: Motion.quick; }
     lay := HorizontalLayout {
         padding-left: 14px;
         padding-right: 14px;
@@ -131,13 +159,16 @@ export component PrimaryButton inherits Rectangle {
     in property <string> icon-kind;
     // Same height and type size as GhostButton, for rows that hold both.
     in property <bool> compact: false;
+    // Name of the keyboard shortcut, drawn as a small key cap; dimmed until `keycap-active`.
+    in property <string> keycap;
+    in property <bool> keycap-active: true;
     callback clicked();
     height: (root.compact ? 34px : 40px) * Zoom.factor;
     preferred-width: lay.preferred-width;
     min-width: lay.min-width;
     border-radius: 6px * Zoom.factor;
     background: ta.pressed ? root.fill.mix(Theme.bg, 0.72) : ta.has-hover ? root.fill.mix(Theme.bg, 0.88) : root.fill;
-    animate background { duration: 120ms; }
+    animate background { duration: Motion.quick; }
     lay := HorizontalLayout {
         padding-left: (root.compact ? 12px : 18px) * Zoom.factor;
         padding-right: (root.compact ? 12px : 18px) * Zoom.factor;
@@ -152,6 +183,40 @@ export component PrimaryButton inherits Rectangle {
             horizontal-alignment: center;
             vertical-alignment: center;
         }
+        if root.keycap != "" : VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: kc-text.preferred-width + 10px * Zoom.factor;
+                height: 16px * Zoom.factor;
+                border-radius: 4px * Zoom.factor;
+                border-width: 1px * Zoom.factor;
+                border-color: root.on-fill.with-alpha(0.55);
+                opacity: root.keycap-active ? 1 : 0.5;
+                kc-text := Text {
+                    width: parent.width;
+                    height: parent.height;
+                    text: root.keycap;
+                    color: root.on-fill;
+                    font-size: 10px * Zoom.factor;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+    // Keyboard: Tab reaches it, Space or Enter presses it, a ring shows where the focus is.
+    fs := FocusScope {
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) { root.clicked(); return accept; }
+            reject
+        }
+    }
+    Rectangle {
+        visible: fs.has-focus;
+        border-width: 2px;
+        border-color: Theme.text.with-alpha(0.5);
+        border-radius: root.border-radius;
     }
     ta := TouchArea {
         mouse-cursor: pointer;
@@ -205,6 +270,10 @@ export component GhostButton inherits Rectangle {
     in property <bool> enabled: true;
     in property <brush> fill: transparent;
     in property <color> edge: Theme.border-strong;
+    in property <string> keycap;
+    in property <bool> keycap-active: true;
+    // 0..1 draws a thin bar along the bottom edge that shrinks (a timeout); -1 for none.
+    in property <float> progress: -1;
     callback clicked();
     height: 34px * Zoom.factor;
     preferred-width: lay.preferred-width;
@@ -212,9 +281,10 @@ export component GhostButton inherits Rectangle {
     border-radius: 6px * Zoom.factor;
     border-width: 1px * Zoom.factor;
     border-color: root.edge;
+    clip: true;
     background: root.fill != transparent ? root.fill : !root.enabled ? transparent : ta.pressed ? Theme.surface-2 : ta.has-hover ? Theme.surface : transparent;
     opacity: root.enabled ? 1 : 0.55;
-    animate background { duration: 120ms; }
+    animate background { duration: Motion.quick; }
     lay := HorizontalLayout {
         padding-left: (root.icon != "" ? 6px : 12px) * Zoom.factor;
         padding-right: (root.icon != "" ? 6px : 12px) * Zoom.factor;
@@ -231,6 +301,48 @@ export component GhostButton inherits Rectangle {
             horizontal-alignment: center;
             vertical-alignment: center;
         }
+        if root.keycap != "" : VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: kc-text.preferred-width + 10px * Zoom.factor;
+                height: 16px * Zoom.factor;
+                border-radius: 4px * Zoom.factor;
+                border-width: 1px * Zoom.factor;
+                border-color: root.tone.with-alpha(0.55);
+                opacity: root.keycap-active ? 1 : 0.5;
+                kc-text := Text {
+                    width: parent.width;
+                    height: parent.height;
+                    text: root.keycap;
+                    color: root.tone;
+                    font-size: 10px * Zoom.factor;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+    // Runs the full width of the button; the rounded corners of the button trim its ends.
+    if root.progress >= 0 : Rectangle {
+        x: 0px;
+        y: parent.height - 3px * Zoom.factor;
+        width: parent.width * root.progress;
+        height: 3px * Zoom.factor;
+        background: root.tone;
+    }
+    // Keyboard: Tab reaches it, Space or Enter presses it, a ring shows where the focus is.
+    fs := FocusScope {
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) { if (root.enabled) { root.clicked(); } return accept; }
+            reject
+        }
+    }
+    Rectangle {
+        visible: fs.has-focus;
+        border-width: 2px;
+        border-color: Theme.text.with-alpha(0.5);
+        border-radius: root.border-radius;
     }
     ta := TouchArea {
         enabled: root.enabled;
@@ -263,16 +375,30 @@ export component Chip inherits Rectangle {
             vertical-alignment: center;
         }
     }
+    function activate() {
+        if (root.controlled) {
+            root.toggled(!root.checked);
+        } else {
+            root.checked = !root.checked;
+            root.toggled(root.checked);
+        }
+    }
+    // Keyboard: Tab reaches it, Space or Enter presses it, a ring shows where the focus is.
+    fs := FocusScope {
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) { root.activate(); return accept; }
+            reject
+        }
+    }
+    Rectangle {
+        visible: fs.has-focus;
+        border-width: 2px;
+        border-color: Theme.text.with-alpha(0.5);
+        border-radius: root.border-radius;
+    }
     ta := TouchArea {
         mouse-cursor: pointer;
-        clicked => {
-            if (root.controlled) {
-                root.toggled(!root.checked);
-            } else {
-                root.checked = !root.checked;
-                root.toggled(root.checked);
-            }
-        }
+        clicked => { root.activate(); }
     }
 }
 
@@ -285,7 +411,7 @@ export component Toggle inherits Rectangle {
     border-radius: 11px;
     background: root.checked ? Theme.primary : Theme.border-strong;
     opacity: root.enabled ? 1 : 0.4;
-    animate background { duration: 140ms; }
+    animate background { duration: Motion.quick; }
     Rectangle {
         x: root.checked ? root.width - self.width - 3px : 3px;
         y: 3px;
@@ -293,15 +419,31 @@ export component Toggle inherits Rectangle {
         height: 16px;
         border-radius: 8px;
         background: root.checked ? Theme.on-primary : Theme.bg;
-        animate x { duration: 140ms; easing: ease-out; }
+        animate x { duration: Motion.quick; easing: ease-out; }
+    }
+    function activate() {
+        if (root.enabled) {
+            root.checked = !root.checked;
+            root.toggled(root.checked);
+        }
+    }
+    // Keyboard: Tab reaches it, Space or Enter presses it, a ring shows where the focus is.
+    fs := FocusScope {
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) { root.activate(); return accept; }
+            reject
+        }
+    }
+    Rectangle {
+        visible: fs.has-focus;
+        border-width: 2px;
+        border-color: Theme.text.with-alpha(0.5);
+        border-radius: root.border-radius;
     }
     TouchArea {
         enabled: root.enabled;
         mouse-cursor: pointer;
-        clicked => {
-            root.checked = !root.checked;
-            root.toggled(root.checked);
-        }
+        clicked => { root.activate(); }
     }
 }
 
@@ -452,12 +594,47 @@ export component Card inherits Rectangle {
     }
 }
 
+/// The setting a search result points at: its row glows for a moment.
+export global Highlight {
+    in-out property <string> label;
+    in-out property <bool> peak: false;
+    // Where the glowing row is on screen, reported by the row so the page can scroll to it.
+    in-out property <length> row-y;
+}
+
+// Soft glow behind a row while it is the highlighted one (1 s in, 1 s out).
+export component RowGlow inherits Rectangle {
+    in property <string> label;
+    property <bool> hit: Highlight.label != "" && Highlight.label == root.label;
+    property <float> level: root.hit && Highlight.peak ? 1 : 0;
+    animate level { duration: Motion.glow; easing: ease-in-out; }
+    // Only a glowing bar on the left edge, so the row itself stays untouched.
+    Rectangle {
+        x: 0px;
+        y: 6px;
+        width: 3px;
+        height: parent.height - 12px;
+        border-radius: 1.5px;
+        background: Theme.accent.with-alpha(0.95 * root.level);
+        drop-shadow-blur: 12px;
+        drop-shadow-color: Theme.accent.with-alpha(0.7 * root.level);
+    }
+    Timer {
+        interval: 150ms;
+        running: root.hit;
+        triggered => { Highlight.row-y = root.absolute-position.y; }
+    }
+}
+
 export component SettingRow inherits Rectangle {
     in property <string> label;
     in property <string> hint;
     in property <color> hint-color: Theme.text-muted;
+    // The name the search glows this row under (the label, unless that changes with the data).
+    in property <string> glow: root.label;
     min-height: 56px;
     preferred-height: 60px;
+    RowGlow { label: root.glow; x: -17px; width: parent.width + 34px; height: parent.height; }
     HorizontalLayout {
         spacing: 16px;
         VerticalLayout {
@@ -490,6 +667,7 @@ export component StackedRow inherits Rectangle {
     in property <string> hint;
     min-height: 56px;
     preferred-height: 92px;
+    RowGlow { label: root.label; x: -17px; width: parent.width + 34px; height: parent.height; }
     VerticalLayout {
         alignment: center;
         spacing: 8px;
@@ -569,8 +747,8 @@ export component FooterIcon inherits Rectangle {
     in property <string> glyph;
     in property <string> tip;
     callback clicked();
-    width: 28px;
-    height: 28px;
+    width: 34px;
+    height: 34px;
     border-radius: 6px;
     background: ta.pressed ? Theme.surface-2 : ta.has-hover ? Theme.surface : transparent;
     Text {
@@ -582,6 +760,19 @@ export component FooterIcon inherits Rectangle {
         color: Theme.text-dim;
         horizontal-alignment: center;
         vertical-alignment: center;
+    }
+    // Keyboard: Tab reaches it, Space or Enter presses it, a ring shows where the focus is.
+    fs := FocusScope {
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) { root.clicked(); return accept; }
+            reject
+        }
+    }
+    Rectangle {
+        visible: fs.has-focus;
+        border-width: 2px;
+        border-color: Theme.text.with-alpha(0.5);
+        border-radius: root.border-radius;
     }
     ta := TouchArea {
         mouse-cursor: pointer;
@@ -661,17 +852,58 @@ export component GoogleLogo inherits Rectangle {
         commands: "M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"; }
 }
 
-// A dropdown button: opens a small menu with one entry per provider (for now only Google).
+// A small turning arc: something is in progress. The arc is redrawn every frame from the clock.
+export component Spinner inherits Rectangle {
+    in property <length> size: 16px;
+    property <angle> start: mod(animation-tick() / 1s, 1) * 360deg;
+    property <angle> end: root.start + 270deg;
+    width: root.size;
+    height: root.size;
+    Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: Theme.accent;
+        stroke-width: 3px;
+        stroke-line-cap: round;
+        fill: transparent;
+        commands: "M " + (12 + 9 * Math.cos(root.start)) + " " + (12 + 9 * Math.sin(root.start)) + " A 9 9 0 1 1 " + (12 + 9 * Math.cos(root.end)) + " " + (12 + 9 * Math.sin(root.end));
+    }
+}
+
+// A calendar page: stands for an ICS calendar.
+export component CalendarLogo inherits Rectangle {
+    in property <length> size: 20px;
+    width: root.size;
+    height: root.size;
+    Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: Theme.accent;
+        stroke-width: 1.7px;
+        stroke-line-cap: round;
+        stroke-line-join: round;
+        fill: transparent;
+        commands: "M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M3 10h18 M8 2v4 M16 2v4";
+    }
+}
+
+// A dropdown button: opens a small menu with one entry per provider (ICS first, then Google).
 export component AddMenuButton inherits Rectangle {
     in property <string> text;
+    in property <string> ics-label;
     in property <string> google-label;
+    callback ics();
     callback google();
     height: 36px;
     preferred-width: lay.preferred-width;
     max-width: lay.preferred-width;
     border-radius: 6px;
     background: ta.pressed ? Theme.primary.brighter(0.2) : Theme.primary;
-    animate background { duration: 120ms; }
+    animate background { duration: Motion.quick; }
     lay := HorizontalLayout {
         padding-left: 16px;
         padding-right: 12px;
@@ -707,6 +939,21 @@ export component AddMenuButton inherits Rectangle {
             border-color: Theme.border-strong;
             VerticalLayout {
                 padding: 6px;
+                Rectangle {
+                    height: 40px;
+                    border-radius: 6px;
+                    background: ics-item.has-hover ? Theme.surface : transparent;
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        spacing: 12px;
+                        VerticalLayout { alignment: center; CalendarLogo { size: 20px; } }
+                        Text { text: root.ics-label; color: Theme.text; font-size: 14px; vertical-alignment: center; }
+                    }
+                    ics-item := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.ics(); }
+                    }
+                }
                 Rectangle {
                     height: 40px;
                     border-radius: 6px;

@@ -1,14 +1,60 @@
 //! Provider-independent data model. Times are unix seconds (UTC).
 
+/// Calendar services the app can connect to. The database stores `as_str()`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ProviderKind {
+    Ics,
+    Google,
+}
+
+impl ProviderKind {
+    /// Every provider, in the order the "Add account" menu lists them.
+    pub const ALL: [ProviderKind; 2] = [ProviderKind::Ics, ProviderKind::Google];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ProviderKind::Ics => "ics",
+            ProviderKind::Google => "google",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|k| k.as_str() == s)
+    }
+
+    /// Product name, not translated.
+    pub fn display_name(self) -> &'static str {
+        match self {
+            ProviderKind::Ics => "ICS",
+            ProviderKind::Google => "Google",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Account {
     pub id: i64,
     pub provider: String,
+    /// Stable name of the account: the email for Google, a feed id for ICS.
     pub email: String,
+    /// Name to show instead of `email`, when the provider has a nicer one.
+    pub label: Option<String>,
     /// "ok" or "reauth" (refresh token revoked or expired).
     pub status: String,
     pub last_sync: Option<i64>,
     pub last_error: Option<String>,
+}
+
+impl Account {
+    /// What the user sees as the account's name.
+    pub fn title(&self) -> &str {
+        self.label.as_deref().filter(|l| !l.is_empty()).unwrap_or(&self.email)
+    }
+
+    /// None for a provider this version does not know (e.g. written by a newer one).
+    pub fn kind(&self) -> Option<ProviderKind> {
+        ProviderKind::parse(&self.provider)
+    }
 }
 
 pub const STATUS_OK: &str = "ok";
@@ -36,7 +82,8 @@ pub struct Calendar {
     pub remote_id: String,
     pub name: String,
     pub account_email: String,
-    pub google_color: String,
+    /// Color the provider reports for the calendar ("#rrggbb").
+    pub provider_color: String,
     pub color_override: Option<String>,
     pub enabled: bool,
     pub sync_token: Option<String>,
@@ -57,7 +104,7 @@ pub fn join_leads(leads: &[u32]) -> String {
 
 impl Calendar {
     pub fn color(&self) -> &str {
-        self.color_override.as_deref().unwrap_or(&self.google_color)
+        self.color_override.as_deref().unwrap_or(&self.provider_color)
     }
 }
 

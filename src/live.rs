@@ -9,15 +9,16 @@ use jiff::tz::TimeZone;
 use jiff::{Span, Timestamp, ZonedDateTime};
 use slint::{Color, ComponentHandle, Model, ModelRc, VecModel};
 
-use crate::model::{StoredEvent, STATUS_REAUTH};
+use crate::model::{ProviderKind, StoredEvent, STATUS_REAUTH};
 use crate::t;
 use crate::store::{LockExt, Store};
+use crate::provider::ConnectInput;
 use crate::sync::{Cmd, Note, Service};
 use crate::ui::{AccountItem, AttendeeItem, CalendarItem, EventItem, SettingsWindow, TrayPopover};
 use crate::ui_build::{render_popover, DaySource, DayView, Source, Urls};
 
 /// How many days ahead the popover can scroll (matches the sync window).
-const DAYS_AHEAD: usize = 30;
+const DAYS_AHEAD: usize = 60;
 
 pub fn color_from_hex(hex: &str) -> Color {
     let h = hex.trim_start_matches('#');
@@ -79,6 +80,14 @@ pub fn fmt_span(secs: i64) -> String {
     }
 }
 
+/// How much of `[start, end)` has passed at `now`, from 0 to 1.
+pub fn progress_of(start: i64, end: i64, now: i64) -> f32 {
+    if end <= start || now <= start {
+        return 0.0;
+    }
+    ((now - start) as f32 / (end - start) as f32).clamp(0.0, 1.0)
+}
+
 /// Countdown text for the "Next" card.
 pub fn fmt_countdown(start: i64, now: i64) -> String {
     if start > now {
@@ -90,10 +99,26 @@ pub fn fmt_countdown(start: i64, now: i64) -> String {
     }
 }
 
+/// The popover's sync line: how fresh the data is, or that something needs attention.
+/// Returns the text and whether it is a problem. Empty without accounts.
+pub fn sync_status(accounts: &[crate::model::Account], now: i64) -> (String, bool) {
+    if accounts.is_empty() {
+        return (String::new(), false);
+    }
+    if accounts.iter().any(|a| a.status == STATUS_REAUTH || a.last_error.is_some()) {
+        return (t!("Sync problem, click to retry"), true);
+    }
+    match accounts.iter().map(|a| a.last_sync).min().flatten() {
+        None => (t!("Not synced yet"), false),
+        Some(ts) if now - ts < 60 => (t!("Updated just now"), false),
+        Some(ts) => (t!("Updated {} ago", fmt_span(now - ts)), false),
+    }
+}
+
 /// [start, end) of the local day `offset` days from today, as unix seconds.
 fn day_bounds(offset: usize) -> (i64, i64) {
     let today = ZonedDateTime::now().date();
-    let at = |d: Date| crate::google::local_day_start(d).unwrap_or_else(|| d.to_zoned_datetime(TimeZone::UTC).map(|z| z.timestamp().as_second()).unwrap_or_default());
+    let at = |d: Date| crate::timeutil::local_day_start(d).unwrap_or_else(|| d.to_zoned_datetime(TimeZone::UTC).map(|z| z.timestamp().as_second()).unwrap_or_default());
     let d = today.checked_add(Span::new().days(offset as i64)).unwrap_or(today);
     (at(d), at(d.checked_add(Span::new().days(1)).unwrap_or(d)))
 }
@@ -226,6 +251,7 @@ fn to_item(e: &StoredEvent, now: i64, today: bool) -> (EventItem, Urls) {
         tone: color_from_hex(&e.calendar_color),
         link: ev.links.first().map(|l| l.kind.clone()).unwrap_or_default().into(),
         live: today && !ev.all_day && ev.start <= now && now < ev.end,
+        progress: if today && !ev.all_day { progress_of(ev.start, ev.end, now) } else { 0.0 },
     };
     let urls = Urls { details: ev.html_link.clone(), join: ev.links.first().map(|l| l.url.clone()).unwrap_or_default() };
     (item, urls)
@@ -269,6 +295,53 @@ impl DaySource for LiveSource {
         });
         build_day_view(events, day, now)
     }
+
+    fn sync_status(&self) -> (String, bool) {
+        let accounts = self.store.lock_recover().accounts().unwrap_or_default();
+        sync_status(&accounts, jiff::Timestamp::now().as_second())
+    }
+
+    fn busy(&self) -> Vec<bool> {
+        let bounds: Vec<(i64, i64)> = (0..DAYS_AHEAD).map(day_bounds).collect();
+        let events = self.store.lock_recover().events_between(bounds[0].0, bounds[DAYS_AHEAD - 1].1).unwrap_or_default();
+        busy_days(&bounds, events.iter().map(|e| (e.event.start, e.event.end)))
+    }
+
+    fn marks(&self) -> Vec<Vec<slint::Color>> {
+        let bounds: Vec<(i64, i64)> = (0..DAYS_AHEAD).map(day_bounds).collect();
+        let events = self.store.lock_recover().events_between(bounds[0].0, bounds[DAYS_AHEAD - 1].1).unwrap_or_default();
+        day_marks(&bounds, events.iter().map(|e| (e.event.start, e.event.end, color_from_hex(&e.calendar_color))))
+    }
+}
+
+/// Per day, the distinct marks (calendar colors) of the events it holds, at most [`MAX_MARKS`].
+fn day_marks<T: Clone + PartialEq>(bounds: &[(i64, i64)], events: impl Iterator<Item = (i64, i64, T)>) -> Vec<Vec<T>> {
+    let mut marks: Vec<Vec<T>> = vec![Vec::new(); bounds.len()];
+    for (start, end, mark) in events {
+        for (i, (day_start, day_end)) in bounds.iter().enumerate() {
+            if start < *day_end && end.max(start + 1) > *day_start && marks[i].len() < MAX_MARKS && !marks[i].contains(&mark) {
+                marks[i].push(mark.clone());
+            }
+        }
+    }
+    marks
+}
+
+/// Dots drawn under a day number in the picker.
+const MAX_MARKS: usize = 3;
+
+/// Which of the days (`[start, end)` bounds) hold at least one of the events (`(start, end)`).
+fn busy_days(bounds: &[(i64, i64)], events: impl Iterator<Item = (i64, i64)>) -> Vec<bool> {
+    let mut busy = vec![false; bounds.len()];
+    for (start, end) in events {
+        for (i, (day_start, day_end)) in bounds.iter().enumerate() {
+            // A zero-length event still belongs to the day it starts in.
+            if start < *day_end && end.max(start + 1) > *day_start {
+                busy[i] = true;
+            }
+        }
+    }
+    busy
 }
 
 /// Rebuild the account and calendar lists from the cache.
@@ -288,10 +361,12 @@ pub fn refresh_settings(settings: &SettingsWindow, store: &Mutex<Store>) {
             };
             AccountItem {
                 id: a.id as i32,
-                email: a.email.clone().into(),
-                provider: format!("Google  ·  {detail}").into(),
+                email: a.title().into(),
+                kind: a.provider.clone().into(),
+                provider: format!("{}  ·  {detail}", a.kind().map_or_else(|| a.provider.clone(), |k| k.display_name().to_string())).into(),
                 status: if reauth { t!("Sign-in expired") } else if a.last_error.is_some() { t!("Sync error") } else { t!("Connected") }.into(),
                 needs_reauth: reauth,
+                failing: !reauth && a.last_error.is_some(),
             }
         })
         .collect();
@@ -336,6 +411,17 @@ pub fn notifier(settings: slint::Weak<SettingsWindow>, popover: slint::Weak<Tray
                 }
             }
             Note::Message(m) => s.set_note(m.into()),
+            Note::SuggestedName { url, name } => {
+                // Only while the form still shows that address and the name has not been filled in.
+                if s.get_ics_open() && s.get_ics_url().trim() == url.trim() && s.get_ics_name().is_empty() {
+                    s.set_ics_name(name.into());
+                }
+            }
+            Note::Connected => {
+                s.set_ics_open(false);
+                s.set_ics_url("".into());
+                s.set_ics_name("".into());
+            }
             Note::SyncDone { id, ok } => {
                 // Only the account the user is waiting for drives the button and the toast.
                 if s.get_sync_id() == id as i32 && s.get_sync_state() == 1 {
@@ -354,7 +440,27 @@ pub fn attach_settings(settings: &SettingsWindow, service: Rc<Service>) {
 
     {
         let svc = service.clone();
-        settings.on_add_account(move || svc.send(Cmd::AddAccount));
+        settings.on_add_account(move || svc.send(Cmd::AddAccount(ProviderKind::Google, ConnectInput::Interactive)));
+    }
+    {
+        let svc = service.clone();
+        let weak = settings.as_weak();
+        settings.on_add_ics(move |url, name| {
+            let (url, name) = (url.to_string(), name.trim().to_string());
+            // Empty means: the feed's own name, or its host.
+            let name = Some(name).filter(|n| !n.is_empty());
+            if let Some(err) = name.as_deref().and_then(crate::ics::name_error) {
+                if let Some(s) = weak.upgrade() {
+                    s.set_note(err.into());
+                }
+                return;
+            }
+            svc.send(Cmd::AddAccount(ProviderKind::Ics, ConnectInput::Url { url, name }));
+        });
+    }
+    {
+        let svc = service.clone();
+        settings.on_ics_url_edited(move |url| svc.send(Cmd::SuggestName(url.to_string())));
     }
     {
         let svc = service.clone();
@@ -445,6 +551,37 @@ pub fn attach_settings(settings: &SettingsWindow, service: Rc<Service>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn account(last_sync: Option<i64>, last_error: Option<&str>) -> crate::model::Account {
+        crate::model::Account { id: 1, provider: "ics".into(), email: "x".into(), status: crate::model::STATUS_OK.into(), last_sync, last_error: last_error.map(String::from), label: None }
+    }
+
+    #[test]
+    fn sync_status_reports_freshness_and_problems() {
+        assert_eq!(sync_status(&[], 1000), (String::new(), false));
+        assert!(sync_status(&[account(Some(990), None)], 1000).0.len() > 3);
+        assert!(!sync_status(&[account(Some(990), None)], 1000).1);
+        assert!(sync_status(&[account(Some(990), Some("boom"))], 1000).1, "an error is a problem");
+        let two = [account(Some(990), None), account(Some(1000 - 7200), None)];
+        assert!(sync_status(&two, 1000).0.contains("2h"), "the oldest account counts");
+        assert!(!sync_status(&[account(None, None)], 1000).1);
+    }
+
+    #[test]
+    fn day_marks_collect_distinct_colors_up_to_three() {
+        let bounds = [(0, 100), (100, 200)];
+        let events = [(10, 20, 'a'), (30, 40, 'a'), (50, 60, 'b'), (70, 80, 'c'), (90, 95, 'd'), (150, 160, 'b')];
+        assert_eq!(day_marks(&bounds, events.into_iter()), [vec!['a', 'b', 'c'], vec!['b']]);
+    }
+
+    #[test]
+    fn busy_days_mark_every_day_an_event_touches() {
+        let day = 86_400;
+        let bounds: Vec<(i64, i64)> = (0..4).map(|i| (i * day, (i + 1) * day)).collect();
+        let busy = busy_days(&bounds, [(day + 10, day + 20), (2 * day - 5, 3 * day + 5)].into_iter());
+        assert_eq!(busy, [false, true, true, true]);
+        assert_eq!(busy_days(&bounds, [(0, 0)].into_iter()), [true, false, false, false], "zero length");
+    }
 
     #[test]
     fn notes_lose_markup_and_keep_line_breaks() {
@@ -550,6 +687,14 @@ mod tests {
         assert!(v.next.is_none());
         assert_eq!(v.list.len(), 1);
         assert_eq!(v.label, "Tomorrow");
+    }
+
+    #[test]
+    fn progress_runs_from_start_to_end() {
+        assert_eq!(progress_of(100, 200, 50), 0.0);
+        assert_eq!(progress_of(100, 200, 150), 0.5);
+        assert_eq!(progress_of(100, 200, 300), 1.0);
+        assert_eq!(progress_of(100, 100, 100), 0.0, "zero length");
     }
 
     #[test]
