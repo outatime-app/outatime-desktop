@@ -15,7 +15,7 @@ use crate::platform;
 use crate::quiet::Quiet;
 use crate::scheduler::{self, Params};
 use crate::store::{LockExt, Store};
-use crate::ui::{AlertPopup, Theme, Zoom};
+use crate::ui::{AlertPopup, Motion, Theme, Zoom};
 
 /// Postpone choices, in minutes from the moment of the click.
 const POSTPONE_DEFAULT: [i32; 3] = [2, 5, 10];
@@ -404,6 +404,7 @@ impl Alerts {
             self.extras.borrow_mut().push(p);
         }
         let theme = self.popup.global::<Theme>().get_mode();
+        let reduced = self.popup.global::<Motion>().get_reduced();
         for (k, p) in self.extras.borrow().iter().enumerate() {
             if k >= extra_count {
                 p.window().hide().ok();
@@ -411,6 +412,7 @@ impl Alerts {
             }
             let was = p.window().is_visible() && !retrying;
             p.global::<Theme>().set_mode(theme);
+            p.global::<Motion>().set_reduced(reduced);
             self.fill(p, &e, now);
             if !was {
                 p.global::<Zoom>().set_factor(zoom);

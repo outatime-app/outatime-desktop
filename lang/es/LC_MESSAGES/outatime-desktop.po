@@ -872,3 +872,9 @@ msgstr "Buscar ajustes"
 
 msgid "No match"
 msgstr "Sin resultados"
+
+msgid "Reduce animations"
+msgstr "Reducir animaciones"
+
+msgid "Turns off fades and transitions. Helps on older computers."
+msgstr "Desactiva fundidos y transiciones. Útil en ordenadores antiguos."

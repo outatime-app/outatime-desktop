@@ -1,5 +1,5 @@
-import { Theme } from "theme.slint";
-import { Card, SettingRow, StackedRow, Toggle, VolumeSlider, Chip, Segmented, ChoiceGrid, GhostButton, PrimaryButton, CoffeeButton, Divider, Dot, CalendarItem, AccountItem, GoogleLogo, CalendarLogo, AddMenuButton, Spinner, SearchEntry, Highlight } from "widgets.slint";
+import { Theme, Motion } from "theme.slint";
+import { Card, SettingRow, StackedRow, Toggle, VolumeSlider, Chip, Segmented, ChoiceGrid, GhostButton, PrimaryButton, CoffeeButton, Divider, Dot, CalendarItem, AccountItem, GoogleLogo, CalendarLogo, AddMenuButton, Spinner, SearchEntry, Highlight, RowGlow } from "widgets.slint";
 
 component NavItem inherits Rectangle {
     in property <string> label;
@@ -24,21 +24,26 @@ component NavItem inherits Rectangle {
     }
 }
 
-component PageTitle inherits VerticalLayout {
+component PageTitle inherits Rectangle {
     in property <string> title;
     in property <string> subtitle;
-    spacing: 4px;
-    Text {
-        text: root.title;
-        color: Theme.text;
-        font-size: 24px;
-        font-weight: 500;
-    }
-    Text {
-        text: root.subtitle;
-        color: Theme.text-muted;
-        font-size: 13px;
-        wrap: word-wrap;
+    preferred-height: title-lay.preferred-height;
+    // The search glows the title when it leads to a page as a whole.
+    RowGlow { label: root.title; x: -12px; width: parent.width + 24px; height: parent.height; }
+    title-lay := VerticalLayout {
+        spacing: 4px;
+        Text {
+            text: root.title;
+            color: Theme.text;
+            font-size: 24px;
+            font-weight: 500;
+        }
+        Text {
+            text: root.subtitle;
+            color: Theme.text-muted;
+            font-size: 13px;
+            wrap: word-wrap;
+        }
     }
 }
 
@@ -55,7 +60,7 @@ component SearchBox inherits Rectangle {
     background: Theme.bg;
     border-width: 1px;
     border-color: input.has-focus ? Theme.text-dim : Theme.border-strong;
-    animate border-color { duration: 120ms; }
+    animate border-color { duration: Motion.quick; }
     Text {
         x: 12px;
         width: 16px;
@@ -88,9 +93,29 @@ component SearchBox inherits Rectangle {
             single-line: true;
         }
     }
+    // The shortcut, as a small key cap while the box is idle.
+    if root.value == "" && !input.has-focus : Rectangle {
+        x: parent.width - self.width - 8px;
+        y: (parent.height - self.height) / 2;
+        width: 46px;
+        height: 18px;
+        border-radius: 4px;
+        border-width: 1px;
+        border-color: Theme.text-muted.with-alpha(0.5);
+        Text {
+            width: parent.width;
+            height: parent.height;
+            text: "Ctrl+F";
+            color: Theme.text-muted;
+            font-size: 10px;
+            font-weight: 600;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
     if root.value == "" : Text {
         x: 34px;
-        width: parent.width - 34px - 12px;
+        width: parent.width - 34px - (input.has-focus ? 12px : 62px);
         height: parent.height;
         text: root.placeholder;
         color: Theme.text-muted;
@@ -1032,6 +1057,7 @@ component GeneralPage inherits VerticalLayout {
     in-out property <bool> start-with-windows;
     in-out property <bool> tray-countdown;
     in-out property <bool> privacy-mode;
+    in-out property <bool> reduce-motion;
     in-out property <bool> auto-update;
     in-out property <bool> support-reminders;
     callback support();
@@ -1074,6 +1100,15 @@ component GeneralPage inherits VerticalLayout {
         }
         Divider { }
         SettingRow {
+            label: @tr("Reduce animations");
+            hint: @tr("Turns off fades and transitions. Helps on older computers.");
+            Toggle {
+                checked <=> root.reduce-motion;
+                toggled(v) => { root.changed(); }
+            }
+        }
+        Divider { }
+        SettingRow {
             label: @tr("Start with Windows");
             Toggle {
                 checked <=> root.start-with-windows;
@@ -1099,15 +1134,19 @@ component GeneralPage inherits VerticalLayout {
             }
         }
         Divider { }
-        VerticalLayout {
-            padding-top: 12px;
-            padding-bottom: 14px;
-            spacing: 10px;
-            Text { text: @tr("Language"); color: Theme.text; font-size: 14px; }
-            Segmented {
-                options: root.language-options;
-                index <=> root.language-index;
-                selected(i) => { root.language-changed(i); }
+        Rectangle {
+            preferred-height: lang-lay.preferred-height;
+            RowGlow { label: @tr("Language"); x: -17px; width: parent.width + 34px; height: parent.height; }
+            lang-lay := VerticalLayout {
+                padding-top: 12px;
+                padding-bottom: 14px;
+                spacing: 10px;
+                Text { text: @tr("Language"); color: Theme.text; font-size: 14px; }
+                Segmented {
+                    options: root.language-options;
+                    index <=> root.language-index;
+                    selected(i) => { root.language-changed(i); }
+                }
             }
         }
       }
@@ -1123,6 +1162,7 @@ component GeneralPage inherits VerticalLayout {
         if root.update-notice != "" : Divider { }
         SettingRow {
             label: "OUTATIME \{root.app-version}";
+            glow: @tr("Check for updates");
             hint: root.update-status;
             hint-color: root.update-tone == 1 ? Theme.success : root.update-tone == 2 ? Theme.danger : Theme.text-muted;
             HorizontalLayout {
@@ -1258,44 +1298,46 @@ export component SettingsWindow inherits Window {
     // Search: the index of settings (names are translated), what the box holds, and the matches
     // (filled by Rust on every edit).
     in property <[SearchEntry]> search-index: [
-        { label: @tr("Accounts"), page: 0, place: @tr("Accounts") },
-        { label: @tr("Add calendar"), page: 0, place: @tr("Accounts") },
-        { label: @tr("Calendars"), page: 1, place: @tr("Calendars") },
-        { label: @tr("Reminders for this calendar"), page: 1, place: @tr("Calendars") },
-        { label: @tr("Remind me before"), page: 2, place: @tr("Alerts") },
-        { label: @tr("Snooze for"), page: 2, place: @tr("Alerts") },
-        { label: @tr("Final alert"), page: 2, place: @tr("Alerts") },
-        { label: @tr("Postpone choices"), page: 2, place: @tr("Alerts") },
-        { label: @tr("Show alert on"), page: 2, place: @tr("Alerts") },
-        { label: @tr("Screen"), page: 2, place: @tr("Alerts") },
-        { label: @tr("Popup position"), page: 2, place: @tr("Alerts") },
-        { label: @tr("Popup size"), page: 2, place: @tr("Alerts") },
-        { label: @tr("Test alert"), page: 2, place: @tr("Alerts") },
-        { label: @tr("Sound"), page: 2, place: @tr("Alerts") },
-        { label: @tr("Volume"), page: 2, place: @tr("Alerts") },
-        { label: @tr("Fade in"), page: 2, place: @tr("Alerts") },
-        { label: @tr("Louder if ignored"), page: 2, place: @tr("Alerts") },
-        { label: @tr("Only events with a meeting link"), page: 2, place: @tr("Alerts") },
-        { label: @tr("Skip all-day events"), page: 2, place: @tr("Alerts") },
-        { label: @tr("Skip declined events"), page: 2, place: @tr("Alerts") },
-        { label: @tr("Hold reminders in full screen"), page: 2, place: @tr("Alerts") },
-        { label: @tr("Mute overnight"), page: 3, place: @tr("Quiet hours") },
-        { label: @tr("Quiet days"), page: 3, place: @tr("Quiet hours") },
-        { label: @tr("Theme"), page: 4, place: @tr("General") },
-        { label: @tr("Start with Windows"), page: 4, place: @tr("General") },
-        { label: @tr("Show time remaining on tray icon"), page: 4, place: @tr("General") },
-        { label: @tr("Privacy mode"), page: 4, place: @tr("General") },
-        { label: @tr("Language"), page: 4, place: @tr("General") },
-        { label: @tr("Check for updates"), page: 4, place: @tr("General") },
-        { label: @tr("Low-memory graphics"), page: 4, place: @tr("General") },
-        { label: @tr("Support Outatime"), page: 4, place: @tr("General") }
+        { label: @tr("Accounts"), page: 0, place: @tr("Accounts"), hint: "" },
+        { label: @tr("Add calendar"), page: 0, place: @tr("Accounts"), hint: "" },
+        { label: @tr("Calendars"), page: 1, place: @tr("Calendars"), hint: "" },
+        { label: @tr("Reminders for this calendar"), page: 1, place: @tr("Calendars"), hint: "" },
+        { label: @tr("Remind me before"), page: 2, place: @tr("Alerts"), hint: @tr("Pick several to get more than one reminder.") },
+        { label: @tr("Snooze for"), page: 2, place: @tr("Alerts"), hint: @tr("Never goes past the final alert.") },
+        { label: @tr("Final alert"), page: 2, place: @tr("Alerts"), hint: @tr("Reopens before the start unless you dismiss the event.") },
+        { label: @tr("Postpone choices"), page: 2, place: @tr("Alerts"), hint: @tr("Minutes from the click. Choices that end after the event disappear.") },
+        { label: @tr("Show alert on"), page: 2, place: @tr("Alerts"), hint: "" },
+        { label: @tr("Screen"), page: 2, place: @tr("Alerts"), hint: "" },
+        { label: @tr("Popup position"), page: 2, place: @tr("Alerts"), hint: "" },
+        { label: @tr("Popup size"), page: 2, place: @tr("Alerts"), hint: "" },
+        { label: @tr("Test alert"), page: 2, place: @tr("Alerts"), hint: "" },
+        { label: @tr("Sound"), page: 2, place: @tr("Alerts"), hint: @tr("Click a sound to hear it.") },
+        { label: @tr("Volume"), page: 2, place: @tr("Alerts"), hint: "" },
+        { label: @tr("Fade in"), page: 2, place: @tr("Alerts"), hint: @tr("The sound rises over the first 5 seconds.") },
+        { label: @tr("Louder if ignored"), page: 2, place: @tr("Alerts"), hint: @tr("Volume is already at maximum.") },
+        { label: @tr("Only events with a meeting link"), page: 2, place: @tr("Alerts"), hint: @tr("Meet, Zoom, Teams and Webex links are detected.") },
+        { label: @tr("Skip all-day events"), page: 2, place: @tr("Alerts"), hint: "" },
+        { label: @tr("Skip declined events"), page: 2, place: @tr("Alerts"), hint: "" },
+        { label: @tr("Hold reminders in full screen"), page: 2, place: @tr("Alerts"), hint: @tr("While a full-screen app or presentation is active. The final alert still shows.") },
+        { label: @tr("Mute overnight"), page: 3, place: @tr("Quiet hours"), hint: @tr("Applies every day, across midnight.") },
+        { label: @tr("Quiet days"), page: 3, place: @tr("Quiet hours"), hint: "" },
+        { label: @tr("Theme"), page: 4, place: @tr("General"), hint: @tr("System follows the Windows light or dark setting.") },
+        { label: @tr("Start with Windows"), page: 4, place: @tr("General"), hint: "" },
+        { label: @tr("Show time remaining on tray icon"), page: 4, place: @tr("General"), hint: @tr("Hours when far away, minutes when close.") },
+        { label: @tr("Privacy mode"), page: 4, place: @tr("General"), hint: @tr("Hides event titles and details in popups until you click the eye.") },
+        { label: @tr("Reduce animations"), page: 4, place: @tr("General"), hint: @tr("Turns off fades and transitions. Helps on older computers.") },
+        { label: @tr("Language"), page: 4, place: @tr("General"), hint: "" },
+        { label: @tr("Check for updates"), page: 4, place: @tr("General"), hint: @tr("Looks on GitHub at start and once a day. Nothing installs without your click.") },
+        { label: @tr("Low-memory graphics"), page: 4, place: @tr("General"), hint: "" },
+        { label: @tr("Support Outatime"), page: 4, place: @tr("General"), hint: @tr("Free and open source. If it keeps you on time, you can buy me a coffee.") }
     ];
     in-out property <string> search-text;
     in-out property <[SearchEntry]> search-hits;
     callback search-edited(string);
     function choose(hit: SearchEntry) {
         Highlight.peak = false;
-        Highlight.label = hit.label;
+        // Entries without a row of their own glow the title of their page.
+        Highlight.label = hit.label == @tr("Add calendar") ? @tr("Accounts") : hit.label == @tr("Reminders for this calendar") ? @tr("Calendars") : hit.label;
         root.hl-tick = 1;
         root.page = hit.page;
         root.search-text = "";
@@ -1317,6 +1359,23 @@ export component SettingsWindow inherits Window {
                 Highlight.label = "";
                 root.hl-tick = 0;
             }
+        }
+    }
+    // Changing page fades the new one in: the value drops to 0 at once (`page-snap`), then rises.
+    property <float> page-in: 1;
+    property <bool> page-snap: false;
+    changed page => {
+        root.page-snap = true;
+        root.page-in = 0;
+        page-fade.running = true;
+    }
+    page-fade := Timer {
+        interval: 30ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.page-snap = false;
+            root.page-in = 1;
         }
     }
     // Brief "Saved" note after a setting changes (settings apply as soon as they are touched).
@@ -1367,6 +1426,7 @@ export component SettingsWindow inherits Window {
     callback restore-quiet();
     callback restore-general();
     in-out property <bool> privacy-mode;
+    in-out property <bool> reduce-motion;
     in-out property <bool> start-with-windows;
     in-out property <bool> tray-countdown;
     in-out property <bool> auto-update;
@@ -1446,7 +1506,7 @@ export component SettingsWindow inherits Window {
                 border-radius: 12px;
                 background: Theme.success.with-alpha(0.14);
                 opacity: root.saved-shown ? 1 : 0;
-                animate opacity { duration: 200ms; }
+                animate opacity { duration: Motion.normal; }
                 saved-text := Text {
                     text: "\u{2713}  " + @tr("Saved");
                     color: Theme.success;
@@ -1459,6 +1519,8 @@ export component SettingsWindow inherits Window {
                 }
             }
             fl := Flickable {
+                opacity: root.page-in;
+                animate opacity { duration: root.page-snap ? 0ms : Motion.normal; easing: ease-out; }
                 content-height: max(content.preferred-height, self.height);
                 content := VerticalLayout {
                 width: parent.width;
@@ -1542,6 +1604,7 @@ export component SettingsWindow inherits Window {
                     start-with-windows <=> root.start-with-windows;
                     tray-countdown <=> root.tray-countdown;
                     privacy-mode <=> root.privacy-mode;
+                    reduce-motion <=> root.reduce-motion;
                     auto-update <=> root.auto-update;
                     support-reminders <=> root.support-reminders;
                     support => { root.open-support(); }
@@ -1587,7 +1650,7 @@ export component SettingsWindow inherits Window {
                     height: parent.thumb-h;
                     border-radius: self.width / 2;
                     background: bar.pressed ? Theme.text-muted : bar.has-hover ? Theme.text-muted.with-alpha(0.7) : Theme.border-strong;
-                    animate width { duration: 100ms; }
+                    animate width { duration: Motion.quick; }
                 }
                 bar := TouchArea {
                     mouse-cursor: pointer;
@@ -1647,12 +1710,12 @@ export component SettingsWindow inherits Window {
 
     // Search: top right of every page. It widens while it has the focus.
     search-box := SearchBox {
-        width: self.focused || root.search-text != "" ? 300px : 220px;
-        animate width { duration: 150ms; easing: ease-out; }
+        width: self.focused || root.search-text != "" ? 300px : 250px;
+        animate width { duration: Motion.quick; easing: ease-out; }
         x: root.width - self.width - 20px;
         y: 14px;
         value <=> root.search-text;
-        placeholder: @tr("Search settings") + "  (Ctrl+F)";
+        placeholder: @tr("Search settings");
         edited => { root.search-edited(root.search-text); }
         accepted => { if (root.search-hits.length > 0) { root.choose(root.search-hits[0]); } }
     }
@@ -1662,6 +1725,10 @@ export component SettingsWindow inherits Window {
         clicked => { root.search-text = ""; }
     }
     if root.search-text != "" : Rectangle {
+        property <float> shown: 0;
+        init => { self.shown = 1; }
+        opacity: self.shown;
+        animate opacity { duration: Motion.quick; }
         x: search-box.absolute-position.x + search-box.width - self.width;
         y: search-box.absolute-position.y + search-box.height + 6px;
         width: 330px;

@@ -1,4 +1,4 @@
-import { Theme, Zoom } from "theme.slint";
+import { Theme, Zoom, Motion } from "theme.slint";
 
 export struct AttendeeItem {
     name: string,
@@ -31,6 +31,8 @@ export struct SearchEntry {
     label: string,
     page: int,
     place: string,
+    // The row's description, searched too but never shown.
+    hint: string,
 }
 
 export struct CalendarItem {
@@ -115,7 +117,7 @@ export component CoffeeButton inherits Rectangle {
     min-width: lay.min-width;
     border-radius: 8px;
     background: ta.pressed ? #e6c800 : ta.has-hover ? #f5d400 : #ffdd00;
-    animate background { duration: 120ms; }
+    animate background { duration: Motion.quick; }
     lay := HorizontalLayout {
         padding-left: 14px;
         padding-right: 14px;
@@ -166,7 +168,7 @@ export component PrimaryButton inherits Rectangle {
     min-width: lay.min-width;
     border-radius: 6px * Zoom.factor;
     background: ta.pressed ? root.fill.mix(Theme.bg, 0.72) : ta.has-hover ? root.fill.mix(Theme.bg, 0.88) : root.fill;
-    animate background { duration: 120ms; }
+    animate background { duration: Motion.quick; }
     lay := HorizontalLayout {
         padding-left: (root.compact ? 12px : 18px) * Zoom.factor;
         padding-right: (root.compact ? 12px : 18px) * Zoom.factor;
@@ -281,7 +283,7 @@ export component GhostButton inherits Rectangle {
     border-color: root.edge;
     background: root.fill != transparent ? root.fill : !root.enabled ? transparent : ta.pressed ? Theme.surface-2 : ta.has-hover ? Theme.surface : transparent;
     opacity: root.enabled ? 1 : 0.55;
-    animate background { duration: 120ms; }
+    animate background { duration: Motion.quick; }
     lay := HorizontalLayout {
         padding-left: (root.icon != "" ? 6px : 12px) * Zoom.factor;
         padding-right: (root.icon != "" ? 6px : 12px) * Zoom.factor;
@@ -408,7 +410,7 @@ export component Toggle inherits Rectangle {
     border-radius: 11px;
     background: root.checked ? Theme.primary : Theme.border-strong;
     opacity: root.enabled ? 1 : 0.4;
-    animate background { duration: 140ms; }
+    animate background { duration: Motion.quick; }
     Rectangle {
         x: root.checked ? root.width - self.width - 3px : 3px;
         y: 3px;
@@ -416,7 +418,7 @@ export component Toggle inherits Rectangle {
         height: 16px;
         border-radius: 8px;
         background: root.checked ? Theme.on-primary : Theme.bg;
-        animate x { duration: 140ms; easing: ease-out; }
+        animate x { duration: Motion.quick; easing: ease-out; }
     }
     function activate() {
         if (root.enabled) {
@@ -600,11 +602,11 @@ export global Highlight {
 }
 
 // Soft glow behind a row while it is the highlighted one (1 s in, 1 s out).
-component RowGlow inherits Rectangle {
+export component RowGlow inherits Rectangle {
     in property <string> label;
     property <bool> hit: Highlight.label != "" && Highlight.label == root.label;
     property <float> level: root.hit && Highlight.peak ? 1 : 0;
-    animate level { duration: 1s; easing: ease-in-out; }
+    animate level { duration: Motion.glow; easing: ease-in-out; }
     // A band across the whole card, between the dividers (a card pads its rows by 18 px).
     background: Theme.accent.with-alpha(0.15 * root.level);
     // A thin bar on the left edge makes it easy to spot.
@@ -624,9 +626,11 @@ export component SettingRow inherits Rectangle {
     in property <string> label;
     in property <string> hint;
     in property <color> hint-color: Theme.text-muted;
+    // The name the search glows this row under (the label, unless that changes with the data).
+    in property <string> glow: root.label;
     min-height: 56px;
     preferred-height: 60px;
-    RowGlow { label: root.label; x: -17px; width: parent.width + 34px; height: parent.height; }
+    RowGlow { label: root.glow; x: -17px; width: parent.width + 34px; height: parent.height; }
     HorizontalLayout {
         spacing: 16px;
         VerticalLayout {
@@ -882,7 +886,7 @@ export component AddMenuButton inherits Rectangle {
     max-width: lay.preferred-width;
     border-radius: 6px;
     background: ta.pressed ? Theme.primary.brighter(0.2) : Theme.primary;
-    animate background { duration: 120ms; }
+    animate background { duration: Motion.quick; }
     lay := HorizontalLayout {
         padding-left: 16px;
         padding-right: 12px;

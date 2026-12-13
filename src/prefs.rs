@@ -10,21 +10,18 @@ use crate::platform::{self, MonitorInfo};
 use crate::quiet::parse_hm;
 use crate::ui::SettingsWindow;
 
-/// Indices of the settings whose name or page matches every word of `query` (case ignored).
-pub fn search_matches(entries: &[(String, String)], query: &str) -> Vec<usize> {
+/// Indices of the settings (`(name, page, description)`) that match every word of `query`, case
+/// ignored. Matches in the name or the page come before those found only in the description.
+pub fn search_matches(entries: &[(String, String, String)], query: &str) -> Vec<usize> {
     let words: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
     if words.is_empty() {
         return Vec::new();
     }
-    entries
-        .iter()
-        .enumerate()
-        .filter(|(_, (label, place))| {
-            let hay = format!("{label} {place}").to_lowercase();
-            words.iter().all(|w| hay.contains(w))
-        })
-        .map(|(i, _)| i)
-        .collect()
+    let all_in = |hay: &str| words.iter().all(|w| hay.contains(w));
+    let by_name = |(label, place, _): &(String, String, String)| all_in(&format!("{label} {place}").to_lowercase());
+    let found: Vec<usize> = (0..entries.len()).filter(|&i| by_name(&entries[i])).collect();
+    let in_text = (0..entries.len()).filter(|&i| !by_name(&entries[i]) && all_in(&format!("{} {} {}", entries[i].0, entries[i].1, entries[i].2).to_lowercase()));
+    found.iter().copied().chain(in_text).collect()
 }
 
 /// Choices offered by the window, in display order.
@@ -160,7 +157,7 @@ pub fn attach(s: &SettingsWindow, config: Rc<RefCell<Config>>) {
         s.on_search_edited(move |q| {
             let Some(s) = weak.upgrade() else { return };
             let index: Vec<_> = s.get_search_index().iter().collect();
-            let keys: Vec<(String, String)> = index.iter().map(|e| (e.label.to_string(), e.place.to_string())).collect();
+            let keys: Vec<(String, String, String)> = index.iter().map(|e| (e.label.to_string(), e.place.to_string(), e.hint.to_string())).collect();
             let hits: Vec<_> = search_matches(&keys, q.as_str()).into_iter().map(|i| index[i].clone()).collect();
             s.set_search_hits(ModelRc::new(VecModel::from(hits)));
         });
@@ -313,13 +310,21 @@ pub fn attach(s: &SettingsWindow, config: Rc<RefCell<Config>>) {
 mod tests {
     #[test]
     fn search_matches_every_word_in_the_name_or_the_page() {
-        let e = |l: &str, p: &str| (l.to_string(), p.to_string());
+        let e = |l: &str, p: &str| (l.to_string(), p.to_string(), String::new());
         let entries = [e("Snooze for", "Alerts"), e("Mute overnight", "Quiet hours"), e("Sound", "Alerts"), e("Privacy mode", "General")];
         assert_eq!(search_matches(&entries, "snooze"), [0]);
         assert_eq!(search_matches(&entries, "ALERTS"), [0, 2], "the page name counts");
         assert_eq!(search_matches(&entries, "alerts sou"), [2], "every word must match");
         assert_eq!(search_matches(&entries, "  "), Vec::<usize>::new());
         assert!(search_matches(&entries, "zzz").is_empty());
+    }
+
+    #[test]
+    fn the_description_is_searched_after_the_names() {
+        let e = |l: &str, h: &str| (l.to_string(), "Alerts".to_string(), h.to_string());
+        let entries = [e("Zoom links", ""), e("Only events with a meeting link", "Meet, Zoom, Teams and Webex links are detected."), e("Sound", "Click a sound to hear it.")];
+        assert_eq!(search_matches(&entries, "zoom"), [0, 1], "the name match comes first");
+        assert_eq!(search_matches(&entries, "hear"), [2]);
     }
 
     use super::*;

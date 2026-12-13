@@ -1,4 +1,4 @@
-import { Theme } from "theme.slint";
+import { Theme, Motion } from "theme.slint";
 import { PrimaryButton, GhostButton, Divider, Dot, EventItem, CalCell, EyeButton, FooterIcon, ResizeZone, LinkLogo } from "widgets.slint";
 
 export { AttendeeItem } from "widgets.slint";
@@ -141,6 +141,11 @@ component EventDetails inherits Rectangle {
     background: Theme.surface;
     border-radius: 8px;
     preferred-height: lay.preferred-height;
+    // Fades in when it opens.
+    property <float> shown: 0;
+    init => { self.shown = 1; }
+    opacity: root.shown;
+    animate opacity { duration: Motion.normal; easing: ease-out; }
     lay := VerticalLayout {
         padding: 12px;
         spacing: 10px;
@@ -412,6 +417,26 @@ export component TrayPopover inherits Window {
 
     // Keyboard: arrows change day (month while the picker is open), T goes to today, Esc closes
     // the picker first and the popover after.
+    // A new day, or the picker opening or closing, fades the content in: it drops to 0 at once
+    // (`enter-snap`), then rises.
+    property <float> enter: 1;
+    property <bool> enter-snap: false;
+    changed day-index => { root.restart-enter(); }
+    changed picker-open => { root.restart-enter(); }
+    function restart-enter() {
+        root.enter-snap = true;
+        root.enter = 0;
+        enter-timer.running = true;
+    }
+    enter-timer := Timer {
+        interval: 30ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.enter-snap = false;
+            root.enter = 1;
+        }
+    }
     forward-focus: keys;
     keys := FocusScope {
         width: 0px;
@@ -491,6 +516,8 @@ export component TrayPopover inherits Window {
             Rectangle {
               vertical-stretch: 1;
               fl := Flickable {
+                opacity: root.enter;
+                animate opacity { duration: root.enter-snap ? 0ms : Motion.normal; easing: ease-out; }
                 width: parent.width;
                 height: parent.height;
                 content-height: max(body.preferred-height, self.height);

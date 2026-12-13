@@ -30,6 +30,15 @@ export global Theme {
 /// Scale of the alert popup (Settings: Normal / Large / Huge / Random). Every length in the popup
 /// and in the widgets it uses is multiplied by it, so text stays sharp (unlike a render transform).
 /// Each window has its own copy; everything else leaves it at 1.
+/// Animation lengths. "Reduce animations" (Settings) sets `reduced`, which turns every transition into
+/// an instant change; each window has its own copy of this.
+export global Motion {
+    in-out property <bool> reduced: false;
+    out property <duration> quick: reduced ? 0ms : 120ms;
+    out property <duration> normal: reduced ? 0ms : 200ms;
+    out property <duration> glow: reduced ? 0ms : 1s;
+}
+
 export global Zoom {
     in-out property <float> factor: 1.0;
 }

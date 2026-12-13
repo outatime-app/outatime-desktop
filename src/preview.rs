@@ -36,6 +36,19 @@ pub fn run(cli: &Cli) {
         settings.set_show_index(2);
     }
     settings.set_page(cli.page);
+    // A tag "glow_<name>" shows the row of that name lit, as after a click in the search results.
+    if let Some(name) = cli.tag.strip_prefix("-glow_") {
+        use slint::ComponentHandle;
+        // Lit a moment after the window opens, so the fade has started when the picture is taken.
+        let (weak, name) = (settings.as_weak(), name.to_string());
+        slint::Timer::single_shot(std::time::Duration::from_millis(150), move || {
+            if let Some(s) = weak.upgrade() {
+                let h = s.global::<crate::ui::Highlight>();
+                h.set_label(name.as_str().into());
+                h.set_peak(true);
+            }
+        });
+    }
     // Tag "tall" opens the window high enough to see long pages whole.
     if cli.tag.contains("tall") {
         settings.window().set_size(slint::LogicalSize::new(880.0, 1000.0));
