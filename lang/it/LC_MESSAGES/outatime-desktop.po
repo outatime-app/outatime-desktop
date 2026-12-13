@@ -863,3 +863,6 @@ msgstr "Avanzate"
 
 msgid "Saved"
 msgstr "Salvato"
+
+msgid "+{} waiting"
+msgstr "+{} in attesa"

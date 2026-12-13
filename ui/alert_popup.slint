@@ -22,6 +22,8 @@ export component AlertPopup inherits Window {
         triggered => { root.confirm-dismiss = false; }
     }
     in property <bool> has-link: true;
+    // Other alerts waiting behind this one.
+    in property <int> waiting: 0;
     // Privacy mode hides the details until the eye is clicked.
     in property <bool> privacy: false;
     in-out property <bool> revealed: false;
@@ -148,6 +150,13 @@ export component AlertPopup inherits Window {
                     text: root.masked ? "" : root.time-range;
                     color: Theme.text-muted;
                     font-size: 12px * Zoom.factor;
+                    vertical-alignment: center;
+                }
+                if root.waiting > 0 : Text {
+                    text: @tr("+{} waiting", root.waiting);
+                    color: Theme.accent;
+                    font-size: 12px * Zoom.factor;
+                    font-weight: 600;
                     vertical-alignment: center;
                 }
                 if root.privacy : EyeButton {

@@ -331,8 +331,20 @@ impl Alerts {
         let decision = route(self.current.borrow().as_ref(), &self.queue.borrow(), &e);
         match decision {
             Route::Show => self.show(e, now),
-            Route::Queue => self.queue.borrow_mut().push_back(e),
+            Route::Queue => {
+                self.queue.borrow_mut().push_back(e);
+                self.show_waiting();
+            }
             Route::Skip => {}
+        }
+    }
+
+    /// Tell every popup how many alerts wait behind the one on screen.
+    fn show_waiting(&self) {
+        let n = self.queue.borrow().len() as i32;
+        self.popup.set_waiting(n);
+        for p in self.extras.borrow().iter() {
+            p.set_waiting(n);
         }
     }
 
@@ -414,6 +426,7 @@ impl Alerts {
             }
         }
         *self.current.borrow_mut() = Some(e);
+        self.show_waiting();
     }
 
     fn place_again(&self) {
