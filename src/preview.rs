@@ -74,6 +74,11 @@ pub fn run(cli: &Cli) {
     }
     popover.set_privacy(cli.tag.contains("priv"));
     popover.set_revealed(cli.tag.contains("shown"));
+    // A tag containing "month" opens the day picker.
+    if cli.tag.contains("month") {
+        popover.set_picker_open(true);
+        crate::ui_build::render_popover(&popover, &crate::demo::DemoSource);
+    }
     let popup = build_popup();
     if let Some(secs) = cli.secs {
         popup.set_secs(secs);

@@ -297,7 +297,29 @@ impl DaySource for LiveSource {
         let events = self.store.lock_recover().events_between(bounds[0].0, bounds[DAYS_AHEAD - 1].1).unwrap_or_default();
         busy_days(&bounds, events.iter().map(|e| (e.event.start, e.event.end)))
     }
+
+    fn marks(&self) -> Vec<Vec<slint::Color>> {
+        let bounds: Vec<(i64, i64)> = (0..DAYS_AHEAD).map(day_bounds).collect();
+        let events = self.store.lock_recover().events_between(bounds[0].0, bounds[DAYS_AHEAD - 1].1).unwrap_or_default();
+        day_marks(&bounds, events.iter().map(|e| (e.event.start, e.event.end, color_from_hex(&e.calendar_color))))
+    }
 }
+
+/// Per day, the distinct marks (calendar colors) of the events it holds, at most [`MAX_MARKS`].
+fn day_marks<T: Clone + PartialEq>(bounds: &[(i64, i64)], events: impl Iterator<Item = (i64, i64, T)>) -> Vec<Vec<T>> {
+    let mut marks: Vec<Vec<T>> = vec![Vec::new(); bounds.len()];
+    for (start, end, mark) in events {
+        for (i, (day_start, day_end)) in bounds.iter().enumerate() {
+            if start < *day_end && end.max(start + 1) > *day_start && marks[i].len() < MAX_MARKS && !marks[i].contains(&mark) {
+                marks[i].push(mark.clone());
+            }
+        }
+    }
+    marks
+}
+
+/// Dots drawn under a day number in the picker.
+const MAX_MARKS: usize = 3;
 
 /// Which of the days (`[start, end)` bounds) hold at least one of the events (`(start, end)`).
 fn busy_days(bounds: &[(i64, i64)], events: impl Iterator<Item = (i64, i64)>) -> Vec<bool> {
@@ -534,6 +556,13 @@ mod tests {
         let two = [account(Some(990), None), account(Some(1000 - 7200), None)];
         assert!(sync_status(&two, 1000).0.contains("2h"), "the oldest account counts");
         assert!(!sync_status(&[account(None, None)], 1000).1);
+    }
+
+    #[test]
+    fn day_marks_collect_distinct_colors_up_to_three() {
+        let bounds = [(0, 100), (100, 200)];
+        let events = [(10, 20, 'a'), (30, 40, 'a'), (50, 60, 'b'), (70, 80, 'c'), (90, 95, 'd'), (150, 160, 'b')];
+        assert_eq!(day_marks(&bounds, events.into_iter()), [vec!['a', 'b', 'c'], vec!['b']]);
     }
 
     #[test]

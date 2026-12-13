@@ -102,14 +102,22 @@ component DayCell inherits Rectangle {
             horizontal-alignment: center;
             vertical-alignment: center;
         }
-        // Dot under the number: the day has events.
-        if root.cell.busy : Rectangle {
+        // Dots under the number: one per calendar that has events (a single accent dot when the colors are unknown).
+        if root.cell.busy && root.cell.tones.length == 0 : Rectangle {
             x: (parent.width - self.width) / 2;
             y: parent.height - 7px;
             width: 4px;
             height: 4px;
             border-radius: 2px;
             background: root.cell.selected ? Theme.on-primary : Theme.accent;
+        }
+        for t[i] in root.cell.tones : Rectangle {
+            x: (parent.width - root.cell.tones.length * 4px - (root.cell.tones.length - 1) * 2px) / 2 + i * 6px;
+            y: parent.height - 7px;
+            width: 4px;
+            height: 4px;
+            border-radius: 2px;
+            background: root.cell.selected ? Theme.on-primary : t;
         }
     }
     ta := TouchArea {
@@ -341,6 +349,7 @@ export component TrayPopover inherits Window {
     // Day picker: a month grid that replaces the day's events while it is open.
     in property <[CalCell]> cells;
     in property <[string]> weekdays;
+    in property <[int]> weeks;
     in property <string> month-label;
     in property <bool> can-prev-month;
     in property <bool> can-next-month;
@@ -512,6 +521,8 @@ export component TrayPopover inherits Window {
                         }
                     }
                     HorizontalLayout {
+                        // Week numbers get their own narrow column.
+                        Rectangle { width: 22px; }
                         for w in root.weekdays : Text {
                             horizontal-stretch: 1;
                             text: w;
@@ -522,6 +533,14 @@ export component TrayPopover inherits Window {
                         }
                     }
                     for r in 6 : HorizontalLayout {
+                        Text {
+                            width: 22px;
+                            text: root.weeks[r];
+                            color: Theme.text-muted.with-alpha(0.7);
+                            font-size: 10px;
+                            horizontal-alignment: left;
+                            vertical-alignment: center;
+                        }
                         for c in 7 : DayCell {
                             cell: root.cells[r * 7 + c];
                             pick(offset) => { root.pick-day(offset); }

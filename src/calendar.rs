@@ -23,6 +23,8 @@ pub struct Month {
     /// "Dec 2026"
     pub label: String,
     pub cells: Vec<Cell>,
+    /// ISO week number of each of the six rows.
+    pub weeks: Vec<i32>,
     pub can_prev: bool,
     pub can_next: bool,
 }
@@ -65,9 +67,15 @@ pub fn month_grid(today: Date, shift: i32, selected: usize, days: usize, busy: &
         }
     }
     let next_first = first.checked_add(Span::new().months(1)).unwrap_or(first);
+    // The Monday that starts each row (the row may begin in the previous month).
+    let grid_start = first.checked_sub(Span::new().days(lead as i64)).unwrap_or(first);
+    let weeks = (0..CELLS / 7)
+        .map(|r| grid_start.checked_add(Span::new().days(7 * r as i64)).map_or(0, |d| i32::from(d.iso_week_date().week())))
+        .collect();
     Month {
         label: crate::i18n::month_year(first),
         cells,
+        weeks,
         can_prev: shift > 0,
         can_next: days_between(today, next_first) < days as i32,
     }
@@ -132,6 +140,13 @@ mod tests {
         assert_eq!(count(&feb, |c| c.day > 0), 28);
         let dec = month_grid(date(2026, 12, 13), 1, 0, 60, &[]);
         assert!(dec.label.contains("2027"));
+    }
+
+    #[test]
+    fn rows_carry_their_iso_week_number() {
+        // Dec 2026: the 1st is a Tuesday in ISO week 49; the grid has six rows.
+        let m = month_grid(date(2026, 12, 13), 0, 0, 60, &[]);
+        assert_eq!(m.weeks, [49, 50, 51, 52, 53, 1]);
     }
 
     #[test]

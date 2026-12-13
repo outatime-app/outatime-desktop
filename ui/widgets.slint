@@ -52,6 +52,8 @@ export struct CalCell {
     today: bool,
     selected: bool,
     busy: bool,
+    // Colors of the calendars that have events that day (at most three).
+    tones: [color],
 }
 
 export struct AccountItem {

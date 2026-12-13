@@ -34,6 +34,11 @@ pub trait DaySource: Send + Sync {
     fn busy(&self) -> Vec<bool> {
         Vec::new()
     }
+    /// For each day from today, the colors of the calendars that have events (at most three);
+    /// the day picker draws one dot per color. Empty when unknown.
+    fn marks(&self) -> Vec<Vec<slint::Color>> {
+        Vec::new()
+    }
     /// Text for the footer about the freshness of the data, and whether it is a problem.
     fn sync_status(&self) -> (String, bool) {
         (String::new(), false)
@@ -100,11 +105,16 @@ fn set_later(p: &TrayPopover, source: &dyn DaySource) {
 fn render_calendar(p: &TrayPopover, source: &dyn DaySource) {
     let today = jiff::ZonedDateTime::now().date();
     let month = crate::calendar::month_grid(today, p.get_month_shift(), current_day(p, source), source.days(), &source.busy());
+    let marks = source.marks();
     let cells: Vec<CalCell> = month
         .cells
         .iter()
-        .map(|c| CalCell { day: c.day, offset: c.offset, today: c.today, selected: c.selected, busy: c.busy })
+        .map(|c| {
+            let tones = if c.offset >= 0 { marks.get(c.offset as usize).cloned().unwrap_or_default() } else { Vec::new() };
+            CalCell { day: c.day, offset: c.offset, today: c.today, selected: c.selected, busy: c.busy, tones: ModelRc::new(VecModel::from(tones)) }
+        })
         .collect();
+    p.set_weeks(ModelRc::new(VecModel::from(month.weeks.clone())));
     p.set_cells(ModelRc::new(VecModel::from(cells)));
     p.set_month_label(month.label.into());
     p.set_can_prev_month(month.can_prev);

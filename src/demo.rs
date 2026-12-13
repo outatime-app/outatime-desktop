@@ -118,6 +118,20 @@ impl DaySource for DemoSource {
         (0..DAYS.len()).map(|d| !events_for(d).is_empty()).collect()
     }
 
+    fn marks(&self) -> Vec<Vec<slint::Color>> {
+        (0..DAYS.len())
+            .map(|d| {
+                let mut tones: Vec<slint::Color> = Vec::new();
+                for e in events_for(d) {
+                    if tones.len() < 3 && !tones.contains(&e.tone) {
+                        tones.push(e.tone);
+                    }
+                }
+                tones
+            })
+            .collect()
+    }
+
     fn view(&self, day: usize) -> DayView {
         let day = day.min(DAYS.len() - 1);
         let mut list = events_for(day);
