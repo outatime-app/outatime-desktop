@@ -68,6 +68,25 @@ export component AlertPopup inherits Window {
         triggered => { root.secs -= 1; }
     }
 
+    // Keyboard shortcuts: Enter joins, S snoozes, Esc closes. They only work once the pointer has
+    // been over the popup, so a key typed in another app while it pops up never triggers one.
+    property <bool> armed: false;
+    forward-focus: keys;
+    keys := FocusScope {
+        width: 0px;
+        height: 0px;
+        key-pressed(e) => {
+            if (!root.armed) { return reject; }
+            if (e.text == Key.Escape) { root.close-alert(); return accept; }
+            if (e.text == Key.Return && root.has-link) { root.join(); return accept; }
+            if ((e.text == "s" || e.text == "S") && root.can-snooze) { root.snooze(); return accept; }
+            reject
+        }
+    }
+    // Shrinks while the Dismiss confirmation waits, so the timeout is visible.
+    property <float> confirm-frac: root.confirm-dismiss ? 0 : 1;
+    animate confirm-frac { duration: root.confirm-dismiss ? 4s : 0s; easing: linear; }
+
     Rectangle {
         background: root.is-final ? Theme.accent.mix(Theme.bg, 0.1) : Theme.bg;
         border-radius: 12px * Zoom.factor;
@@ -75,8 +94,19 @@ export component AlertPopup inherits Window {
         border-width: 4px * Zoom.factor;
         border-color: root.is-final ? Theme.accent : root.calendar-tone;
 
+        TouchArea {
+            changed has-hover => { if (self.has-hover) { root.armed = true; } }
+        }
         if root.postpone-open : TouchArea {
             clicked => { root.postpone-open = false; }
+        }
+        if root.confirm-dismiss : Rectangle {
+            x: 24px * Zoom.factor;
+            y: parent.height - 12px * Zoom.factor;
+            width: (parent.width - 48px * Zoom.factor) * root.confirm-frac;
+            height: 3px * Zoom.factor;
+            border-radius: 2px * Zoom.factor;
+            background: Theme.accent;
         }
 
         VerticalLayout {
