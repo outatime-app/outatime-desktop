@@ -1101,7 +1101,7 @@ component GeneralPage inherits VerticalLayout {
         Divider { }
         SettingRow {
             label: @tr("Reduce animations");
-            hint: @tr("Turns off fades and transitions. Helps on older computers.");
+            hint: @tr("Fewer fades and transitions, for a calmer, more responsive interface.");
             Toggle {
                 checked <=> root.reduce-motion;
                 toggled(v) => { root.changed(); }
@@ -1325,7 +1325,7 @@ export component SettingsWindow inherits Window {
         { label: @tr("Start with Windows"), page: 4, place: @tr("General"), hint: "" },
         { label: @tr("Show time remaining on tray icon"), page: 4, place: @tr("General"), hint: @tr("Hours when far away, minutes when close.") },
         { label: @tr("Privacy mode"), page: 4, place: @tr("General"), hint: @tr("Hides event titles and details in popups until you click the eye.") },
-        { label: @tr("Reduce animations"), page: 4, place: @tr("General"), hint: @tr("Turns off fades and transitions. Helps on older computers.") },
+        { label: @tr("Reduce animations"), page: 4, place: @tr("General"), hint: @tr("Fewer fades and transitions, for a calmer, more responsive interface.") },
         { label: @tr("Language"), page: 4, place: @tr("General"), hint: "" },
         { label: @tr("Check for updates"), page: 4, place: @tr("General"), hint: @tr("Looks on GitHub at start and once a day. Nothing installs without your click.") },
         { label: @tr("Low-memory graphics"), page: 4, place: @tr("General"), hint: "" },

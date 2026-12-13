@@ -876,5 +876,5 @@ msgstr "Keine Treffer"
 msgid "Reduce animations"
 msgstr "Animationen reduzieren"
 
-msgid "Turns off fades and transitions. Helps on older computers."
-msgstr "Schaltet Überblendungen und Übergänge ab. Hilft auf älteren Computern."
+msgid "Fewer fades and transitions, for a calmer, more responsive interface."
+msgstr "Weniger Überblendungen und Übergänge für eine ruhigere, reaktionsschnellere Oberfläche."
