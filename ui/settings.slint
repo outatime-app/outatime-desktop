@@ -49,7 +49,7 @@ component SearchBox inherits Rectangle {
     callback edited();
     callback accepted();
     height: 36px;
-    border-radius: 18px;
+    border-radius: 6px;
     background: Theme.bg;
     border-width: 1px;
     border-color: input.has-focus ? Theme.text-dim : Theme.border-strong;
@@ -1646,13 +1646,13 @@ export component SettingsWindow inherits Window {
         y: search-box.absolute-position.y + search-box.height + 6px;
         width: 330px;
         background: Theme.bg;
-        border-radius: 12px;
+        border-radius: 10px;
         border-width: 1px;
         border-color: Theme.border-strong;
         drop-shadow-blur: 18px;
         drop-shadow-color: #00000033;
         drop-shadow-offset-y: 4px;
-        height: results.preferred-height + 12px;
+        height: results.preferred-height;
         results := VerticalLayout {
             padding: 6px;
             spacing: 1px;
@@ -1666,7 +1666,7 @@ export component SettingsWindow inherits Window {
             }
             for hit[i] in root.search-hits : Rectangle {
                 height: 36px;
-                border-radius: 7px;
+                border-radius: 6px;
                 // The first one is what Enter picks.
                 background: hit-ta.has-hover ? Theme.surface-2 : (i == 0 ? Theme.surface : transparent);
                 HorizontalLayout {
