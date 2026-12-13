@@ -42,12 +42,37 @@ component PageTitle inherits VerticalLayout {
     }
 }
 
-// A small heading above a group of settings.
-component SectionTitle inherits Text {
-    color: Theme.text-muted;
-    font-size: 12px;
-    font-weight: 600;
-    horizontal-stretch: 1;
+// A heading above a group of settings: an icon (Segoe MDL2 glyph) and the group's name.
+component SectionTitle inherits HorizontalLayout {
+    in property <string> glyph;
+    in property <string> text;
+    spacing: 10px;
+    padding-top: 6px;
+    padding-bottom: 2px;
+    Rectangle {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        background: Theme.surface-2;
+        Text {
+            width: parent.width;
+            height: parent.height;
+            text: root.glyph;
+            font-family: "Segoe MDL2 Assets";
+            font-size: 14px;
+            color: Theme.text-dim;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+    Text {
+        text: root.text;
+        color: Theme.text;
+        font-size: 16px;
+        font-weight: 600;
+        vertical-alignment: center;
+        horizontal-stretch: 1;
+    }
 }
 
 component TimeBox inherits Rectangle {
@@ -650,8 +675,8 @@ component AlertsPage inherits VerticalLayout {
         subtitle: @tr("When and where reminders appear.");
     }
     VerticalLayout {
-      spacing: 8px;
-      SectionTitle { text: @tr("Timing"); }
+      spacing: 10px;
+      SectionTitle { glyph: "\u{E121}"; text: @tr("Timing"); }
       Card {
         SettingRow {
             label: @tr("Remind me before");
@@ -703,8 +728,8 @@ component AlertsPage inherits VerticalLayout {
       }
     }
     VerticalLayout {
-      spacing: 8px;
-      SectionTitle { text: @tr("Where it appears"); }
+      spacing: 10px;
+      SectionTitle { glyph: "\u{E7F4}"; text: @tr("Where it appears"); }
       Card {
         SettingRow {
             label: @tr("Show alert on");
@@ -757,8 +782,8 @@ component AlertsPage inherits VerticalLayout {
       }
     }
     VerticalLayout {
-      spacing: 8px;
-      SectionTitle { text: @tr("Sound"); }
+      spacing: 10px;
+      SectionTitle { glyph: "\u{E767}"; text: @tr("Sound"); }
       Card {
         StackedRow {
             label: @tr("Sound");
@@ -799,8 +824,8 @@ component AlertsPage inherits VerticalLayout {
         }
     }
     VerticalLayout {
-      spacing: 8px;
-      SectionTitle { text: @tr("Which events"); }
+      spacing: 10px;
+      SectionTitle { glyph: "\u{E71C}"; text: @tr("Which events"); }
       Card {
         SettingRow {
             label: @tr("Only events with a meeting link");
@@ -952,8 +977,8 @@ component GeneralPage inherits VerticalLayout {
         subtitle: @tr("App behavior and appearance.");
     }
     VerticalLayout {
-      spacing: 8px;
-      SectionTitle { text: @tr("Appearance and startup"); }
+      spacing: 10px;
+      SectionTitle { glyph: "\u{E771}"; text: @tr("Appearance and startup"); }
       Card {
         SettingRow {
             label: @tr("Theme");
@@ -1005,8 +1030,8 @@ component GeneralPage inherits VerticalLayout {
       }
     }
     VerticalLayout {
-      spacing: 8px;
-      SectionTitle { text: @tr("Updates"); }
+      spacing: 10px;
+      SectionTitle { glyph: "\u{E895}"; text: @tr("Updates"); }
       Card {
         if root.update-notice != "" : VerticalLayout {
             padding: 14px;
@@ -1044,8 +1069,8 @@ component GeneralPage inherits VerticalLayout {
       }
     }
     VerticalLayout {
-      spacing: 8px;
-      SectionTitle { text: @tr("Advanced"); }
+      spacing: 10px;
+      SectionTitle { glyph: "\u{E713}"; text: @tr("Advanced"); }
       Card {
         SettingRow {
             label: @tr("Low-memory graphics");
