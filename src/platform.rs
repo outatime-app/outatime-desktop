@@ -149,6 +149,16 @@ pub fn fullscreen_busy() -> bool {
     hr >= 0 && is_busy_state(state)
 }
 
+/// Has Windows animations turned off (Settings > Accessibility > Visual effects)? Then Outatime starts
+/// with "Reduce animations" on; false when the setting cannot be read.
+pub fn system_reduces_motion() -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{SystemParametersInfoW, SPI_GETCLIENTAREAANIMATION};
+    let mut on: i32 = 1;
+    // SAFETY: `on` is a BOOL-sized out value that lives through the call.
+    let ok = unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, (&mut on as *mut i32).cast(), 0) };
+    ok != 0 && on == 0
+}
+
 /// QUNS_BUSY (2), QUNS_RUNNING_D3D_FULL_SCREEN (3) and QUNS_PRESENTATION_MODE (4).
 fn is_busy_state(state: i32) -> bool {
     matches!(state, 2..=4)

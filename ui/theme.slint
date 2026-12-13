@@ -15,12 +15,14 @@ export global Theme {
     // text
     out property <color> text: dark ? #efece4 : #1d1c19;
     out property <color> text-dim: dark ? #bdb8ab : #4a473f;
-    out property <color> text-muted: dark ? #8d8879 : #6b675c;
+    out property <color> text-muted: dark ? #a09b8b : #6b675c;
 
     // primary action (ink) and the single accent, used only for urgency
     out property <color> primary: dark ? #efece4 : #1d1c19;
     out property <color> on-primary: dark ? #1a1917 : #fbfaf7;
     out property <color> accent: dark ? #ff8a3c : #d95f06;
+    // The accent as text: darker in light mode so small text keeps 4.5:1 against the surfaces.
+    out property <color> accent-text: dark ? #ff8a3c : #b34b00;
     out property <color> on-accent: #ffffff;
     out property <color> selected: text.with-alpha(0.08);
     out property <color> success: dark ? #6fb383 : #3f7d4e;

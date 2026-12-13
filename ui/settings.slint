@@ -522,7 +522,7 @@ component AccountsPage inherits VerticalLayout {
             }
             if root.note != "" : Text {
                 text: root.note;
-                color: Theme.accent;
+                color: Theme.accent-text;
                 font-size: 12px;
                 wrap: word-wrap;
             }
@@ -633,12 +633,12 @@ component AccountsPage inherits VerticalLayout {
                         alignment: center;
                         spacing: 2px;
                         Text { text: a.email; color: Theme.text; font-size: 14px; overflow: elide; }
-                        if root.confirm-id == a.id : Text { text: @tr("Remove this account and its calendars?"); color: Theme.accent; font-size: 12px; overflow: elide; }
+                        if root.confirm-id == a.id : Text { text: @tr("Remove this account and its calendars?"); color: Theme.accent-text; font-size: 12px; overflow: elide; }
                         if root.confirm-id != a.id : HorizontalLayout {
                             spacing: 6px;
                             alignment: start;
                             VerticalLayout { alignment: center; Dot { tone: a.failing ? Theme.danger : a.needs-reauth ? Theme.accent : Theme.success; } }
-                            Text { text: a.status; color: a.failing ? Theme.danger : a.needs-reauth ? Theme.accent : Theme.text-dim; font-size: 12px; vertical-alignment: center; }
+                            Text { text: a.status; color: a.failing ? Theme.danger : a.needs-reauth ? Theme.accent-text : Theme.text-dim; font-size: 12px; vertical-alignment: center; }
                         }
                     }
                     HorizontalLayout {
@@ -657,7 +657,7 @@ component AccountsPage inherits VerticalLayout {
                             }
                             if !a.needs-reauth : GhostButton {
                                 text: !(root.sync-id == a.id && root.sync-state != 0) ? @tr("Sync now") : root.sync-state == 1 ? @tr("Syncing…") : root.sync-state == 2 ? @tr("Updated") : @tr("Failed");
-                                tone: root.sync-id == a.id && root.sync-state == 2 ? Theme.success : root.sync-id == a.id && root.sync-state == 3 ? Theme.accent : Theme.text;
+                                tone: root.sync-id == a.id && root.sync-state == 2 ? Theme.success : root.sync-id == a.id && root.sync-state == 3 ? Theme.accent-text : Theme.text;
                                 enabled: root.sync-state == 0;
                                 width: 130px;
                                 height: 32px;
@@ -669,7 +669,7 @@ component AccountsPage inherits VerticalLayout {
                             GhostButton {
                                 text: root.confirm-id == a.id ? @tr("Yes, remove") : @tr("Remove");
                                 height: 32px;
-                                tone: Theme.accent;
+                                tone: Theme.accent-text;
                                 clicked => {
                                     if (root.confirm-id == a.id) {
                                         root.confirm-id = -1;
@@ -687,7 +687,7 @@ component AccountsPage inherits VerticalLayout {
     }
     if root.note != "" && !root.ics-open : Text {
         text: root.note;
-        color: Theme.accent;
+        color: Theme.accent-text;
         font-size: 13px;
         wrap: word-wrap;
     }

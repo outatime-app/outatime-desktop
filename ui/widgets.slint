@@ -743,8 +743,8 @@ export component FooterIcon inherits Rectangle {
     in property <string> glyph;
     in property <string> tip;
     callback clicked();
-    width: 28px;
-    height: 28px;
+    width: 34px;
+    height: 34px;
     border-radius: 6px;
     background: ta.pressed ? Theme.surface-2 : ta.has-hover ? Theme.surface : transparent;
     Text {
@@ -756,6 +756,19 @@ export component FooterIcon inherits Rectangle {
         color: Theme.text-dim;
         horizontal-alignment: center;
         vertical-alignment: center;
+    }
+    // Keyboard: Tab reaches it, Space or Enter presses it, a ring shows where the focus is.
+    fs := FocusScope {
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) { root.clicked(); return accept; }
+            reject
+        }
+    }
+    Rectangle {
+        visible: fs.has-focus;
+        border-width: 2px;
+        border-color: Theme.text.with-alpha(0.5);
+        border-radius: root.border-radius;
     }
     ta := TouchArea {
         mouse-cursor: pointer;

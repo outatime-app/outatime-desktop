@@ -103,9 +103,11 @@ pub fn run(cli: &Cli) -> Exit {
     }
     settings.on_restart_app(renderer::request_restart);
     popover.set_privacy(config.privacy_mode);
-    settings.set_reduce_motion(config.reduce_motion);
-    settings.global::<Motion>().set_reduced(config.reduce_motion);
-    popover.global::<Motion>().set_reduced(config.reduce_motion);
+    // Windows with its own animations off starts Outatime calm too.
+    let calm = config.reduce_motion || platform::system_reduces_motion();
+    settings.set_reduce_motion(calm);
+    settings.global::<Motion>().set_reduced(calm);
+    popover.global::<Motion>().set_reduced(calm);
     apply_theme(&settings, &popover, config.appearance.to_mode());
 
     // Autostart passes --minimized: tray only. A normal launch (exe, shortcut) opens Settings.
@@ -207,7 +209,7 @@ pub fn run(cli: &Cli) -> Exit {
         })
     };
     alerts.popup().global::<Theme>().set_mode(config.borrow().appearance.to_mode());
-    alerts.popup().global::<Motion>().set_reduced(config.borrow().reduce_motion);
+    alerts.popup().global::<Motion>().set_reduced(settings.get_reduce_motion());
     alerts.tick();
     {
         let alerts = alerts.clone();
