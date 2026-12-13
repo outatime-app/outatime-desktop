@@ -601,11 +601,14 @@ component RowGlow inherits Rectangle {
     property <bool> hit: Highlight.label != "" && Highlight.label == root.label;
     property <float> level: root.hit && Highlight.peak ? 1 : 0;
     animate level { duration: 1s; easing: ease-in-out; }
-    // A little wider than the row, so the text keeps some air from the edge of the glow.
-    border-radius: 8px;
-    background: Theme.accent.with-alpha(0.07 * root.level);
-    border-width: 1px;
-    border-color: Theme.accent.with-alpha(0.45 * root.level);
+    // A band across the whole card, between the dividers (a card pads its rows by 18 px).
+    background: Theme.accent.with-alpha(0.15 * root.level);
+    // A thin bar on the left edge makes it easy to spot.
+    Rectangle {
+        x: 0px;
+        width: 3px;
+        background: Theme.accent.with-alpha(0.9 * root.level);
+    }
     Timer {
         interval: 150ms;
         running: root.hit;
@@ -619,7 +622,7 @@ export component SettingRow inherits Rectangle {
     in property <color> hint-color: Theme.text-muted;
     min-height: 56px;
     preferred-height: 60px;
-    RowGlow { label: root.label; x: -10px; y: -3px; width: parent.width + 20px; height: parent.height + 6px; }
+    RowGlow { label: root.label; x: -17px; width: parent.width + 34px; height: parent.height; }
     HorizontalLayout {
         spacing: 16px;
         VerticalLayout {
@@ -652,7 +655,7 @@ export component StackedRow inherits Rectangle {
     in property <string> hint;
     min-height: 56px;
     preferred-height: 92px;
-    RowGlow { label: root.label; x: -10px; y: -3px; width: parent.width + 20px; height: parent.height + 6px; }
+    RowGlow { label: root.label; x: -17px; width: parent.width + 34px; height: parent.height; }
     VerticalLayout {
         alignment: center;
         spacing: 8px;

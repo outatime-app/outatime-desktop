@@ -42,6 +42,87 @@ component PageTitle inherits VerticalLayout {
     }
 }
 
+// The search field of the sidebar: a pill with a magnifier and a clear button.
+component SearchBox inherits Rectangle {
+    in-out property <string> value;
+    in property <string> placeholder;
+    callback edited();
+    callback accepted();
+    height: 36px;
+    border-radius: 18px;
+    background: Theme.bg;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.text-dim : Theme.border-strong;
+    animate border-color { duration: 120ms; }
+    Text {
+        x: 12px;
+        width: 16px;
+        height: parent.height;
+        text: "\u{E721}";
+        font-family: "Segoe MDL2 Assets";
+        font-size: 13px;
+        color: input.has-focus ? Theme.text : Theme.text-muted;
+        vertical-alignment: center;
+    }
+    FocusScope {
+        capture-key-pressed(e) => {
+            if (e.text == Key.Escape && root.value != "") {
+                root.value = "";
+                root.edited();
+                return accept;
+            }
+            reject
+        }
+        input := TextInput {
+            x: 34px;
+            width: parent.width - 34px - 34px;
+            height: parent.height;
+            text <=> root.value;
+            edited => { root.edited(); }
+            accepted => { root.accepted(); }
+            color: Theme.text;
+            font-size: 13px;
+            vertical-alignment: center;
+            single-line: true;
+        }
+    }
+    if root.value == "" : Text {
+        x: 34px;
+        width: parent.width - 34px - 12px;
+        height: parent.height;
+        text: root.placeholder;
+        color: Theme.text-muted;
+        font-size: 13px;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    if root.value != "" : Rectangle {
+        x: parent.width - 28px;
+        y: (parent.height - 20px) / 2;
+        width: 20px;
+        height: 20px;
+        border-radius: 10px;
+        background: clear-ta.has-hover ? Theme.surface-2 : transparent;
+        Text {
+            width: parent.width;
+            height: parent.height;
+            text: "\u{E711}";
+            font-family: "Segoe MDL2 Assets";
+            font-size: 9px;
+            color: Theme.text-dim;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        clear-ta := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                root.value = "";
+                root.edited();
+            }
+        }
+    }
+}
+
 // A heading above a group of settings: an icon (Segoe MDL2 glyph) and the group's name.
 component SectionTitle inherits HorizontalLayout {
     in property <string> glyph;
@@ -1210,6 +1291,13 @@ export component SettingsWindow inherits Window {
     in-out property <string> search-text;
     in-out property <[SearchEntry]> search-hits;
     callback search-edited(string);
+    function choose(hit: SearchEntry) {
+        Highlight.peak = false;
+        Highlight.label = hit.label;
+        root.hl-tick = 1;
+        root.page = hit.page;
+        root.search-text = "";
+    }
     // Sequence after a result is clicked, in 100 ms steps: glow in, scroll to the row, glow out.
     in-out property <int> hl-tick: 0;
     Timer {
@@ -1326,48 +1414,18 @@ export component SettingsWindow inherits Window {
                     }
                 }
                 Rectangle { height: 14px; }
-                TextBox {
+                search-box := SearchBox {
                     value <=> root.search-text;
                     placeholder: @tr("Search settings");
                     edited => { root.search-edited(root.search-text); }
+                    accepted => { if (root.search-hits.length > 0) { root.choose(root.search-hits[0]); } }
                 }
                 Rectangle { height: 8px; }
-                if root.search-text == "" : NavItem { label: @tr("Accounts"); active: root.page == 0; clicked => { root.page = 0; } }
-                if root.search-text == "" : NavItem { label: @tr("Calendars"); active: root.page == 1; clicked => { root.page = 1; } }
-                if root.search-text == "" : NavItem { label: @tr("Alerts"); active: root.page == 2; clicked => { root.page = 2; } }
-                if root.search-text == "" : NavItem { label: @tr("Quiet hours"); active: root.page == 3; clicked => { root.page = 3; } }
-                if root.search-text == "" : NavItem { label: root.update-available ? @tr("General") + "  \u{2022}" : @tr("General"); active: root.page == 4; clicked => { root.page = 4; } }
-                if root.search-text != "" && root.search-hits.length == 0 : Text {
-                    text: @tr("No match");
-                    color: Theme.text-muted;
-                    font-size: 13px;
-                    padding: 8px;
-                }
-                if root.search-text != "" : VerticalLayout {
-                    spacing: 2px;
-                    for hit in root.search-hits : Rectangle {
-                        height: 44px;
-                        border-radius: 6px;
-                        background: hit-ta.has-hover ? Theme.surface-2 : transparent;
-                        VerticalLayout {
-                            padding-left: 10px;
-                            padding-right: 8px;
-                            alignment: center;
-                            Text { text: hit.label; color: Theme.text; font-size: 13px; overflow: elide; }
-                            Text { text: hit.place; color: Theme.text-muted; font-size: 11px; }
-                        }
-                        hit-ta := TouchArea {
-                            mouse-cursor: pointer;
-                            clicked => {
-                                Highlight.peak = false;
-                                Highlight.label = hit.label;
-                                root.hl-tick = 1;
-                                root.page = hit.page;
-                                root.search-text = "";
-                            }
-                        }
-                    }
-                }
+                NavItem { label: @tr("Accounts"); active: root.page == 0; clicked => { root.page = 0; } }
+                NavItem { label: @tr("Calendars"); active: root.page == 1; clicked => { root.page = 1; } }
+                NavItem { label: @tr("Alerts"); active: root.page == 2; clicked => { root.page = 2; } }
+                NavItem { label: @tr("Quiet hours"); active: root.page == 3; clicked => { root.page = 3; } }
+                NavItem { label: root.update-available ? @tr("General") + "  \u{2022}" : @tr("General"); active: root.page == 4; clicked => { root.page = 4; } }
                 Rectangle { vertical-stretch: 1; }
             }
         }
@@ -1575,6 +1633,53 @@ export component SettingsWindow inherits Window {
                 font-size: 13px;
                 vertical-alignment: center;
                 overflow: elide;
+            }
+        }
+    }
+
+    // Results of the search: a panel under the box, over everything else. Click outside closes it.
+    if root.search-text != "" : TouchArea {
+        clicked => { root.search-text = ""; }
+    }
+    if root.search-text != "" : Rectangle {
+        x: search-box.absolute-position.x;
+        y: search-box.absolute-position.y + search-box.height + 6px;
+        width: 330px;
+        background: Theme.bg;
+        border-radius: 12px;
+        border-width: 1px;
+        border-color: Theme.border-strong;
+        drop-shadow-blur: 18px;
+        drop-shadow-color: #00000033;
+        drop-shadow-offset-y: 4px;
+        height: results.preferred-height + 12px;
+        results := VerticalLayout {
+            padding: 6px;
+            spacing: 1px;
+            if root.search-hits.length == 0 : Text {
+                text: @tr("No match");
+                color: Theme.text-muted;
+                font-size: 13px;
+                height: 40px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            for hit[i] in root.search-hits : Rectangle {
+                height: 36px;
+                border-radius: 7px;
+                // The first one is what Enter picks.
+                background: hit-ta.has-hover ? Theme.surface-2 : (i == 0 ? Theme.surface : transparent);
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    spacing: 12px;
+                    Text { text: hit.label; color: Theme.text; font-size: 13px; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                    Text { text: hit.place; color: Theme.text-muted; font-size: 12px; vertical-alignment: center; }
+                }
+                hit-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.choose(hit); }
+                }
             }
         }
     }
