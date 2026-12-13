@@ -24,6 +24,13 @@ export struct EventItem {
     more-attendees: int,
 }
 
+// A setting the search box can lead to: its name, the page it lives on and that page's name.
+export struct SearchEntry {
+    label: string,
+    page: int,
+    place: string,
+}
+
 export struct CalendarItem {
     id: int,
     name: string,

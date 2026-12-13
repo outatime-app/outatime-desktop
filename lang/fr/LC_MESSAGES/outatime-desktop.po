@@ -866,3 +866,9 @@ msgstr "Enregistré"
 
 msgid "+{} waiting"
 msgstr "+{} en attente"
+
+msgid "Search settings"
+msgstr "Rechercher"
+
+msgid "No match"
+msgstr "Aucun résultat"

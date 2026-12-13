@@ -866,3 +866,9 @@ msgstr "Guardado"
 
 msgid "+{} waiting"
 msgstr "+{} en espera"
+
+msgid "Search settings"
+msgstr "Buscar ajustes"
+
+msgid "No match"
+msgstr "Sin resultados"

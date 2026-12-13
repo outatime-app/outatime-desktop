@@ -1,5 +1,5 @@
 import { Theme } from "theme.slint";
-import { Card, SettingRow, StackedRow, Toggle, VolumeSlider, Chip, Segmented, ChoiceGrid, GhostButton, PrimaryButton, CoffeeButton, Divider, Dot, CalendarItem, AccountItem, GoogleLogo, CalendarLogo, AddMenuButton, Spinner } from "widgets.slint";
+import { Card, SettingRow, StackedRow, Toggle, VolumeSlider, Chip, Segmented, ChoiceGrid, GhostButton, PrimaryButton, CoffeeButton, Divider, Dot, CalendarItem, AccountItem, GoogleLogo, CalendarLogo, AddMenuButton, Spinner, SearchEntry } from "widgets.slint";
 
 component NavItem inherits Rectangle {
     in property <string> label;
@@ -1172,6 +1172,44 @@ export component SettingsWindow inherits Window {
     callback remove-account(int);
     callback sync-account(int);
     callback general-changed();
+    // Search: the index of settings (names are translated), what the box holds, and the matches
+    // (filled by Rust on every edit).
+    in property <[SearchEntry]> search-index: [
+        { label: @tr("Accounts"), page: 0, place: @tr("Accounts") },
+        { label: @tr("Add calendar"), page: 0, place: @tr("Accounts") },
+        { label: @tr("Calendars"), page: 1, place: @tr("Calendars") },
+        { label: @tr("Reminders for this calendar"), page: 1, place: @tr("Calendars") },
+        { label: @tr("Remind me before"), page: 2, place: @tr("Alerts") },
+        { label: @tr("Snooze for"), page: 2, place: @tr("Alerts") },
+        { label: @tr("Final alert"), page: 2, place: @tr("Alerts") },
+        { label: @tr("Postpone choices"), page: 2, place: @tr("Alerts") },
+        { label: @tr("Show alert on"), page: 2, place: @tr("Alerts") },
+        { label: @tr("Screen"), page: 2, place: @tr("Alerts") },
+        { label: @tr("Popup position"), page: 2, place: @tr("Alerts") },
+        { label: @tr("Popup size"), page: 2, place: @tr("Alerts") },
+        { label: @tr("Test alert"), page: 2, place: @tr("Alerts") },
+        { label: @tr("Sound"), page: 2, place: @tr("Alerts") },
+        { label: @tr("Volume"), page: 2, place: @tr("Alerts") },
+        { label: @tr("Fade in"), page: 2, place: @tr("Alerts") },
+        { label: @tr("Louder if ignored"), page: 2, place: @tr("Alerts") },
+        { label: @tr("Only events with a meeting link"), page: 2, place: @tr("Alerts") },
+        { label: @tr("Skip all-day events"), page: 2, place: @tr("Alerts") },
+        { label: @tr("Skip declined events"), page: 2, place: @tr("Alerts") },
+        { label: @tr("Hold reminders in full screen"), page: 2, place: @tr("Alerts") },
+        { label: @tr("Mute overnight"), page: 3, place: @tr("Quiet hours") },
+        { label: @tr("Quiet days"), page: 3, place: @tr("Quiet hours") },
+        { label: @tr("Theme"), page: 4, place: @tr("General") },
+        { label: @tr("Start with Windows"), page: 4, place: @tr("General") },
+        { label: @tr("Show time remaining on tray icon"), page: 4, place: @tr("General") },
+        { label: @tr("Privacy mode"), page: 4, place: @tr("General") },
+        { label: @tr("Language"), page: 4, place: @tr("General") },
+        { label: @tr("Check for updates"), page: 4, place: @tr("General") },
+        { label: @tr("Low-memory graphics"), page: 4, place: @tr("General") },
+        { label: @tr("Support Outatime"), page: 4, place: @tr("General") }
+    ];
+    in-out property <string> search-text;
+    in-out property <[SearchEntry]> search-hits;
+    callback search-edited(string);
     // Brief "Saved" note after a setting changes (settings apply as soon as they are touched).
     property <bool> saved-shown: false;
     Timer {
@@ -1268,12 +1306,46 @@ export component SettingsWindow inherits Window {
                         vertical-alignment: center;
                     }
                 }
-                Rectangle { height: 22px; }
-                NavItem { label: @tr("Accounts"); active: root.page == 0; clicked => { root.page = 0; } }
-                NavItem { label: @tr("Calendars"); active: root.page == 1; clicked => { root.page = 1; } }
-                NavItem { label: @tr("Alerts"); active: root.page == 2; clicked => { root.page = 2; } }
-                NavItem { label: @tr("Quiet hours"); active: root.page == 3; clicked => { root.page = 3; } }
-                NavItem { label: root.update-available ? @tr("General") + "  \u{2022}" : @tr("General"); active: root.page == 4; clicked => { root.page = 4; } }
+                Rectangle { height: 14px; }
+                TextBox {
+                    value <=> root.search-text;
+                    placeholder: @tr("Search settings");
+                    edited => { root.search-edited(root.search-text); }
+                }
+                Rectangle { height: 8px; }
+                if root.search-text == "" : NavItem { label: @tr("Accounts"); active: root.page == 0; clicked => { root.page = 0; } }
+                if root.search-text == "" : NavItem { label: @tr("Calendars"); active: root.page == 1; clicked => { root.page = 1; } }
+                if root.search-text == "" : NavItem { label: @tr("Alerts"); active: root.page == 2; clicked => { root.page = 2; } }
+                if root.search-text == "" : NavItem { label: @tr("Quiet hours"); active: root.page == 3; clicked => { root.page = 3; } }
+                if root.search-text == "" : NavItem { label: root.update-available ? @tr("General") + "  \u{2022}" : @tr("General"); active: root.page == 4; clicked => { root.page = 4; } }
+                if root.search-text != "" && root.search-hits.length == 0 : Text {
+                    text: @tr("No match");
+                    color: Theme.text-muted;
+                    font-size: 13px;
+                    padding: 8px;
+                }
+                if root.search-text != "" : VerticalLayout {
+                    spacing: 2px;
+                    for hit in root.search-hits : Rectangle {
+                        height: 44px;
+                        border-radius: 6px;
+                        background: hit-ta.has-hover ? Theme.surface-2 : transparent;
+                        VerticalLayout {
+                            padding-left: 10px;
+                            padding-right: 8px;
+                            alignment: center;
+                            Text { text: hit.label; color: Theme.text; font-size: 13px; overflow: elide; }
+                            Text { text: hit.place; color: Theme.text-muted; font-size: 11px; }
+                        }
+                        hit-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.page = hit.page;
+                                root.search-text = "";
+                            }
+                        }
+                    }
+                }
                 Rectangle { vertical-stretch: 1; }
             }
         }

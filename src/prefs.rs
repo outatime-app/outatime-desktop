@@ -10,6 +10,23 @@ use crate::platform::{self, MonitorInfo};
 use crate::quiet::parse_hm;
 use crate::ui::SettingsWindow;
 
+/// Indices of the settings whose name or page matches every word of `query` (case ignored).
+pub fn search_matches(entries: &[(String, String)], query: &str) -> Vec<usize> {
+    let words: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
+    if words.is_empty() {
+        return Vec::new();
+    }
+    entries
+        .iter()
+        .enumerate()
+        .filter(|(_, (label, place))| {
+            let hay = format!("{label} {place}").to_lowercase();
+            words.iter().all(|w| hay.contains(w))
+        })
+        .map(|(i, _)| i)
+        .collect()
+}
+
 /// Choices offered by the window, in display order.
 pub const LEADS: [u32; 5] = [1, 2, 5, 10, 30];
 pub const SNOOZES: [u32; 4] = [1, 2, 5, 10];
@@ -137,6 +154,17 @@ pub fn reset_quiet(c: &mut Config) {
 /// Connect the pages to the shared config. General's restore is wired in `app.rs`, because it
 /// also touches the theme and the autostart entry.
 pub fn attach(s: &SettingsWindow, config: Rc<RefCell<Config>>) {
+    {
+        use slint::Model;
+        let weak = s.as_weak();
+        s.on_search_edited(move |q| {
+            let Some(s) = weak.upgrade() else { return };
+            let index: Vec<_> = s.get_search_index().iter().collect();
+            let keys: Vec<(String, String)> = index.iter().map(|e| (e.label.to_string(), e.place.to_string())).collect();
+            let hits: Vec<_> = search_matches(&keys, q.as_str()).into_iter().map(|i| index[i].clone()).collect();
+            s.set_search_hits(ModelRc::new(VecModel::from(hits)));
+        });
+    }
     show(s, &config.borrow());
     let monitors: Rc<RefCell<Vec<MonitorInfo>>> = Rc::default();
 
@@ -283,6 +311,17 @@ pub fn attach(s: &SettingsWindow, config: Rc<RefCell<Config>>) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn search_matches_every_word_in_the_name_or_the_page() {
+        let e = |l: &str, p: &str| (l.to_string(), p.to_string());
+        let entries = [e("Snooze for", "Alerts"), e("Mute overnight", "Quiet hours"), e("Sound", "Alerts"), e("Privacy mode", "General")];
+        assert_eq!(search_matches(&entries, "snooze"), [0]);
+        assert_eq!(search_matches(&entries, "ALERTS"), [0, 2], "the page name counts");
+        assert_eq!(search_matches(&entries, "alerts sou"), [2], "every word must match");
+        assert_eq!(search_matches(&entries, "  "), Vec::<usize>::new());
+        assert!(search_matches(&entries, "zzz").is_empty());
+    }
+
     use super::*;
 
     #[test]

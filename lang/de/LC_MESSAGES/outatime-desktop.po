@@ -866,3 +866,9 @@ msgstr "Gespeichert"
 
 msgid "+{} waiting"
 msgstr "+{} wartend"
+
+msgid "Search settings"
+msgstr "Einstellungen suchen"
+
+msgid "No match"
+msgstr "Keine Treffer"
