@@ -1147,6 +1147,13 @@ export component SettingsWindow inherits Window {
     callback remove-account(int);
     callback sync-account(int);
     callback general-changed();
+    // Brief "Saved" note after a setting changes (settings apply as soon as they are touched).
+    property <bool> saved-shown: false;
+    Timer {
+        interval: 1800ms;
+        running: root.saved-shown;
+        triggered => { root.saved-shown = false; }
+    }
     in-out property <[bool]> lead-on;
     in-out property <int> snooze-index: 1;
     in-out property <int> final-index: 2;
@@ -1248,6 +1255,26 @@ export component SettingsWindow inherits Window {
         Rectangle { width: 1px; background: Theme.border; }
         Rectangle {
             horizontal-stretch: 1;
+            Rectangle {
+                x: parent.width - self.width - 20px;
+                y: 14px;
+                width: saved-text.preferred-width + 20px;
+                height: 24px;
+                border-radius: 12px;
+                background: Theme.success.with-alpha(0.14);
+                opacity: root.saved-shown ? 1 : 0;
+                animate opacity { duration: 200ms; }
+                saved-text := Text {
+                    text: "\u{2713}  " + @tr("Saved");
+                    color: Theme.success;
+                    font-size: 12px;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    width: parent.width;
+                    height: parent.height;
+                }
+            }
             fl := Flickable {
                 content-height: max(content.preferred-height, self.height);
                 content := VerticalLayout {
@@ -1280,12 +1307,12 @@ export component SettingsWindow inherits Window {
                     calendars: root.calendars;
                     open-accounts => { root.page = 0; }
                     global-lead-on: root.lead-on;
-                    lead-toggled(i, j, v) => { root.calendar-lead-toggled(i, j, v); }
-                    lead-reset(i) => { root.calendar-lead-reset(i); }
-                    set-color(i, c) => { root.set-calendar-color(i, c); }
+                    lead-toggled(i, j, v) => { root.calendar-lead-toggled(i, j, v); root.saved-shown = true; }
+                    lead-reset(i) => { root.calendar-lead-reset(i); root.saved-shown = true; }
+                    set-color(i, c) => { root.set-calendar-color(i, c); root.saved-shown = true; }
                     custom-color(i, t) => { root.custom-calendar-color(i, t); }
                     reset-color(i) => { root.reset-calendar-color(i); }
-                    toggled(i, v) => { root.calendar-toggled(i, v); }
+                    toggled(i, v) => { root.calendar-toggled(i, v); root.saved-shown = true; }
                 }
                 if root.page == 2 : AlertsPage {
                     lead-on <=> root.lead-on;
@@ -1305,18 +1332,18 @@ export component SettingsWindow inherits Window {
                     final-fade-in <=> root.final-fade-in;
                     final-louder <=> root.final-louder;
                     final-boost-index <=> root.final-boost-index;
-                    volume-released(f) => { root.volume-released(f); }
+                    volume-released(f) => { root.volume-released(f); root.saved-shown = true; }
                     postpone-on <=> root.postpone-on;
                     only-link <=> root.only-link;
                     skip-all-day <=> root.skip-all-day;
                     skip-declined <=> root.skip-declined;
                     hold-fullscreen <=> root.hold-fullscreen;
-                    postpone-toggled(i, v) => { root.postpone-toggled(i, v); }
+                    postpone-toggled(i, v) => { root.postpone-toggled(i, v); root.saved-shown = true; }
                     monitor-labels: root.monitor-labels;
                     monitor-index <=> root.monitor-index;
                     monitors-requested => { root.monitors-requested(); }
-                    lead-toggled(i, v) => { root.lead-toggled(i, v); }
-                    changed => { root.alerts-changed(); }
+                    lead-toggled(i, v) => { root.lead-toggled(i, v); root.saved-shown = true; }
+                    changed => { root.alerts-changed(); root.saved-shown = true; }
                     restore => { root.restore-alerts(); }
                 }
                 if root.page == 3 : QuietPage {
@@ -1324,8 +1351,8 @@ export component SettingsWindow inherits Window {
                     from-time <=> root.quiet-from;
                     to-time <=> root.quiet-to;
                     days <=> root.quiet-days;
-                    changed => { root.quiet-changed(); }
-                    day-toggled(i, v) => { root.quiet-day-toggled(i, v); }
+                    changed => { root.quiet-changed(); root.saved-shown = true; }
+                    day-toggled(i, v) => { root.quiet-day-toggled(i, v); root.saved-shown = true; }
                     restore => { root.restore-quiet(); }
                 }
                 if root.page == 4 : GeneralPage {
@@ -1337,7 +1364,7 @@ export component SettingsWindow inherits Window {
                     support => { root.open-support(); }
                     language-options: root.language-options;
                     language-index <=> root.language-index;
-                    language-changed(i) => { root.language-changed(i); }
+                    language-changed(i) => { root.language-changed(i); root.saved-shown = true; }
                     app-version: root.app-version;
                     update-status: root.update-status;
                     update-available: root.update-available;
@@ -1351,8 +1378,8 @@ export component SettingsWindow inherits Window {
                     restart-app => { root.restart-app(); }
                     check-now => { root.check-updates-now(); }
                     install-update => { root.install-update(); }
-                    theme-changed(i) => { root.theme-changed(i); }
-                    changed => { root.general-changed(); }
+                    theme-changed(i) => { root.theme-changed(i); root.saved-shown = true; }
+                    changed => { root.general-changed(); root.saved-shown = true; }
                     restore => { root.restore-general(); }
                 }
                 }

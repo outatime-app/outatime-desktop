@@ -860,3 +860,6 @@ msgstr "Mises à jour"
 
 msgid "Advanced"
 msgstr "Avancé"
+
+msgid "Saved"
+msgstr "Enregistré"

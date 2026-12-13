@@ -860,3 +860,6 @@ msgstr "Updates"
 
 msgid "Advanced"
 msgstr "Erweitert"
+
+msgid "Saved"
+msgstr "Gespeichert"
