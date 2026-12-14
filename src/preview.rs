@@ -36,6 +36,21 @@ pub fn run(cli: &Cli) {
         settings.set_show_index(2);
     }
     settings.set_page(cli.page);
+    // The Shortcuts fields; tag "listen" has the first one waiting for keys, "clash" shows problems.
+    {
+        let mut items = crate::shortcut_ui::items(&crate::config::Config::default());
+        if cli.tag.contains("listen") {
+            items[0].capturing = true;
+            items[0].live = "Ctrl + Alt + …".into();
+        }
+        if cli.tag.contains("clash") {
+            items[1].note = "Already used for Close".into();
+            items[1].warn = true;
+            items[2].note = "Taken by another app".into();
+            items[2].warn = true;
+        }
+        settings.set_shortcuts(slint::ModelRc::new(slint::VecModel::from(items)));
+    }
     // A tag "glow_<name>" shows the row of that name lit, as after a click in the search results.
     if let Some(name) = cli.tag.strip_prefix("-glow_") {
         use slint::ComponentHandle;

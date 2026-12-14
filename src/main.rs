@@ -29,6 +29,7 @@ mod quiet;
 mod renderer;
 mod scheduler;
 mod shortcut;
+mod shortcut_ui;
 mod secrets;
 mod sound;
 mod support;

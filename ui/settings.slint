@@ -1,6 +1,6 @@
 import { Theme, Motion } from "theme.slint";
 import "../assets/fonts/RacingSansOne-Regular.ttf";
-import { Card, SettingRow, StackedRow, Toggle, VolumeSlider, Chip, Segmented, ChoiceGrid, GhostButton, PrimaryButton, CoffeeButton, Divider, Dot, CalendarItem, AccountItem, GoogleLogo, CalendarLogo, AddMenuButton, Spinner, SearchEntry, Highlight, RowGlow } from "widgets.slint";
+import { Card, SettingRow, StackedRow, Toggle, VolumeSlider, Chip, Segmented, ChoiceGrid, GhostButton, PrimaryButton, CoffeeButton, Divider, Dot, CalendarItem, AccountItem, GoogleLogo, CalendarLogo, AddMenuButton, Spinner, SearchEntry, Highlight, RowGlow, ShortcutItem } from "widgets.slint";
 
 component NavItem inherits Rectangle {
     in property <string> label;
@@ -311,88 +311,63 @@ component TimeBox inherits Rectangle {
     }
 }
 
-// One scrolling column of keys in the shortcut picker.
-component KeyList inherits Rectangle {
-    in property <[string]> keys;
-    in property <string> current;
-    callback picked(string);
-    fl := Flickable {
-        content-height: root.keys.length * 32px;
-        for k[i] in root.keys : Rectangle {
-            y: i * 32px;
-            height: 32px;
-            x: 4px;
-            width: parent.width - 8px;
-            border-radius: 6px;
-            property <bool> on: k == root.current;
-            // The list opens scrolled so the current key sits near the middle.
-            init => {
-                if (self.on) { fl.content-y = Math.min(0px, Math.max(-i * 32px + 96px, 256px - root.keys.length * 32px)); }
-            }
-            background: on ? Theme.primary : (ta.has-hover ? Theme.surface-2 : transparent);
-            Text {
-                width: parent.width;
-                height: parent.height;
-                text: k;
-                color: on ? Theme.on-primary : Theme.text;
-                font-size: 14px;
-                font-weight: on ? 600 : 400;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-            }
-            ta := TouchArea { mouse-cursor: pointer; clicked => { root.picked(k); } }
-        }
-    }
-}
-
-// The key of a shortcut, chosen from a list.
-component KeyBox inherits Rectangle {
-    in property <string> value;
-    in property <[string]> keys;
-    callback picked(string);
-    width: 96px;
+// The combination of a shortcut. A click makes it listen: the keys are shown as they are pressed
+// and the combination is taken when they are let go (Esc cancels, Backspace restores the default).
+component ShortcutField inherits Rectangle {
+    in property <ShortcutItem> item;
+    callback start();
+    callback cancel();
+    callback reset();
+    width: 250px;
     height: 34px;
     border-radius: 6px;
-    background: ta.has-hover ? Theme.surface : Theme.bg;
+    background: root.item.capturing || ta.has-hover ? Theme.surface : Theme.bg;
     border-width: 1px;
-    border-color: fs.has-focus ? Theme.text : Theme.border-strong;
-    HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 10px;
-        spacing: 8px;
-        Text { text: root.value; color: Theme.text; font-size: 14px; vertical-alignment: center; horizontal-stretch: 1; }
-        Text { text: "\u{E70D}"; font-family: "Segoe MDL2 Assets"; font-size: 10px; color: Theme.text-muted; vertical-alignment: center; }
+    border-color: root.item.capturing ? Theme.accent : root.item.warn ? Theme.danger : fs.has-focus ? Theme.text : Theme.border-strong;
+    animate border-color { duration: Motion.quick; }
+    Text {
+        x: 12px;
+        width: parent.width - 24px - 28px;
+        height: parent.height;
+        text: root.item.capturing ? (root.item.live != "" ? root.item.live : @tr("Press keys…")) : root.item.combo;
+        color: root.item.capturing && root.item.live == "" ? Theme.text-muted : Theme.text;
+        font-size: 13px;
+        vertical-alignment: center;
+        overflow: elide;
     }
     fs := FocusScope {
         key-pressed(e) => {
-            if (e.text == " " || e.text == Key.Return) { pop.show(); return accept; }
+            if (!root.item.capturing && (e.text == " " || e.text == Key.Return)) { root.start(); return accept; }
             reject
         }
+        changed has-focus => { if (!self.has-focus && root.item.capturing) { root.cancel(); } }
     }
-    ta := TouchArea { mouse-cursor: pointer; clicked => { fs.focus(); pop.show(); } }
-    pop := PopupWindow {
-        x: root.width - self.width;
-        y: root.height + 4px;
-        width: 120px;
-        height: 268px;
-        close-policy: close-on-click-outside;
-        Rectangle {
-            background: Theme.bg;
-            border-radius: 10px;
-            border-width: 1px;
-            border-color: Theme.border-strong;
-            drop-shadow-blur: 18px;
-            drop-shadow-color: #00000033;
-            drop-shadow-offset-y: 4px;
-            VerticalLayout {
-                padding: 6px;
-                KeyList {
-                    keys: root.keys;
-                    current: root.value;
-                    picked(k) => { root.picked(k); pop.close(); }
-                }
-            }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            fs.focus();
+            if (!root.item.capturing) { root.start(); }
         }
+    }
+    // Back to the default combination.
+    Rectangle {
+        x: parent.width - self.width - 4px;
+        y: (parent.height - self.height) / 2;
+        width: 24px;
+        height: 24px;
+        border-radius: 4px;
+        background: rs.has-hover ? Theme.surface-2 : transparent;
+        Text {
+            width: parent.width;
+            height: parent.height;
+            text: "\u{E777}";
+            font-family: "Segoe MDL2 Assets";
+            font-size: 11px;
+            color: rs.has-hover ? Theme.text : Theme.text-muted;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        rs := TouchArea { mouse-cursor: pointer; clicked => { root.reset(); } }
     }
 }
 
@@ -966,16 +941,17 @@ component AlertsPage inherits VerticalLayout {
     in-out property <int> monitor-index;
     callback monitors-requested();
     callback lead-toggled(int, bool);
-    // Global shortcuts: the modifier set, and the key of Join / Snooze / Close.
-    in property <[string]> key-names;
-    in-out property <int> mod-index;
-    in property <string> join-key;
-    in property <string> snooze-key;
-    in property <string> close-key;
-    callback mod-selected(int);
-    callback key-picked(int, string);
+    // Global shortcuts: Join, Snooze, Close.
+    in property <[ShortcutItem]> shortcuts;
+    callback shortcut-start(int);
+    callback shortcut-cancel();
+    callback shortcut-reset(int);
+    callback shortcuts-requested();
     callback changed();
-    init => { root.monitors-requested(); }
+    init => {
+        root.monitors-requested();
+        root.shortcuts-requested();
+    }
     callback restore();
     spacing: 20px;
     PageTitle {
@@ -1174,29 +1150,35 @@ component AlertsPage inherits VerticalLayout {
       spacing: 10px;
       SectionTitle { glyph: "\u{E765}"; text: @tr("Shortcuts"); }
       Card {
-        SettingRow {
-            label: @tr("Modifier keys");
-            hint: @tr("Work from any window while an alert is on screen.");
-            Segmented {
-                options: ["Ctrl+Alt", "Ctrl+Shift", "Alt+Shift"];
-                index <=> root.mod-index;
-                selected(i) => { root.mod-selected(i); }
+        VerticalLayout {
+            padding-top: 12px;
+            padding-bottom: 4px;
+            Text {
+                text: @tr("Click a field, then press the keys. Esc cancels, Backspace restores the default.");
+                color: Theme.text-muted;
+                font-size: 12px;
+                wrap: word-wrap;
             }
         }
-        Divider { }
         SettingRow {
             label: @tr("Join the meeting");
-            KeyBox { value: root.join-key; keys: root.key-names; picked(k) => { root.key-picked(0, k); } }
+            hint: root.shortcuts[0].note;
+            hint-color: root.shortcuts[0].warn ? Theme.danger : Theme.text-muted;
+            ShortcutField { item: root.shortcuts[0]; start => { root.shortcut-start(0); } cancel => { root.shortcut-cancel(); } reset => { root.shortcut-reset(0); } }
         }
         Divider { }
         SettingRow {
             label: @tr("Snooze");
-            KeyBox { value: root.snooze-key; keys: root.key-names; picked(k) => { root.key-picked(1, k); } }
+            hint: root.shortcuts[1].note;
+            hint-color: root.shortcuts[1].warn ? Theme.danger : Theme.text-muted;
+            ShortcutField { item: root.shortcuts[1]; start => { root.shortcut-start(1); } cancel => { root.shortcut-cancel(); } reset => { root.shortcut-reset(1); } }
         }
         Divider { }
         SettingRow {
             label: @tr("Close");
-            KeyBox { value: root.close-key; keys: root.key-names; picked(k) => { root.key-picked(2, k); } }
+            hint: root.shortcuts[2].note;
+            hint-color: root.shortcuts[2].warn ? Theme.danger : Theme.text-muted;
+            ShortcutField { item: root.shortcuts[2]; start => { root.shortcut-start(2); } cancel => { root.shortcut-cancel(); } reset => { root.shortcut-reset(2); } }
         }
       }
     }
@@ -1558,7 +1540,7 @@ export component SettingsWindow inherits Window {
         { label: @tr("Privacy mode"), page: 4, place: @tr("General"), hint: @tr("Hides event titles and details in popups until you click the eye.") },
         { label: @tr("Reduce animations"), page: 4, place: @tr("General"), hint: @tr("Fewer fades and transitions, for a calmer, more responsive interface.") },
         { label: @tr("Language"), page: 4, place: @tr("General"), hint: "" },
-        { label: @tr("Modifier keys"), page: 2, place: @tr("Alerts"), hint: @tr("Work from any window while an alert is on screen.") },
+        { label: @tr("Join the meeting"), page: 2, place: @tr("Alerts"), hint: @tr("Shortcuts that work from any window while an alert is on screen.") },
         { label: @tr("Check for updates"), page: 4, place: @tr("General"), hint: @tr("Looks on GitHub at start and once a day. Nothing installs without your click.") },
         { label: @tr("Low-memory graphics"), page: 4, place: @tr("General"), hint: "" },
         { label: @tr("Support Outatime"), page: 4, place: @tr("General"), hint: @tr("Free and open source. If it keeps you on time, you can buy me a coffee.") }
@@ -1661,13 +1643,11 @@ export component SettingsWindow inherits Window {
     in-out property <int> monitor-index;
     callback monitors-requested();
     callback lead-toggled(int, bool);
-    in property <[string]> key-names;
-    in-out property <int> mod-index;
-    in property <string> join-key;
-    in property <string> snooze-key;
-    in property <string> close-key;
-    callback mod-selected(int);
-    callback key-picked(int, string);
+    in property <[ShortcutItem]> shortcuts;
+    callback shortcut-start(int);
+    callback shortcut-cancel();
+    callback shortcut-reset(int);
+    callback shortcuts-requested();
     callback alerts-changed();
     callback restore-alerts();
     callback test-alert();
@@ -1844,17 +1824,15 @@ export component SettingsWindow inherits Window {
                     postpone-toggled(i, v) => { root.postpone-toggled(i, v); root.saved-shown = true; }
                     monitor-labels: root.monitor-labels;
                     monitor-index <=> root.monitor-index;
-                    key-names: root.key-names;
-                    mod-index <=> root.mod-index;
-                    join-key: root.join-key;
-                    snooze-key: root.snooze-key;
-                    close-key: root.close-key;
-                    mod-selected(i) => { root.mod-selected(i); root.saved-shown = true; }
-                    key-picked(w, k) => { root.key-picked(w, k); root.saved-shown = true; }
+                    shortcuts: root.shortcuts;
+                    shortcut-start(i) => { root.shortcut-start(i); }
+                    shortcut-cancel => { root.shortcut-cancel(); }
+                    shortcut-reset(i) => { root.shortcut-reset(i); root.saved-shown = true; }
+                    shortcuts-requested => { root.shortcuts-requested(); }
                     monitors-requested => { root.monitors-requested(); }
                     lead-toggled(i, v) => { root.lead-toggled(i, v); root.saved-shown = true; }
                     changed => { root.alerts-changed(); root.saved-shown = true; }
-                    restore => { root.restore-alerts(); }
+                    restore => { root.restore-alerts(); root.shortcuts-requested(); }
                 }
                 if root.page == 3 : QuietPage {
                     enabled <=> root.quiet-enabled;

@@ -13,6 +13,8 @@ pub type Binding = (Action, u32, u32);
 enum Cmd {
     /// Replace the registered hotkeys by these.
     Set(Vec<Binding>),
+    /// Is this combination free? Answered by trying to register it, then letting go again.
+    Probe(u32, u32, Sender<bool>),
 }
 
 pub struct Hotkeys {
@@ -35,10 +37,46 @@ impl Hotkeys {
         let _ = self.cmd.send(Cmd::Set(bindings));
     }
 
+    /// Whether another app already holds a combination (flags and virtual-key code). When in
+    /// doubt, say it is free.
+    pub fn is_free(&self, flags: u32, vk: u32) -> bool {
+        let (tx, rx) = channel();
+        if self.cmd.send(Cmd::Probe(flags, vk, tx)).is_err() {
+            return true;
+        }
+        rx.recv_timeout(std::time::Duration::from_millis(500)).unwrap_or(true)
+    }
+
     /// Hotkeys pressed since the last call.
     pub fn pressed(&self) -> Vec<Action> {
         self.fired.try_iter().collect()
     }
+}
+
+/// Hotkey id used only while testing a combination.
+#[cfg(windows)]
+const PROBE_ID: i32 = 100;
+
+/// The keys held down right now (read from the keyboard state, whichever window has the focus).
+#[cfg(windows)]
+pub fn held_keys() -> crate::shortcut::Held {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
+    let down = |vk: u32| {
+        // SAFETY: plain call reading the keyboard state.
+        (unsafe { GetAsyncKeyState(vk as i32) } as u16) & 0x8000 != 0
+    };
+    crate::shortcut::Held {
+        ctrl: down(0x11),
+        alt: down(0x12),
+        shift: down(0x10),
+        win: down(0x5B) || down(0x5C),
+        key: crate::shortcut::catalog().iter().find(|(_, vk)| down(*vk)).map(|(n, _)| n.clone()),
+    }
+}
+
+#[cfg(not(windows))]
+pub fn held_keys() -> crate::shortcut::Held {
+    crate::shortcut::Held::default()
 }
 
 #[cfg(windows)]
@@ -69,6 +107,15 @@ fn listen(cmd: Receiver<Cmd>, fired: Sender<Action>) {
                             tracing::warn!("shortcut for {action:?} is taken by another app");
                         }
                     }
+                }
+                Ok(Cmd::Probe(mods, vk, reply)) => {
+                    // SAFETY: as above; the id is not one of the actions' ids.
+                    let ok = unsafe { RegisterHotKey(std::ptr::null_mut(), PROBE_ID, mods | MOD_NOREPEAT, vk) } != 0;
+                    if ok {
+                        // SAFETY: registered just above by this thread.
+                        unsafe { UnregisterHotKey(std::ptr::null_mut(), PROBE_ID) };
+                    }
+                    let _ = reply.send(ok);
                 }
                 Err(TryRecvError::Empty) => break,
                 Err(TryRecvError::Disconnected) => {
@@ -133,5 +180,26 @@ mod tests {
         press(VK_CONTROL, true);
         std::thread::sleep(Duration::from_millis(400));
         assert!(keys.pressed().is_empty());
+    }
+
+    /// Holds Ctrl+Alt+J down for real and checks the keyboard state sees exactly that.
+    #[test]
+    #[ignore]
+    fn held_keys_see_a_real_combination() {
+        let press = |vk: u16, up: bool| {
+            // SAFETY: plain call that injects one key event.
+            unsafe { keybd_event(vk as u8, 0, if up { KEYEVENTF_KEYUP } else { 0 }, 0) };
+        };
+        press(VK_CONTROL, false);
+        press(VK_MENU, false);
+        press(b'J' as u16, false);
+        std::thread::sleep(Duration::from_millis(100));
+        let held = held_keys();
+        press(b'J' as u16, true);
+        press(VK_MENU, true);
+        press(VK_CONTROL, true);
+        assert_eq!((held.ctrl, held.alt, held.shift, held.win, held.key.as_deref()), (true, true, false, false, Some("J")));
+        std::thread::sleep(Duration::from_millis(100));
+        assert_eq!(held_keys(), crate::shortcut::Held::default());
     }
 }

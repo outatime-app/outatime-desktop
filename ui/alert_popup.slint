@@ -36,7 +36,7 @@ export component AlertPopup inherits Window {
     in-out property <int> secs: 116;
 
     // The global shortcuts (they work whichever window has the focus): modifiers and one key per button.
-    in property <string> key-mods: "Ctrl+Alt";
+    in property <string> key-mods: "Ctrl + Alt";
     in property <string> key-join: "Enter";
     in property <string> key-snooze: "S";
     in property <string> key-close: "Esc";
@@ -325,7 +325,7 @@ export component AlertPopup inherits Window {
                     }
                 }
             }
-            Text {
+            if root.key-mods != "" : Text {
                 text: @tr("Hold {} and press the key shown on a button", root.key-mods);
                 color: Theme.text-muted;
                 font-size: 11px * Zoom.factor;

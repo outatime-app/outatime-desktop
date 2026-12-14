@@ -382,10 +382,11 @@ impl Alerts {
         p.set_revealed(false);
         p.set_postpone_mins(ModelRc::new(VecModel::from(postpone_choices(&c))));
         p.set_running(true);
-        p.set_key_mods(c.alert_modifiers.clone().into());
-        p.set_key_join(c.alert_join_key.clone().into());
-        p.set_key_snooze(c.alert_snooze_key.clone().into());
-        p.set_key_close(c.alert_close_key.clone().into());
+        let ([join, snooze, close], mods) = shortcut::captions([&c.alert_join_key, &c.alert_snooze_key, &c.alert_close_key]);
+        p.set_key_mods(mods.into());
+        p.set_key_join(join.into());
+        p.set_key_snooze(snooze.into());
+        p.set_key_close(close.into());
     }
 
     fn show(&self, e: StoredEvent, now: i64) {
@@ -457,12 +458,18 @@ impl Alerts {
         }
     }
 
+    /// Whether a combination can be taken: no other app holds it. While an alert is on screen our
+    /// own hotkeys are registered, so nothing is tested then.
+    pub fn hotkey_is_free(&self, flags: u32, vk: u32) -> bool {
+        self.current.borrow().is_some() || self.hotkeys.is_free(flags, vk)
+    }
+
     /// Keep the global shortcuts registered exactly while an alert is on screen (and as configured
     /// now), and carry out the ones pressed.
     fn poll_keys(&self) {
         let wanted = if self.current.borrow().is_some() {
             let c = self.config.borrow();
-            shortcut::bindings(&c.alert_modifiers, &c.alert_join_key, &c.alert_snooze_key, &c.alert_close_key).unwrap_or_default()
+            shortcut::bindings([&c.alert_join_key, &c.alert_snooze_key, &c.alert_close_key])
         } else {
             Vec::new()
         };

@@ -95,11 +95,6 @@ fn show_alerts(s: &SettingsWindow, c: &Config) {
     s.set_skip_declined(c.skip_declined);
     s.set_hold_fullscreen(c.hold_in_fullscreen);
     s.set_lead_on(ModelRc::new(VecModel::from(flags(&c.lead_minutes, &LEADS))));
-    s.set_key_names(ModelRc::new(VecModel::from(crate::shortcut::KEYS.iter().map(|k| (*k).into()).collect::<Vec<slint::SharedString>>())));
-    s.set_mod_index(crate::shortcut::MODIFIERS.iter().position(|m| *m == c.alert_modifiers).unwrap_or(0) as i32);
-    s.set_join_key(c.alert_join_key.clone().into());
-    s.set_snooze_key(c.alert_snooze_key.clone().into());
-    s.set_close_key(c.alert_close_key.clone().into());
     s.set_snooze_index(index_of(&SNOOZES, c.snooze_minutes, 1) as i32);
     s.set_final_index(index_of(&FINALS, c.final_alert_secs, 2) as i32);
 }
@@ -116,18 +111,6 @@ fn show_quiet(s: &SettingsWindow, c: &Config) {
 pub fn show(s: &SettingsWindow, c: &Config) {
     show_alerts(s, c);
     show_quiet(s, c);
-}
-
-/// The three shortcut keys with `key` given to action `which`. If another action already had it,
-/// that action takes the key `which` gave up, so no two actions ever share a key.
-fn with_key(mut keys: [String; 3], which: usize, key: &str) -> [String; 3] {
-    let old = std::mem::replace(&mut keys[which], key.to_string());
-    for (i, other) in keys.iter_mut().enumerate() {
-        if i != which && other == key {
-            *other = old.clone();
-        }
-    }
-    keys
 }
 
 /// Alerts and quiet settings back to their defaults.
@@ -155,7 +138,6 @@ pub fn reset_alerts(c: &mut Config) {
     c.skip_all_day = d.skip_all_day;
     c.skip_declined = d.skip_declined;
     c.hold_in_fullscreen = d.hold_in_fullscreen;
-    c.alert_modifiers = d.alert_modifiers;
     c.alert_join_key = d.alert_join_key;
     c.alert_snooze_key = d.alert_snooze_key;
     c.alert_close_key = d.alert_close_key;
@@ -268,35 +250,6 @@ pub fn attach(s: &SettingsWindow, config: Rc<RefCell<Config>>) {
     }
     {
         let config = config.clone();
-        s.on_mod_selected(move |i| {
-            if let Some(m) = crate::shortcut::MODIFIERS.get(i as usize) {
-                let mut c = config.borrow_mut();
-                c.alert_modifiers = (*m).to_string();
-                c.save();
-            }
-        });
-    }
-    {
-        let (weak, config) = (s.as_weak(), config.clone());
-        s.on_key_picked(move |which, key| {
-            let Some(s) = weak.upgrade() else { return };
-            let mut c = config.borrow_mut();
-            if !crate::shortcut::KEYS.contains(&key.as_str()) {
-                return;
-            }
-            let keys = [c.alert_join_key.clone(), c.alert_snooze_key.clone(), c.alert_close_key.clone()];
-            let fixed = with_key(keys, which.clamp(0, 2) as usize, key.as_str());
-            c.alert_join_key = fixed[0].clone();
-            c.alert_snooze_key = fixed[1].clone();
-            c.alert_close_key = fixed[2].clone();
-            s.set_join_key(fixed[0].clone().into());
-            s.set_snooze_key(fixed[1].clone().into());
-            s.set_close_key(fixed[2].clone().into());
-            c.save();
-        });
-    }
-    {
-        let config = config.clone();
         // Slider released: play the chosen sound at the volume just set (the settings were saved by `changed`).
         s.on_volume_released(move |final_alert| {
             let c = config.borrow();
@@ -354,14 +307,6 @@ pub fn attach(s: &SettingsWindow, config: Rc<RefCell<Config>>) {
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn picking_a_taken_key_swaps_the_two_actions() {
-        let keys = ["Enter".to_string(), "S".to_string(), "Esc".to_string()];
-        assert_eq!(super::with_key(keys.clone(), 1, "Esc"), ["Enter", "Esc", "S"]);
-        assert_eq!(super::with_key(keys.clone(), 0, "J"), ["J", "S", "Esc"]);
-        assert_eq!(super::with_key(keys, 2, "Esc"), ["Enter", "S", "Esc"]);
-    }
-
     #[test]
     fn search_matches_every_word_in_the_name_or_the_page() {
         let e = |l: &str, p: &str| (l.to_string(), p.to_string(), String::new());

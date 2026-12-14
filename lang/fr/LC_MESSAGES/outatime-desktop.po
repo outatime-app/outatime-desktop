@@ -882,11 +882,7 @@ msgstr "Moins de fondus et de transitions, pour une interface plus sobre et réa
 msgid "Shortcuts"
 msgstr "Raccourcis"
 
-msgid "Modifier keys"
-msgstr "Touches de modification"
 
-msgid "Work from any window while an alert is on screen."
-msgstr "Fonctionnent depuis n’importe quelle fenêtre tant qu’une alerte est à l’écran."
 
 msgid "Join the meeting"
 msgstr "Rejoindre la réunion"
@@ -896,3 +892,24 @@ msgstr "Répéter"
 
 msgid "Hold {} and press the key shown on a button"
 msgstr "Maintenez {} et appuyez sur la touche indiquée sur le bouton"
+
+msgid "Press keys…"
+msgstr "Appuyez sur les touches…"
+
+msgid "Needs Ctrl or Alt"
+msgstr "Ctrl ou Alt requis"
+
+msgid "Reserved by Windows"
+msgstr "Réservée par Windows"
+
+msgid "Already used for {}"
+msgstr "Déjà utilisée pour : {}"
+
+msgid "Taken by another app"
+msgstr "Prise par une autre appli"
+
+msgid "Click a field, then press the keys. Esc cancels, Backspace restores the default."
+msgstr "Cliquez sur un champ, puis appuyez sur les touches. Échap annule, Retour arrière rétablit la valeur par défaut."
+
+msgid "Shortcuts that work from any window while an alert is on screen."
+msgstr "Raccourcis qui fonctionnent depuis n’importe quelle fenêtre tant qu’une alerte est à l’écran."
