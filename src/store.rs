@@ -586,6 +586,25 @@ mod tests {
     }
 
     #[test]
+    fn event_spans_match_events_between_and_follow_color_and_enabled() {
+        let (mut s, _acc, cal) = setup();
+        s.apply_events(cal, true, &[event("e1", 1000, 2000), event("e2", 3000, 4000)], &[], None).unwrap();
+        let spans = |s: &Store, from, to| -> Vec<(i64, i64)> {
+            let mut v: Vec<_> = s.event_spans(from, to).unwrap().into_iter().map(|(a, b, _)| (a, b)).collect();
+            v.sort();
+            v
+        };
+        let full: Vec<(i64, i64)> = s.events_between(0, 5000).unwrap().iter().map(|e| (e.event.start, e.event.end)).collect();
+        assert_eq!(spans(&s, 0, 5000), full, "same events as the full query");
+        assert_eq!(spans(&s, 1500, 3500), [(1000, 2000), (3000, 4000)], "overlap at either edge counts");
+        assert!(spans(&s, 2000, 3000).is_empty(), "the span between is empty");
+        s.set_calendar_color(cal, Some("#abcdef")).unwrap();
+        assert_eq!(s.event_spans(0, 5000).unwrap()[0].2, "#abcdef", "the color override wins");
+        s.set_calendar_enabled(cal, false).unwrap();
+        assert!(s.event_spans(0, 5000).unwrap().is_empty(), "a disabled calendar adds none");
+    }
+
+    #[test]
     fn lead_list_text_roundtrip() {
         assert_eq!(parse_leads("10, 5,x,1"), [10, 5, 1]);
         assert_eq!(parse_leads(""), Vec::<u32>::new());
