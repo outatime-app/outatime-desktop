@@ -1528,40 +1528,40 @@ export component SettingsWindow inherits Window {
     // Search: the index of settings (names are translated), what the box holds, and the matches
     // (filled by Rust on every edit).
     in property <[SearchEntry]> search-index: [
-        { label: @tr("Accounts"), page: 0, place: @tr("Accounts"), hint: "" },
-        { label: @tr("Add calendar"), page: 0, place: @tr("Accounts"), hint: "" },
-        { label: @tr("Calendars"), page: 1, place: @tr("Calendars"), hint: "" },
-        { label: @tr("Reminders for this calendar"), page: 1, place: @tr("Calendars"), hint: "" },
-        { label: @tr("Remind me before"), page: 2, place: @tr("Alerts"), hint: @tr("Pick several to get more than one reminder.") },
-        { label: @tr("Snooze for"), page: 2, place: @tr("Alerts"), hint: @tr("Never goes past the final alert.") },
-        { label: @tr("Final alert"), page: 2, place: @tr("Alerts"), hint: @tr("Reopens before the start unless you dismiss the event.") },
-        { label: @tr("Postpone choices"), page: 2, place: @tr("Alerts"), hint: @tr("Minutes from the click. Choices that end after the event disappear.") },
-        { label: @tr("Show alert on"), page: 2, place: @tr("Alerts"), hint: "" },
-        { label: @tr("Screen"), page: 2, place: @tr("Alerts"), hint: "" },
-        { label: @tr("Popup position"), page: 2, place: @tr("Alerts"), hint: "" },
-        { label: @tr("Popup size"), page: 2, place: @tr("Alerts"), hint: "" },
-        { label: @tr("Test alert"), page: 2, place: @tr("Alerts"), hint: "" },
-        { label: @tr("Sound"), page: 2, place: @tr("Alerts"), hint: @tr("Click a sound to hear it.") },
-        { label: @tr("Volume"), page: 2, place: @tr("Alerts"), hint: "" },
-        { label: @tr("Fade in"), page: 2, place: @tr("Alerts"), hint: @tr("The sound rises over the first 5 seconds.") },
-        { label: @tr("Louder if ignored"), page: 2, place: @tr("Alerts"), hint: @tr("Volume is already at maximum.") },
-        { label: @tr("Only events with a meeting link"), page: 2, place: @tr("Alerts"), hint: @tr("Meet, Zoom, Teams and Webex links are detected.") },
-        { label: @tr("Skip all-day events"), page: 2, place: @tr("Alerts"), hint: "" },
-        { label: @tr("Skip declined events"), page: 2, place: @tr("Alerts"), hint: "" },
-        { label: @tr("Hold reminders in full screen"), page: 2, place: @tr("Alerts"), hint: @tr("While a full-screen app or presentation is active. The final alert still shows.") },
-        { label: @tr("Mute overnight"), page: 3, place: @tr("Quiet hours"), hint: @tr("Applies every day, across midnight.") },
-        { label: @tr("Quiet days"), page: 3, place: @tr("Quiet hours"), hint: "" },
-        { label: @tr("Theme"), page: 4, place: @tr("General"), hint: @tr("System follows the Windows light or dark setting.") },
-        { label: @tr("Start with Windows"), page: 4, place: @tr("General"), hint: "" },
-        { label: @tr("Show time remaining on tray icon"), page: 4, place: @tr("General"), hint: @tr("Hours when far away, minutes when close.") },
-        { label: @tr("Warn me about sync problems"), page: 4, place: @tr("General"), hint: @tr("A note near the tray when an account keeps failing to sync.") },
-        { label: @tr("Privacy mode"), page: 4, place: @tr("General"), hint: @tr("Hides event titles and details in popups until you click the eye.") },
-        { label: @tr("Reduce animations"), page: 4, place: @tr("General"), hint: @tr("Fewer fades and transitions, for a calmer, more responsive interface.") },
-        { label: @tr("Language"), page: 4, place: @tr("General"), hint: "" },
-        { label: @tr("Join the meeting"), page: 2, place: @tr("Alerts"), hint: @tr("Shortcuts that work from any window while an alert is on screen.") },
-        { label: @tr("Check for updates"), page: 4, place: @tr("General"), hint: @tr("Looks on GitHub at start and once a day. Nothing installs without your click.") },
-        { label: @tr("Low-memory graphics"), page: 4, place: @tr("General"), hint: "" },
-        { label: @tr("Support Outatime"), page: 4, place: @tr("General"), hint: @tr("Free and open source. If it keeps you on time, you can buy me a coffee.") }
+        { label: @tr("Accounts"), page: 0, place: @tr("Accounts"), hint: "", glow: "" },
+        { label: @tr("Add calendar"), page: 0, place: @tr("Accounts"), hint: "", glow: @tr("Accounts") },
+        { label: @tr("Calendars"), page: 1, place: @tr("Calendars"), hint: "", glow: "" },
+        { label: @tr("Reminders for this calendar"), page: 1, place: @tr("Calendars"), hint: "", glow: @tr("Calendars") },
+        { label: @tr("Remind me before"), page: 2, place: @tr("Alerts"), hint: @tr("Pick several to get more than one reminder."), glow: "" },
+        { label: @tr("Snooze for"), page: 2, place: @tr("Alerts"), hint: @tr("Never goes past the final alert."), glow: "" },
+        { label: @tr("Final alert"), page: 2, place: @tr("Alerts"), hint: @tr("Reopens before the start unless you dismiss the event."), glow: "" },
+        { label: @tr("Postpone choices"), page: 2, place: @tr("Alerts"), hint: @tr("Minutes from the click. Choices that end after the event disappear."), glow: "" },
+        { label: @tr("Show alert on"), page: 2, place: @tr("Alerts"), hint: "", glow: "" },
+        { label: @tr("Screen"), page: 2, place: @tr("Alerts"), hint: "", glow: "" },
+        { label: @tr("Popup position"), page: 2, place: @tr("Alerts"), hint: "", glow: "" },
+        { label: @tr("Popup size"), page: 2, place: @tr("Alerts"), hint: "", glow: "" },
+        { label: @tr("Test alert"), page: 2, place: @tr("Alerts"), hint: "", glow: "" },
+        { label: @tr("Sound"), page: 2, place: @tr("Alerts"), hint: @tr("Click a sound to hear it."), glow: "" },
+        { label: @tr("Volume"), page: 2, place: @tr("Alerts"), hint: "", glow: "" },
+        { label: @tr("Fade in"), page: 2, place: @tr("Alerts"), hint: @tr("The sound rises over the first 5 seconds."), glow: "" },
+        { label: @tr("Louder if ignored"), page: 2, place: @tr("Alerts"), hint: @tr("Volume is already at maximum."), glow: "" },
+        { label: @tr("Only events with a meeting link"), page: 2, place: @tr("Alerts"), hint: @tr("Meet, Zoom, Teams and Webex links are detected."), glow: "" },
+        { label: @tr("Skip all-day events"), page: 2, place: @tr("Alerts"), hint: "", glow: "" },
+        { label: @tr("Skip declined events"), page: 2, place: @tr("Alerts"), hint: "", glow: "" },
+        { label: @tr("Hold reminders in full screen"), page: 2, place: @tr("Alerts"), hint: @tr("While a full-screen app or presentation is active. The final alert still shows."), glow: "" },
+        { label: @tr("Mute overnight"), page: 3, place: @tr("Quiet hours"), hint: @tr("Applies every day, across midnight."), glow: "" },
+        { label: @tr("Quiet days"), page: 3, place: @tr("Quiet hours"), hint: "", glow: "" },
+        { label: @tr("Theme"), page: 4, place: @tr("General"), hint: @tr("System follows the Windows light or dark setting."), glow: "" },
+        { label: @tr("Start with Windows"), page: 4, place: @tr("General"), hint: "", glow: "" },
+        { label: @tr("Show time remaining on tray icon"), page: 4, place: @tr("General"), hint: @tr("Hours when far away, minutes when close."), glow: "" },
+        { label: @tr("Warn me about sync problems"), page: 4, place: @tr("General"), hint: @tr("A note near the tray when an account keeps failing to sync."), glow: "" },
+        { label: @tr("Privacy mode"), page: 4, place: @tr("General"), hint: @tr("Hides event titles and details in popups until you click the eye."), glow: "" },
+        { label: @tr("Reduce animations"), page: 4, place: @tr("General"), hint: @tr("Fewer fades and transitions, for a calmer, more responsive interface."), glow: "" },
+        { label: @tr("Language"), page: 4, place: @tr("General"), hint: "", glow: "" },
+        { label: @tr("Join the meeting"), page: 2, place: @tr("Alerts"), hint: @tr("Shortcuts that work from any window while an alert is on screen."), glow: "" },
+        { label: @tr("Check for updates"), page: 4, place: @tr("General"), hint: @tr("Looks on GitHub at start and once a day. Nothing installs without your click."), glow: "" },
+        { label: @tr("Low-memory graphics"), page: 4, place: @tr("General"), hint: "", glow: "" },
+        { label: @tr("Support Outatime"), page: 4, place: @tr("General"), hint: @tr("Free and open source. If it keeps you on time, you can buy me a coffee."), glow: "" }
     ];
     in-out property <string> search-text;
     in-out property <[SearchEntry]> search-hits;
@@ -1581,8 +1581,7 @@ export component SettingsWindow inherits Window {
     }
     function choose(hit: SearchEntry) {
         Highlight.peak = false;
-        // Entries without a row of their own glow the title of their page.
-        Highlight.label = hit.label == @tr("Add calendar") ? @tr("Accounts") : hit.label == @tr("Reminders for this calendar") ? @tr("Calendars") : hit.label;
+        Highlight.label = hit.glow != "" ? hit.glow : hit.label;
         root.hl-tick = 1;
         root.page = hit.page;
         root.search-text = "";
