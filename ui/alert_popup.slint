@@ -37,10 +37,10 @@ export component AlertPopup inherits Window {
 
     // The global shortcuts (they work whichever window has the focus): modifiers and one key per button.
     // The line at the bottom about the shortcuts ("" for none).
-    in property <string> key-hint: "Hold Ctrl + Alt and press the key shown on a button";
+    in property <string> key-hint: "Hold Alt and press the key shown on a button";
     in property <string> key-join: "Enter";
     in property <string> key-snooze: "S";
-    in property <string> key-close: "Esc";
+    in property <string> key-close: "C";
     callback join();
     callback close-alert();
     callback dismiss();
