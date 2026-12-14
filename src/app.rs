@@ -13,7 +13,7 @@ use crate::config::{self, Appearance, Config};
 use crate::store::{LockExt, Store};
 use crate::alerts::Alerts;
 use crate::ui::{AlertPopup, Motion, SettingsWindow, Theme, TrayPopover};
-use crate::{autostart, i18n, links, live, logging, platform, prefs, renderer, support, sync, tray, ui_build, update_ui};
+use crate::{autostart, i18n, links, live, logging, platform, prefs, renderer, shortcut_ui, support, sync, tray, ui_build, update_ui};
 
 fn apply_theme(settings: &SettingsWindow, popover: &TrayPopover, mode: i32) {
     settings.global::<Theme>().set_mode(mode);
@@ -188,6 +188,7 @@ pub fn run(cli: &Cli) -> Exit {
     let _updates = update_ui::attach(&settings, &popover, config.clone(), cli.updated);
 
     let alerts = Alerts::new(AlertPopup::new().expect("create alert popup"), store.clone(), config.clone());
+    shortcut_ui::attach(&settings, config.clone(), alerts.clone());
     alerts.set_privacy(config.borrow().privacy_mode);
     let support = support::Support::new(config.clone(), alerts.clone());
 

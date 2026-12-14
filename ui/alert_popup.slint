@@ -35,6 +35,12 @@ export component AlertPopup inherits Window {
     in property <bool> running: true;
     in-out property <int> secs: 116;
 
+    // The global shortcuts (they work whichever window has the focus): modifiers and one key per button.
+    // The line at the bottom about the shortcuts ("" for none).
+    in property <string> key-hint: "Hold Alt and press the key shown on a button";
+    in property <string> key-join: "Enter";
+    in property <string> key-snooze: "S";
+    in property <string> key-close: "C";
     callback join();
     callback close-alert();
     callback dismiss();
@@ -229,8 +235,7 @@ export component AlertPopup inherits Window {
 
             if root.has-link : PrimaryButton {
                 icon-kind: root.masked ? "" : root.link-kind;
-                keycap: "Enter";
-                keycap-active: root.armed;
+                keycap: root.key-join;
                 text: root.masked ? @tr("Join meeting") : root.link-label;
                 fill: root.is-final ? Theme.accent : Theme.primary;
                 on-fill: root.is-final ? Theme.on-accent : Theme.on-primary;
@@ -241,8 +246,7 @@ export component AlertPopup inherits Window {
                 spacing: 8px * Zoom.factor;
                 if root.can-snooze : GhostButton {
                     icon: "snooze";
-                    keycap: "S";
-                    keycap-active: root.armed;
+                    keycap: root.key-snooze;
                     text: root.snooze-label;
                     clicked => { root.snooze(); }
                 }
@@ -302,7 +306,7 @@ export component AlertPopup inherits Window {
                         }
                     }
                 }
-                GhostButton { icon: "close"; keycap: "Esc"; keycap-active: root.armed; text: @tr("Close"); clicked => { root.close-alert(); } }
+                GhostButton { icon: "close"; keycap: root.key-close; text: @tr("Close"); clicked => { root.close-alert(); } }
                 // Two clicks: the first one asks for confirmation (and goes back after a few seconds).
                 GhostButton {
                     icon: root.confirm-dismiss ? "check" : "dismiss";
@@ -321,6 +325,13 @@ export component AlertPopup inherits Window {
                         }
                     }
                 }
+            }
+            if root.key-hint != "" : Text {
+                text: root.key-hint;
+                color: Theme.text-muted;
+                font-size: 11px * Zoom.factor;
+                horizontal-alignment: center;
+                wrap: word-wrap;
             }
         }
     }

@@ -35,6 +35,18 @@ export struct SearchEntry {
     hint: string,
 }
 
+// One shortcut of the alert in Settings.
+export struct ShortcutItem {
+    // The combination, as shown ("Ctrl + Alt + Enter").
+    combo: string,
+    // While recording: the keys held down so far.
+    live: string,
+    capturing: bool,
+    // A message under the name (a problem with the combination), and whether it is one.
+    note: string,
+    warn: bool,
+}
+
 export struct CalendarItem {
     id: int,
     name: string,

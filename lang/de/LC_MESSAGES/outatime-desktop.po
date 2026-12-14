@@ -878,3 +878,41 @@ msgstr "Animationen reduzieren"
 
 msgid "Fewer fades and transitions, for a calmer, more responsive interface."
 msgstr "Weniger Überblendungen und Übergänge für eine ruhigere, reaktionsschnellere Oberfläche."
+
+msgid "Shortcuts"
+msgstr "Tastenkürzel"
+
+
+
+msgid "Join the meeting"
+msgstr "Der Besprechung beitreten"
+
+msgid "Snooze"
+msgstr "Später erinnern"
+
+msgid "Hold {} and press the key shown on a button"
+msgstr "Halte {} gedrückt und drücke die auf der Schaltfläche gezeigte Taste"
+
+msgid "Press keys…"
+msgstr "Tasten drücken …"
+
+msgid "Needs Ctrl or Alt"
+msgstr "Strg oder Alt nötig"
+
+msgid "Reserved by Windows"
+msgstr "Von Windows reserviert"
+
+msgid "Already used for {}"
+msgstr "Schon belegt für: {}"
+
+msgid "Taken by another app"
+msgstr "Von einer anderen App belegt"
+
+msgid "Click a field, then press the keys. Esc cancels, Backspace restores the default."
+msgstr "Feld anklicken und Tasten drücken. Esc bricht ab, Rücktaste stellt den Standard wieder her."
+
+msgid "Shortcuts that work from any window while an alert is on screen."
+msgstr "Tastenkürzel, die in jedem Fenster funktionieren, solange eine Erinnerung zu sehen ist."
+
+msgid "Join"
+msgstr "Beitreten"

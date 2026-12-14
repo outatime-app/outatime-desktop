@@ -36,6 +36,21 @@ pub fn run(cli: &Cli) {
         settings.set_show_index(2);
     }
     settings.set_page(cli.page);
+    // The Shortcuts fields; tag "listen" has the first one waiting for keys, "clash" shows problems.
+    {
+        let mut items = crate::shortcut_ui::items(&crate::config::Config::default());
+        if cli.tag.contains("listen") {
+            items[0].capturing = true;
+            items[0].live = "Ctrl + Alt + …".into();
+        }
+        if cli.tag.contains("clash") {
+            items[1].note = "Already used for Close".into();
+            items[1].warn = true;
+            items[2].note = "Taken by another app".into();
+            items[2].warn = true;
+        }
+        settings.set_shortcuts(slint::ModelRc::new(slint::VecModel::from(items)));
+    }
     // A tag "glow_<name>" shows the row of that name lit, as after a click in the search results.
     if let Some(name) = cli.tag.strip_prefix("-glow_") {
         use slint::ComponentHandle;
@@ -75,7 +90,7 @@ pub fn run(cli: &Cli) {
     }
     // Tag "tall" opens the window high enough to see long pages whole.
     if cli.tag.contains("tall") {
-        settings.window().set_size(slint::LogicalSize::new(880.0, 1000.0));
+        settings.window().set_size(slint::LogicalSize::new(880.0, if cli.tag.contains("xtall") { 2600.0 } else { 1000.0 }));
     }
     // Tag "noaccounts" shows the empty Accounts page.
     if cli.tag.contains("noaccounts") {
@@ -142,6 +157,13 @@ pub fn run(cli: &Cli) {
     popup.set_privacy(cli.tag.contains("priv"));
     popup.set_revealed(cli.tag.contains("shown"));
     popup.set_confirm_dismiss(cli.tag.contains("confirm"));
+    // Tag "listed": the shortcuts differ, so the buttons carry no key and a line lists them.
+    if cli.tag.contains("listed") {
+        popup.set_key_join("".into());
+        popup.set_key_snooze("".into());
+        popup.set_key_close("".into());
+        popup.set_key_hint("Join: Alt + E   ·   Snooze: Alt + S   ·   Close: Ctrl + Alt + C".into());
+    }
     // Tag "sync" shows the data freshness line of the popover footer.
     popover.set_sync_text(if cli.tag.contains("sync") { "Updated 2m ago".into() } else { Default::default() });
     // Tags containing "expand" / "nextexp" open the details of the first row / the Next card.

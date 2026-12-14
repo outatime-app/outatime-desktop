@@ -9,11 +9,13 @@ use std::time::Duration;
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
 
 use crate::config::Config;
+use crate::hotkeys::{Binding, Hotkeys};
 use crate::live::{fmt_span, fmt_time};
 use crate::model::{AlertState, EventRec, MeetingLink, StoredEvent};
 use crate::platform;
 use crate::quiet::Quiet;
 use crate::scheduler::{self, Params};
+use crate::shortcut::{self, Action};
 use crate::store::{LockExt, Store};
 use crate::ui::{AlertPopup, Motion, Theme, Zoom};
 
@@ -132,6 +134,10 @@ pub struct Alerts {
     /// When the alert on screen first played its sound, and whether it is the final alert.
     alert_started: Cell<Option<std::time::Instant>>,
     final_alert: Cell<bool>,
+    /// Global shortcuts: the thread that listens for them, what is registered now, and the poll.
+    hotkeys: Hotkeys,
+    armed_keys: RefCell<Vec<Binding>>,
+    keys_timer: Timer,
     me: Weak<Alerts>,
 }
 
@@ -153,9 +159,18 @@ impl Alerts {
             repeats_left: Cell::new(0),
             alert_started: Cell::new(None),
             final_alert: Cell::new(false),
+            hotkeys: Hotkeys::start(),
+            armed_keys: RefCell::new(Vec::new()),
+            keys_timer: Timer::default(),
             me: me.clone(),
         });
         a.wire(&a.popup);
+        let weak = Rc::downgrade(&a);
+        a.keys_timer.start(TimerMode::Repeated, Duration::from_millis(100), move || {
+            if let Some(a) = weak.upgrade() {
+                a.poll_keys();
+            }
+        });
         let weak = Rc::downgrade(&a);
         a.timer.start(TimerMode::Repeated, TICK, move || {
             if let Some(a) = weak.upgrade() {
@@ -367,6 +382,14 @@ impl Alerts {
         p.set_revealed(false);
         p.set_postpone_mins(ModelRc::new(VecModel::from(postpone_choices(&c))));
         p.set_running(true);
+        let (keys, hint) = match shortcut::captions([&c.alert_join_key, &c.alert_snooze_key, &c.alert_close_key]) {
+            shortcut::Captions::Shared { keys, modifiers } => (keys, crate::t!("Hold {} and press the key shown on a button", modifiers)),
+            shortcut::Captions::Listed([join, snooze, close]) => (Default::default(), format!("{}: {}   ·   {}: {}   ·   {}: {}", crate::t!("Join"), join, crate::t!("Snooze"), snooze, crate::t!("Close"), close)),
+        };
+        p.set_key_hint(hint.into());
+        p.set_key_join(keys[0].clone().into());
+        p.set_key_snooze(keys[1].clone().into());
+        p.set_key_close(keys[2].clone().into());
     }
 
     fn show(&self, e: StoredEvent, now: i64) {
@@ -435,6 +458,44 @@ impl Alerts {
         let current = self.current.borrow().clone();
         if let Some(e) = current {
             self.show(e, jiff::Timestamp::now().as_second());
+        }
+    }
+
+    /// Whether a combination can be taken: no other app holds it. While an alert is on screen our
+    /// own hotkeys are registered, so nothing is tested then.
+    pub fn hotkey_is_free(&self, flags: u32, vk: u32) -> bool {
+        self.current.borrow().is_some() || self.hotkeys.is_free(flags, vk)
+    }
+
+    /// Keep the global shortcuts registered exactly while an alert is on screen (and as configured
+    /// now), and carry out the ones pressed.
+    fn poll_keys(&self) {
+        let wanted = if self.current.borrow().is_some() {
+            let c = self.config.borrow();
+            shortcut::bindings([&c.alert_join_key, &c.alert_snooze_key, &c.alert_close_key])
+        } else {
+            Vec::new()
+        };
+        if *self.armed_keys.borrow() != wanted {
+            self.hotkeys.set(wanted.clone());
+            *self.armed_keys.borrow_mut() = wanted;
+        }
+        for action in self.hotkeys.pressed() {
+            let Some(e) = self.current() else { continue };
+            match action {
+                Action::Join if !e.event.links.is_empty() => self.join(),
+                Action::Snooze => {
+                    let now = jiff::Timestamp::now().as_second();
+                    let c = self.config.borrow();
+                    let can = scheduler::snooze_secs(e.event.start, now, c.snooze_minutes, c.final_alert_secs).is_some();
+                    drop(c);
+                    if can {
+                        self.snooze();
+                    }
+                }
+                Action::Close => self.advance(),
+                Action::Join => {}
+            }
         }
     }
 
