@@ -101,8 +101,8 @@ fn show_alerts(s: &SettingsWindow, c: &Config) {
 
 fn show_quiet(s: &SettingsWindow, c: &Config) {
     s.set_quiet_enabled(c.quiet_enabled);
-    s.set_quiet_from(c.quiet_from.clone().into());
-    s.set_quiet_to(c.quiet_to.clone().into());
+    s.set_quiet_from(parse_hm(&c.quiet_from).unwrap_or(19 * 60) as i32);
+    s.set_quiet_to(parse_hm(&c.quiet_to).unwrap_or(8 * 60) as i32);
     let days: Vec<bool> = (0..7u8).map(|d| c.quiet_days.contains(&d)).collect();
     s.set_quiet_days(ModelRc::new(VecModel::from(days)));
 }
@@ -265,19 +265,15 @@ pub fn attach(s: &SettingsWindow, config: Rc<RefCell<Config>>) {
         });
     }
     {
-        // Times are saved only when they are valid "HH:MM"; a half-typed value is left alone.
+        // The pickers only offer real times, so whatever they hold is saved as "HH:MM".
         let (weak, config) = (s.as_weak(), config.clone());
         s.on_quiet_changed(move || {
             let Some(s) = weak.upgrade() else { return };
             let mut c = config.borrow_mut();
             c.quiet_enabled = s.get_quiet_enabled();
-            let (from, to) = (s.get_quiet_from().to_string(), s.get_quiet_to().to_string());
-            if parse_hm(&from).is_some() {
-                c.quiet_from = from.trim().to_string();
-            }
-            if parse_hm(&to).is_some() {
-                c.quiet_to = to.trim().to_string();
-            }
+            let hm = |m: i32| format!("{:02}:{:02}", m / 60, m % 60);
+            c.quiet_from = hm(s.get_quiet_from());
+            c.quiet_to = hm(s.get_quiet_to());
             c.save();
         });
     }
