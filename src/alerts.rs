@@ -382,11 +382,14 @@ impl Alerts {
         p.set_revealed(false);
         p.set_postpone_mins(ModelRc::new(VecModel::from(postpone_choices(&c))));
         p.set_running(true);
-        let ([join, snooze, close], mods) = shortcut::captions([&c.alert_join_key, &c.alert_snooze_key, &c.alert_close_key]);
-        p.set_key_mods(mods.into());
-        p.set_key_join(join.into());
-        p.set_key_snooze(snooze.into());
-        p.set_key_close(close.into());
+        let (keys, hint) = match shortcut::captions([&c.alert_join_key, &c.alert_snooze_key, &c.alert_close_key]) {
+            shortcut::Captions::Shared { keys, modifiers } => (keys, crate::t!("Hold {} and press the key shown on a button", modifiers)),
+            shortcut::Captions::Listed([join, snooze, close]) => (Default::default(), format!("{}: {}   ·   {}: {}   ·   {}: {}", crate::t!("Join"), join, crate::t!("Snooze"), snooze, crate::t!("Close"), close)),
+        };
+        p.set_key_hint(hint.into());
+        p.set_key_join(keys[0].clone().into());
+        p.set_key_snooze(keys[1].clone().into());
+        p.set_key_close(keys[2].clone().into());
     }
 
     fn show(&self, e: StoredEvent, now: i64) {

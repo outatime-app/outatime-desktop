@@ -913,3 +913,6 @@ msgstr "Feld anklicken und Tasten drücken. Esc bricht ab, Rücktaste stellt den
 
 msgid "Shortcuts that work from any window while an alert is on screen."
 msgstr "Tastenkürzel, die in jedem Fenster funktionieren, solange eine Erinnerung zu sehen ist."
+
+msgid "Join"
+msgstr "Beitreten"

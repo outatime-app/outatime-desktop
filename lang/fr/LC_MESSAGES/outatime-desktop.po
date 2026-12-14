@@ -913,3 +913,6 @@ msgstr "Cliquez sur un champ, puis appuyez sur les touches. Échap annule, Retou
 
 msgid "Shortcuts that work from any window while an alert is on screen."
 msgstr "Raccourcis qui fonctionnent depuis n’importe quelle fenêtre tant qu’une alerte est à l’écran."
+
+msgid "Join"
+msgstr "Rejoindre"

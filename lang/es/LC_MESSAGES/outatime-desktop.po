@@ -913,3 +913,6 @@ msgstr "Haz clic en un campo y pulsa las teclas. Esc cancela, Retroceso restaura
 
 msgid "Shortcuts that work from any window while an alert is on screen."
 msgstr "Atajos que funcionan desde cualquier ventana mientras hay un aviso en pantalla."
+
+msgid "Join"
+msgstr "Unirse"

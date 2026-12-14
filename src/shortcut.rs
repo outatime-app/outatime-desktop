@@ -157,19 +157,26 @@ pub fn bindings(saved: [&str; 3]) -> Vec<(Action, u32, u32)> {
     out
 }
 
-/// What the alert buttons show: the key of each action, plus the shared modifiers for the note at
-/// the bottom. When the three combinations don't share their modifiers, every button shows its
-/// whole combination and there is no note.
-pub fn captions(saved: [&str; 3]) -> ([String; 3], String) {
+/// What the alert shows about the shortcuts.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Captions {
+    /// The three combinations share their modifiers: the buttons show only the key, and a line at
+    /// the bottom names the modifiers.
+    Shared { keys: [String; 3], modifiers: String },
+    /// They differ (too long for the buttons): the buttons show nothing and a line at the bottom
+    /// lists the whole combinations, in the order Join, Snooze, Close.
+    Listed([String; 3]),
+}
+
+pub fn captions(saved: [&str; 3]) -> Captions {
     let combos: Vec<Option<Combo>> = saved.iter().map(|s| Combo::parse(s)).collect();
     let same = combos.iter().all(|c| c.is_some()) && combos.windows(2).all(|w| w[0].as_ref().map(Combo::modifiers_shown) == w[1].as_ref().map(Combo::modifiers_shown));
-    let key = |i: usize| match &combos[i] {
-        Some(c) if same => c.key.clone(),
-        Some(c) => c.shown(),
-        None => String::new(),
-    };
-    let note = if same { combos[0].as_ref().map(Combo::modifiers_shown).unwrap_or_default() } else { String::new() };
-    ([key(0), key(1), key(2)], note)
+    let text = |i: usize, f: fn(&Combo) -> String| combos[i].as_ref().map(f).unwrap_or_default();
+    if same {
+        Captions::Shared { keys: [text(0, |c| c.key.clone()), text(1, |c| c.key.clone()), text(2, |c| c.key.clone())], modifiers: text(0, Combo::modifiers_shown) }
+    } else {
+        Captions::Listed([text(0, Combo::shown), text(1, Combo::shown), text(2, Combo::shown)])
+    }
 }
 
 /// The keys held down right now.
@@ -304,12 +311,9 @@ mod tests {
 
     #[test]
     fn captions_show_the_key_when_the_modifiers_are_shared() {
-        let (caps, note) = captions(["Ctrl+Alt+Enter", "Ctrl+Alt+S", "Ctrl+Alt+Esc"]);
-        assert_eq!(caps, ["Enter", "S", "Esc"]);
-        assert_eq!(note, "Ctrl + Alt");
-        let (caps, note) = captions(["Ctrl+Alt+Enter", "Ctrl+Shift+S", "Ctrl+Alt+Esc"]);
-        assert_eq!(caps, ["Ctrl + Alt + Enter", "Ctrl + Shift + S", "Ctrl + Alt + Esc"]);
-        assert_eq!(note, "");
+        assert_eq!(captions(["Ctrl+Alt+Enter", "Ctrl+Alt+S", "Ctrl+Alt+Esc"]), Captions::Shared { keys: ["Enter".into(), "S".into(), "Esc".into()], modifiers: "Ctrl + Alt".into() });
+        assert_eq!(captions(["Alt+E", "Alt+S", "Alt+C"]), Captions::Shared { keys: ["E".into(), "S".into(), "C".into()], modifiers: "Alt".into() });
+        assert_eq!(captions(["Alt+E", "Alt+S", "Ctrl+Alt+C"]), Captions::Listed(["Alt + E".into(), "Alt + S".into(), "Ctrl + Alt + C".into()]));
     }
 
     #[test]

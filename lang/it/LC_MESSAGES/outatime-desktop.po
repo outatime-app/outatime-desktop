@@ -913,3 +913,6 @@ msgstr "Clicca un campo e premi i tasti. Esc annulla, Backspace ripristina il va
 
 msgid "Shortcuts that work from any window while an alert is on screen."
 msgstr "Scorciatoie che funzionano da qualsiasi finestra mentre un avviso è sullo schermo."
+
+msgid "Join"
+msgstr "Entra"

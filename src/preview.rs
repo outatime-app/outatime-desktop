@@ -157,6 +157,13 @@ pub fn run(cli: &Cli) {
     popup.set_privacy(cli.tag.contains("priv"));
     popup.set_revealed(cli.tag.contains("shown"));
     popup.set_confirm_dismiss(cli.tag.contains("confirm"));
+    // Tag "listed": the shortcuts differ, so the buttons carry no key and a line lists them.
+    if cli.tag.contains("listed") {
+        popup.set_key_join("".into());
+        popup.set_key_snooze("".into());
+        popup.set_key_close("".into());
+        popup.set_key_hint("Join: Alt + E   ·   Snooze: Alt + S   ·   Close: Ctrl + Alt + C".into());
+    }
     // Tag "sync" shows the data freshness line of the popover footer.
     popover.set_sync_text(if cli.tag.contains("sync") { "Updated 2m ago".into() } else { Default::default() });
     // Tags containing "expand" / "nextexp" open the details of the first row / the Next card.
