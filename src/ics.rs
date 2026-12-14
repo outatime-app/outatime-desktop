@@ -27,6 +27,8 @@ struct Cached {
     etag: Option<String>,
     feed: Arc<Feed>,
     at: Instant,
+    /// The day (since 1970) whose window the events of this download were last handed out for.
+    applied_day: Option<i64>,
 }
 
 pub struct IcsProvider {
@@ -63,7 +65,7 @@ impl IcsProvider {
             }
             Fetched::Body { text, etag } => {
                 let feed = Arc::new(ical::parse(&text));
-                self.cache.lock_recover().insert(acc.email.clone(), Cached { etag, feed: feed.clone(), at: Instant::now() });
+                self.cache.lock_recover().insert(acc.email.clone(), Cached { etag, feed: feed.clone(), at: Instant::now(), applied_day: None });
                 Ok(feed)
             }
         }
@@ -178,7 +180,7 @@ impl Provider for IcsProvider {
         let identity = identity_of(&url);
         secrets::save(ProviderKind::Ics, &identity, &url).map_err(|e| crate::t!("Cannot store the sign-in securely: {}", e))?;
         let label = name.map(|n| n.trim().to_string()).filter(|n| !n.is_empty()).or_else(|| feed.name.clone()).or_else(|| Some(host_of(&url)).filter(|h| !h.is_empty()));
-        self.cache.lock_recover().insert(identity.clone(), Cached { etag, feed, at: Instant::now() });
+        self.cache.lock_recover().insert(identity.clone(), Cached { etag, feed, at: Instant::now(), applied_day: None });
         Ok(Connected { identity, label, credential: Credential::None })
     }
 
@@ -213,7 +215,18 @@ impl CalendarSource for IcsProvider {
             return Err(ApiError::Gone);
         };
         let feed = self.load(acc).await?;
-        Ok(EventsResult { upserts: feed.events(*from, *to), deleted: vec![], next_sync_token: None })
+        // The window slides by the day: the same download needs handing out once a day, not at
+        // every poll.
+        let day = *to / 86_400;
+        let seen = self.cache.lock_recover().get(&acc.email).is_some_and(|c| c.applied_day == Some(day));
+        if seen {
+            return Ok(EventsResult { unchanged: true, ..Default::default() });
+        }
+        let upserts = feed.events(*from, *to);
+        if let Some(c) = self.cache.lock_recover().get_mut(&acc.email) {
+            c.applied_day = Some(day);
+        }
+        Ok(EventsResult { upserts, ..Default::default() })
     }
 }
 

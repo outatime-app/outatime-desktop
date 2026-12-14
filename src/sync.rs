@@ -400,6 +400,10 @@ pub async fn sync_calendar(provider: &dyn CalendarSource, acc: &Account, cred: &
         },
         None => (provider.fetch_events(acc, cred, &cal.remote_id, &window).await?, true),
     };
+    // Nothing new from a source we already stored in full: skip rewriting every event.
+    if res.unchanged && full && cal.full_at.is_some() {
+        return Ok(());
+    }
     store
         .lock_recover()
         .apply_events(cal.id, full, &res.upserts, &res.deleted, res.next_sync_token.as_deref())
@@ -501,8 +505,8 @@ mod tests {
         let (store, mut cal) = setup();
         let fake = Fake {
             results: Mutex::new(vec![
-                Ok(EventsResult { upserts: vec![ev("a"), ev("b")], deleted: vec![], next_sync_token: Some("t1".into()) }),
-                Ok(EventsResult { upserts: vec![], deleted: vec!["a".into()], next_sync_token: Some("t2".into()) }),
+                Ok(EventsResult { upserts: vec![ev("a"), ev("b")], deleted: vec![], next_sync_token: Some("t1".into()), ..Default::default() }),
+                Ok(EventsResult { upserts: vec![], deleted: vec!["a".into()], next_sync_token: Some("t2".into()), ..Default::default() }),
             ]),
             seen: Mutex::new(vec![]),
         };
@@ -521,12 +525,27 @@ mod tests {
         let (store, mut cal) = setup();
         cal.sync_token = Some("t".into());
         cal.full_at = Some(1_000);
-        let fake = Fake { results: Mutex::new(vec![Ok(EventsResult { upserts: vec![ev("a")], deleted: vec![], next_sync_token: Some("t2".into()) })]), seen: Mutex::new(vec![]) };
+        let fake = Fake { results: Mutex::new(vec![Ok(EventsResult { upserts: vec![ev("a")], deleted: vec![], next_sync_token: Some("t2".into()), ..Default::default() })]), seen: Mutex::new(vec![]) };
         block(sync_calendar(&fake, &acc(), &Credential::None, &store, &cal, 1_000 + FULL_RESYNC_SECS + 1)).unwrap();
         assert_eq!(*fake.seen.lock_recover(), ["window"]);
         let fresh = Fake { results: Mutex::new(vec![Ok(EventsResult::default())]), seen: Mutex::new(vec![]) };
         block(sync_calendar(&fresh, &acc(), &Credential::None, &store, &cal, 1_000 + FULL_RESYNC_SECS)).unwrap();
         assert_eq!(*fresh.seen.lock_recover(), ["inc:t"]);
+    }
+
+    #[test]
+    fn an_unchanged_source_is_not_stored_again_unless_it_was_never_stored() {
+        let (store, mut cal) = setup();
+        let unchanged = || Fake { results: Mutex::new(vec![Ok(EventsResult { unchanged: true, ..Default::default() })]), seen: Mutex::new(vec![]) };
+        // Never stored in full (full_at is empty): the empty result is applied as it is.
+        store.lock_recover().apply_events(cal.id, true, &[ev("a")], &[], None).unwrap();
+        block(sync_calendar(&unchanged(), &acc(), &Credential::None, &store, &cal, 0)).unwrap();
+        assert!(store.lock_recover().events_between(0, 10_000).unwrap().is_empty(), "no earlier full download: stored as given");
+        // Stored in full before: left alone.
+        store.lock_recover().apply_events(cal.id, true, &[ev("a")], &[], None).unwrap();
+        cal.full_at = Some(1);
+        block(sync_calendar(&unchanged(), &acc(), &Credential::None, &store, &cal, 0)).unwrap();
+        assert_eq!(store.lock_recover().events_between(0, 10_000).unwrap().len(), 1, "unchanged: nothing rewritten");
     }
 
     #[test]
@@ -536,7 +555,7 @@ mod tests {
         cal.sync_token = Some("old".into());
         cal.full_at = Some(0);
         let fake = Fake {
-            results: Mutex::new(vec![Err(ApiError::Gone), Ok(EventsResult { upserts: vec![ev("fresh")], deleted: vec![], next_sync_token: Some("new".into()) })]),
+            results: Mutex::new(vec![Err(ApiError::Gone), Ok(EventsResult { upserts: vec![ev("fresh")], deleted: vec![], next_sync_token: Some("new".into()), ..Default::default() })]),
             seen: Mutex::new(vec![]),
         };
         block(sync_calendar(&fake, &acc(), &Credential::None, &store, &cal, 0)).unwrap();

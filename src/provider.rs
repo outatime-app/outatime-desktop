@@ -89,6 +89,9 @@ pub struct EventsResult {
     pub upserts: Vec<EventRec>,
     pub deleted: Vec<String>,
     pub next_sync_token: Option<String>,
+    /// The source is the same as at the last full download (and the same day's window): nothing
+    /// to store. Only honoured for a calendar that was stored in full before.
+    pub unchanged: bool,
 }
 
 /// What a provider needs to authenticate one request.
