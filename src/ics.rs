@@ -64,7 +64,7 @@ impl IcsProvider {
                 }
             }
             Fetched::Body { text, etag } => {
-                let feed = Arc::new(ical::parse(&text));
+                let feed = Arc::new(parse_off_thread(text).await);
                 self.cache.lock_recover().insert(acc.email.clone(), Cached { etag, feed: feed.clone(), at: Instant::now(), applied_day: None });
                 Ok(feed)
             }
@@ -129,6 +129,12 @@ async fn fetch(http: &reqwest::Client, url: &str, etag: Option<&str>) -> Result<
     Ok(Fetched::Body { text: String::from_utf8_lossy(&body).into_owned(), etag })
 }
 
+/// Parses a feed on a thread meant for blocking work (up to 10 MB of text), so the async workers
+/// keep serving the other downloads meanwhile.
+async fn parse_off_thread(text: String) -> Feed {
+    tokio::task::spawn_blocking(move || ical::parse(&text)).await.unwrap_or_default()
+}
+
 fn looks_like_calendar(text: &str) -> bool {
     text.trim_start_matches('\u{feff}').trim_start().get(..15).is_some_and(|s| s.eq_ignore_ascii_case("BEGIN:VCALENDAR"))
 }
@@ -138,7 +144,7 @@ fn looks_like_calendar(text: &str) -> bool {
 pub async fn peek_name(http: &reqwest::Client, input: &str) -> Option<String> {
     let url = normalize_url(input).ok()?;
     match fetch(http, &url, None).await.ok()? {
-        Fetched::Body { text, .. } if looks_like_calendar(&text) => ical::parse(&text).name,
+        Fetched::Body { text, .. } if looks_like_calendar(&text) => parse_off_thread(text).await.name,
         _ => None,
     }
 }
@@ -176,7 +182,7 @@ impl Provider for IcsProvider {
         if !looks_like_calendar(&text) {
             return Err(crate::t!("The address does not point to a calendar file (.ics)."));
         }
-        let feed = Arc::new(ical::parse(&text));
+        let feed = Arc::new(parse_off_thread(text).await);
         let identity = identity_of(&url);
         secrets::save(ProviderKind::Ics, &identity, &url).map_err(|e| crate::t!("Cannot store the sign-in securely: {}", e))?;
         let label = name.map(|n| n.trim().to_string()).filter(|n| !n.is_empty()).or_else(|| feed.name.clone()).or_else(|| Some(host_of(&url)).filter(|h| !h.is_empty()));
@@ -222,7 +228,10 @@ impl CalendarSource for IcsProvider {
         if seen {
             return Ok(EventsResult { unchanged: true, ..Default::default() });
         }
-        let upserts = feed.events(*from, *to);
+        let (from, to) = (*from, *to);
+        let expand = feed.clone();
+        // Expanding a big feed's recurrences is real work: not on an async worker.
+        let upserts = tokio::task::spawn_blocking(move || expand.events(from, to)).await.map_err(|e| ApiError::Other(e.to_string()))?;
         if let Some(c) = self.cache.lock_recover().get_mut(&acc.email) {
             c.applied_day = Some(day);
         }
