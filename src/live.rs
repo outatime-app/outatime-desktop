@@ -413,6 +413,10 @@ pub fn notifier(settings: slint::Weak<SettingsWindow>, popover: slint::Weak<Tray
         if matches!(note, Note::Changed | Note::SyncDone { .. }) {
             crate::tray::request_refresh();
         }
+        if let Note::SyncFailed { id, title, reason, reauth } = note {
+            let _ = slint::invoke_from_event_loop(move || crate::sync_alert::report(crate::sync_alert::Failing { id, title, reason, reauth }));
+            return;
+        }
         let (store, source) = (store.clone(), source.clone());
         let _ = settings.upgrade_in_event_loop(move |s| match note {
             Note::Changed => refresh_settings(&s, &store),
@@ -434,6 +438,7 @@ pub fn notifier(settings: slint::Weak<SettingsWindow>, popover: slint::Weak<Tray
                 s.set_ics_url("".into());
                 s.set_ics_name("".into());
             }
+            Note::SyncFailed { .. } => {}
             Note::SyncDone { id, ok } => {
                 // Only the account the user is waiting for drives the button and the toast.
                 if s.get_sync_id() == id as i32 && s.get_sync_state() == 1 {

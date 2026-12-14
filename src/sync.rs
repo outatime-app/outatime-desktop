@@ -1,7 +1,7 @@
 //! Background service: sign-in, token handling and periodic calendar sync.
 //! Runs on its own thread with a tokio runtime; the UI talks to it through `Service`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -52,6 +52,35 @@ pub enum Note {
     SuggestedName { url: String, name: String },
     /// A one-off sync of one account finished.
     SyncDone { id: i64, ok: bool },
+    /// An account keeps failing to sync (or its sign-in expired): tell the user, once.
+    SyncFailed { id: i64, title: String, reason: String, reauth: bool },
+}
+
+/// Failures in a row before the user is told about an error that may pass by itself (a network
+/// hiccup, a server having a bad minute). A sign-in that expired never gets better alone.
+const FAILS_BEFORE_NOTICE: u32 = 2;
+
+/// Decides when a sync failure is worth a notice: once per run of failures, until it works again.
+#[derive(Default)]
+struct FailTracker {
+    fails: HashMap<i64, u32>,
+    told: HashSet<i64>,
+}
+
+impl FailTracker {
+    /// The account synced fine: the next failure counts from scratch.
+    fn ok(&mut self, id: i64) {
+        self.fails.remove(&id);
+        self.told.remove(&id);
+    }
+
+    /// The account failed. True when the user should be told now.
+    fn failed(&mut self, id: i64, reauth: bool) -> bool {
+        let n = self.fails.entry(id).or_insert(0);
+        *n += 1;
+        let due = reauth || *n >= FAILS_BEFORE_NOTICE;
+        due && self.told.insert(id)
+    }
 }
 
 enum Msg {
@@ -79,7 +108,7 @@ pub fn start(store: Arc<Mutex<Store>>, notify: Arc<dyn Fn(Note) + Send + Sync>) 
                 Ok(c) => c,
                 Err(e) => return tracing::error!("cannot build http client: {e}"),
             };
-            let worker = Worker { store, notify, tx, registry: Registry::new(&http), http, peek: None, creds: HashMap::new(), login: None, only: None };
+            let worker = Worker { store, notify, tx, registry: Registry::new(&http), http, peek: None, creds: HashMap::new(), login: None, only: None, fails: FailTracker::default() };
             match tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build() {
                 Ok(rt) => rt.block_on(worker.run(rx)),
                 Err(e) => tracing::error!("cannot start sync runtime: {e}"),
@@ -102,6 +131,7 @@ struct Worker {
     login: Option<AbortHandle>,
     /// Account of a pending one-off sync (`Cmd::SyncAccount`).
     only: Option<i64>,
+    fails: FailTracker,
 }
 
 fn now() -> i64 {
@@ -287,19 +317,26 @@ impl Worker {
         let accounts = self.store.lock_recover().accounts().unwrap_or_default();
         let mut failed = false;
         for acc in accounts.iter().filter(|a| a.status == STATUS_OK && only.is_none_or(|id| id == a.id)) {
-            if let Err(e) = self.sync_account(acc).await {
-                match e {
-                    ApiError::ReauthRequired => {
-                        tracing::warn!("account needs sign-in again");
-                        let _ = self.store.lock_recover().set_account_status(acc.id, STATUS_REAUTH, Some(&ApiError::ReauthRequired.code()));
-                        self.creds.remove(&acc.id);
-                    }
-                    e => {
-                        tracing::warn!("sync failed: {e}");
-                        let _ = self.store.lock_recover().set_account_error(acc.id, &e.code());
-                        failed = true;
-                    }
+            let err = match self.sync_account(acc).await {
+                Ok(()) => {
+                    self.fails.ok(acc.id);
+                    continue;
                 }
+                Err(e) => e,
+            };
+            let reauth = matches!(err, ApiError::ReauthRequired);
+            if reauth {
+                tracing::warn!("account needs sign-in again");
+                let _ = self.store.lock_recover().set_account_status(acc.id, STATUS_REAUTH, Some(&ApiError::ReauthRequired.code()));
+                self.creds.remove(&acc.id);
+            } else {
+                tracing::warn!("sync failed: {err}");
+                let _ = self.store.lock_recover().set_account_error(acc.id, &err.code());
+                failed = true;
+            }
+            // A sync the user asked for shows its own result; the notice is for the background ones.
+            if self.fails.failed(acc.id, reauth) && only.is_none() {
+                (self.notify)(Note::SyncFailed { id: acc.id, title: acc.title().to_string(), reason: err.to_string(), reauth });
             }
         }
         let _ = self.store.lock_recover().prune(now() - PAST_SECS);
@@ -371,6 +408,25 @@ pub async fn sync_calendar(provider: &dyn CalendarSource, acc: &Account, cred: &
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_failure_is_announced_once_and_only_when_it_lasts() {
+        let mut t = super::FailTracker::default();
+        assert!(!t.failed(1, false), "one failure may pass by itself");
+        assert!(t.failed(1, false), "the second in a row is told");
+        assert!(!t.failed(1, false), "and only once");
+        t.ok(1);
+        assert!(!t.failed(1, false), "after working again it counts from scratch");
+        assert!(t.failed(1, false));
+    }
+
+    #[test]
+    fn an_expired_sign_in_is_announced_at_once() {
+        let mut t = super::FailTracker::default();
+        assert!(t.failed(7, true));
+        assert!(!t.failed(7, true));
+        assert!(!t.failed(8, false), "accounts are counted apart");
+    }
+
     use super::*;
     use crate::model::{EventRec, RemoteCalendar};
     use crate::provider::EventsResult;
@@ -408,7 +464,7 @@ mod tests {
         std::thread::spawn(move || {
             let (utx, _urx) = mpsc::unbounded_channel();
             let http = reqwest::Client::new();
-            let mut worker = Worker { store: store2, notify: Arc::new(|_| {}), tx: utx, registry: Registry::new(&http), http, peek: None, creds: HashMap::new(), login: None, only: None };
+            let mut worker = Worker { store: store2, notify: Arc::new(|_| {}), tx: utx, registry: Registry::new(&http), http, peek: None, creds: HashMap::new(), login: None, only: None, fails: FailTracker::default() };
             let connected = Connected { identity: "ics-abc".into(), label: Some("Team Rome".into()), credential: Credential::None };
             let sync_now = worker.login_done(ProviderKind::Ics, Ok(connected));
             let _ = tx2.send(sync_now);

@@ -143,6 +143,8 @@ pub struct Config {
     pub check_updates: bool,
     /// Show the small "buy me a coffee" note near the tray after many alerts.
     pub support_reminders: bool,
+    /// A note near the tray when an account keeps failing to sync.
+    pub sync_error_notice: bool,
     /// Alerts shown so far (final alerts and tests not counted); drives the note above.
     pub alerts_total: u32,
     /// The note appears once `alerts_total` reaches this.
@@ -213,6 +215,7 @@ impl Default for Config {
             reduce_motion: false,
             check_updates: true,
             support_reminders: true,
+            sync_error_notice: true,
             alerts_total: 0,
             support_at: crate::support::FIRST_AT,
             language: "system".into(),
