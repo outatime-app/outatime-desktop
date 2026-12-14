@@ -1,4 +1,5 @@
 import { Theme, Motion } from "theme.slint";
+import "../assets/fonts/RacingSansOne-Regular.ttf";
 import { Card, SettingRow, StackedRow, Toggle, VolumeSlider, Chip, Segmented, ChoiceGrid, GhostButton, PrimaryButton, CoffeeButton, Divider, Dot, CalendarItem, AccountItem, GoogleLogo, CalendarLogo, AddMenuButton, Spinner, SearchEntry, Highlight, RowGlow } from "widgets.slint";
 
 component NavItem inherits Rectangle {
@@ -1140,13 +1141,13 @@ component QuietPage inherits VerticalLayout {
             }
             HorizontalLayout {
                 spacing: 6px;
+                Rectangle { horizontal-stretch: 1; }
                 for label[i] in [@tr("Mon"), @tr("Tue"), @tr("Wed"), @tr("Thu"), @tr("Fri"), @tr("Sat"), @tr("Sun")] : Chip {
                     text: label;
                     controlled: true;
                     checked: root.days[i];
                     toggled(v) => { root.day-toggled(i, v); }
                 }
-                Rectangle { horizontal-stretch: 1; }
             }
         }
     }
@@ -1596,13 +1597,10 @@ export component SettingsWindow inherits Window {
                 // The window's title bar already carries the icon, so the sidebar shows only the name.
                 HorizontalLayout {
                     padding-left: 14px;
-                    Text {
-                        text: "OUTATIME";
-                        color: Theme.text;
-                        font-size: 17px;
-                        font-weight: 600;
-                        vertical-alignment: center;
-                    }
+                    spacing: 7px;
+                    Text { text: "<"; color: Theme.accent; font-family: "Racing Sans One"; font-size: 20px; vertical-alignment: center; }
+                    Text { text: "OUTATIME"; color: Theme.text; font-family: "Racing Sans One"; font-size: 20px; vertical-alignment: center; }
+                    Text { text: ">"; color: Theme.accent; font-family: "Racing Sans One"; font-size: 20px; vertical-alignment: center; }
                 }
                 Rectangle { height: 22px; }
                 NavItem { label: @tr("Accounts"); active: root.page == 0; clicked => { root.page = 0; } }
