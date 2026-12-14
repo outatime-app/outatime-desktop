@@ -1589,6 +1589,13 @@ export component SettingsWindow inherits Window {
         root.search-sel = 0;
         root.search-scroll = 0px;
     }
+    // After an update: open General and scroll to the Updates row, as a search result would.
+    public function show-updates() {
+        Highlight.peak = false;
+        Highlight.label = @tr("Check for updates");
+        root.hl-tick = 1;
+        root.page = 4;
+    }
     // Sequence after a result is clicked, in 100 ms steps: glow in, scroll to the row, glow out.
     in-out property <int> hl-tick: 0;
     Timer {

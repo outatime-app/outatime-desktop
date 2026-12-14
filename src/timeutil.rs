@@ -10,6 +10,12 @@ pub fn local_day_start(d: Date) -> Option<i64> {
     d.to_zoned_datetime(TimeZone::system()).ok().map(|z| z.timestamp().as_second())
 }
 
+/// Whether `[start, end)` touches `[from, to)`. A zero-length event counts as one second, so it
+/// still belongs to the span it starts in.
+pub fn overlaps(start: i64, end: i64, from: i64, to: i64) -> bool {
+    start < to && end.max(start + 1) > from
+}
+
 /// "2026-06-11T09:30:00Z"
 pub fn rfc3339(ts: i64) -> String {
     Timestamp::from_second(ts).unwrap_or(Timestamp::UNIX_EPOCH).to_string()

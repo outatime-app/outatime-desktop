@@ -152,18 +152,24 @@ pub fn reset_quiet(c: &mut Config) {
     c.quiet_days = d.quiet_days;
 }
 
+/// Fills the search results of the sidebar for `query`.
+pub fn run_search(s: &SettingsWindow, query: &str) {
+    use slint::Model;
+    let index: Vec<_> = s.get_search_index().iter().collect();
+    let keys: Vec<(String, String, String)> = index.iter().map(|e| (e.label.to_string(), e.place.to_string(), e.hint.to_string())).collect();
+    let hits: Vec<_> = search_matches(&keys, query).into_iter().map(|i| index[i].clone()).collect();
+    s.set_search_hits(ModelRc::new(VecModel::from(hits)));
+}
+
 /// Connect the pages to the shared config. General's restore is wired in `app.rs`, because it
 /// also touches the theme and the autostart entry.
 pub fn attach(s: &SettingsWindow, config: Rc<RefCell<Config>>) {
     {
-        use slint::Model;
         let weak = s.as_weak();
         s.on_search_edited(move |q| {
-            let Some(s) = weak.upgrade() else { return };
-            let index: Vec<_> = s.get_search_index().iter().collect();
-            let keys: Vec<(String, String, String)> = index.iter().map(|e| (e.label.to_string(), e.place.to_string(), e.hint.to_string())).collect();
-            let hits: Vec<_> = search_matches(&keys, q.as_str()).into_iter().map(|i| index[i].clone()).collect();
-            s.set_search_hits(ModelRc::new(VecModel::from(hits)));
+            if let Some(s) = weak.upgrade() {
+                run_search(&s, q.as_str());
+            }
         });
     }
     show(s, &config.borrow());
