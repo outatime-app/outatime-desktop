@@ -350,42 +350,53 @@ impl Worker {
     async fn sync_account(&mut self, acc: &Account) -> Result<(), ApiError> {
         let provider = acc.kind().and_then(|k| self.registry.get(k)).ok_or_else(|| ApiError::Other(format!("unknown provider {}", acc.provider)))?;
         let mut cred = self.credential(acc, &*provider).await?;
-        let remote = match provider.list_calendars(acc, &cred).await {
-            Err(ApiError::Unauthorized) => {
-                self.creds.remove(&acc.id);
-                cred = self.credential(acc, &*provider).await?;
-                provider.list_calendars(acc, &cred).await?
-            }
-            r => r?,
-        };
-        self.store.lock_recover().sync_calendars(acc.id, &remote).map_err(|e| ApiError::Other(e.to_string()))?;
-        let calendars: Vec<Calendar> = self.store.lock_recover().enabled_calendars_of(acc.id).map_err(|e| ApiError::Other(e.to_string()))?;
-        let mut first_err = None;
-        let mut any_ok = calendars.is_empty();
-        for cal in &calendars {
-            let mut result = sync_calendar(&*provider, acc, &cred, &self.store, cal, now()).await;
-            if matches!(result, Err(ApiError::Unauthorized)) {
-                self.creds.remove(&acc.id);
-                cred = self.credential(acc, &*provider).await?;
-                result = sync_calendar(&*provider, acc, &cred, &self.store, cal, now()).await;
-            }
-            match result {
-                Ok(()) => any_ok = true,
-                Err(e) => {
-                    tracing::warn!("calendar sync failed: {e}");
-                    first_err.get_or_insert(e);
+        let mut result = sync_account_with(provider.clone(), acc, &cred, &self.store).await;
+        if matches!(result, Err(ApiError::Unauthorized)) {
+            // The token was refused: get a fresh one and go through the account once more.
+            self.creds.remove(&acc.id);
+            cred = self.credential(acc, &*provider).await?;
+            result = sync_account_with(provider, acc, &cred, &self.store).await;
+        }
+        result
+    }
+}
+
+/// How many calendars of one account are downloaded at the same time.
+const CALENDARS_AT_ONCE: usize = 4;
+
+/// Refresh the calendar list of an account and download its enabled calendars side by side.
+/// `Unauthorized` wins over other errors, so the caller can renew the credential and retry.
+pub async fn sync_account_with(provider: Arc<dyn CalendarSource>, acc: &Account, cred: &Credential, store: &Arc<Mutex<Store>>) -> Result<(), ApiError> {
+    let remote = provider.list_calendars(acc, cred).await?;
+    store.lock_recover().sync_calendars(acc.id, &remote).map_err(|e| ApiError::Other(e.to_string()))?;
+    let calendars: Vec<Calendar> = store.lock_recover().enabled_calendars_of(acc.id).map_err(|e| ApiError::Other(e.to_string()))?;
+    let mut any_ok = calendars.is_empty();
+    let (at, limit) = (now(), Arc::new(tokio::sync::Semaphore::new(CALENDARS_AT_ONCE)));
+    let mut tasks = tokio::task::JoinSet::new();
+    for cal in calendars {
+        let (provider, acc, cred, store, limit) = (provider.clone(), acc.clone(), cred.clone(), store.clone(), limit.clone());
+        tasks.spawn(async move {
+            let _slot = limit.acquire_owned().await;
+            sync_calendar(&*provider, &acc, &cred, &store, &cal, at).await
+        });
+    }
+    let mut first_err: Option<ApiError> = None;
+    while let Some(done) = tasks.join_next().await {
+        match done.map_err(|e| ApiError::Other(e.to_string())).and_then(|r| r) {
+            Ok(()) => any_ok = true,
+            Err(e) => {
+                tracing::warn!("calendar sync failed: {e}");
+                if first_err.is_none() || matches!(e, ApiError::Unauthorized) {
+                    first_err = Some(e);
                 }
             }
         }
-        // One calendar that keeps failing must not make the whole account look stale.
-        if any_ok {
-            self.store.lock_recover().set_account_synced(acc.id, now()).map_err(|e| ApiError::Other(e.to_string()))?;
-        }
-        match first_err {
-            Some(e) => Err(e),
-            None => Ok(()),
-        }
     }
+    // One calendar that keeps failing must not make the whole account look stale.
+    if any_ok {
+        store.lock_recover().set_account_synced(acc.id, now()).map_err(|e| ApiError::Other(e.to_string()))?;
+    }
+    first_err.map_or(Ok(()), Err)
 }
 
 /// Download one calendar and store the result. Uses the sync token when there is one; an
@@ -546,6 +557,53 @@ mod tests {
         cal.full_at = Some(1);
         block(sync_calendar(&unchanged(), &acc(), &Credential::None, &store, &cal, 0)).unwrap();
         assert_eq!(store.lock_recover().events_between(0, 10_000).unwrap().len(), 1, "unchanged: nothing rewritten");
+    }
+
+    /// Three calendars, each download takes a moment; records how many ran together.
+    struct Slow {
+        running: std::sync::atomic::AtomicUsize,
+        peak: std::sync::atomic::AtomicUsize,
+        refuse: Option<&'static str>,
+    }
+
+    #[async_trait::async_trait]
+    impl CalendarSource for Slow {
+        async fn list_calendars(&self, _: &Account, _: &Credential) -> Result<Vec<RemoteCalendar>, ApiError> {
+            let cal = |id: &str| RemoteCalendar { remote_id: id.into(), name: id.into(), color: "#000000".into(), primary: false, selected: true, access_role: "owner".into(), time_zone: "UTC".into() };
+            Ok(vec![cal("c1"), cal("c2"), cal("c3")])
+        }
+        async fn fetch_events(&self, _: &Account, _: &Credential, calendar_id: &str, _: &EventsRequest) -> Result<EventsResult, ApiError> {
+            use std::sync::atomic::Ordering::SeqCst;
+            let now = self.running.fetch_add(1, SeqCst) + 1;
+            self.peak.fetch_max(now, SeqCst);
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            self.running.fetch_sub(1, SeqCst);
+            if self.refuse == Some(calendar_id) {
+                return Err(ApiError::Unauthorized);
+            }
+            Ok(EventsResult { upserts: vec![ev(calendar_id)], ..Default::default() })
+        }
+    }
+
+    #[test]
+    fn calendars_of_an_account_download_together_and_all_get_stored() {
+        let (store, _) = setup();
+        let store = Arc::new(store);
+        let slow = Arc::new(Slow { running: Default::default(), peak: Default::default(), refuse: None });
+        block(sync_account_with(slow.clone(), &acc(), &Credential::None, &store)).unwrap();
+        assert_eq!(slow.peak.load(std::sync::atomic::Ordering::SeqCst), 3, "side by side");
+        assert_eq!(store.lock_recover().events_between(0, 10_000).unwrap().len(), 3);
+        assert!(store.lock_recover().accounts().unwrap()[0].last_sync.is_some());
+    }
+
+    #[test]
+    fn a_refused_token_is_reported_even_when_other_calendars_work() {
+        let (store, _) = setup();
+        let store = Arc::new(store);
+        let slow = Arc::new(Slow { running: Default::default(), peak: Default::default(), refuse: Some("c2") });
+        let result = block(sync_account_with(slow, &acc(), &Credential::None, &store));
+        assert!(matches!(result, Err(ApiError::Unauthorized)), "{result:?}");
+        assert_eq!(store.lock_recover().events_between(0, 10_000).unwrap().len(), 2, "the others are kept");
     }
 
     #[test]
