@@ -75,13 +75,7 @@ pub fn run(cli: &Cli) {
         slint::Timer::single_shot(std::time::Duration::from_millis(150), move || {
             if let Some(s) = weak.upgrade() {
                 s.set_search_text(text.as_str().into());
-                {
-                    use slint::Model;
-                    let index: Vec<_> = s.get_search_index().iter().collect();
-                    let keys: Vec<(String, String, String)> = index.iter().map(|e| (e.label.to_string(), e.place.to_string(), e.hint.to_string())).collect();
-                    let hits: Vec<_> = crate::prefs::search_matches(&keys, &text).into_iter().map(|i| index[i].clone()).collect();
-                    s.set_search_hits(slint::ModelRc::new(slint::VecModel::from(hits)));
-                }
+                crate::prefs::run_search(&s, &text);
                 for _ in 0..downs {
                     s.invoke_step(1);
                 }

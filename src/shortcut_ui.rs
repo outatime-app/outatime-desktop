@@ -38,6 +38,14 @@ fn set_saved(c: &mut Config, i: usize, combo: &Combo) {
     }
 }
 
+/// Why a combination can't be used, in words.
+fn problem_note(p: Problem) -> String {
+    match p {
+        Problem::NeedsModifier => t!("Needs Ctrl or Alt"),
+        Problem::Reserved => t!("Reserved by Windows"),
+    }
+}
+
 fn action_name(i: usize) -> String {
     match Action::from_index(i) {
         Some(Action::Join) => t!("Join the meeting"),
@@ -55,8 +63,7 @@ pub fn items(c: &Config) -> Vec<ShortcutItem> {
             let shown = combo.as_ref().map_or_else(|| saved(c, i).to_string(), Combo::shown);
             // A saved combination that can't work (an old or hand-edited file) says why.
             let note = match combo.as_ref().map(Combo::check) {
-                Some(Err(Problem::NeedsModifier)) => t!("Needs Ctrl or Alt"),
-                Some(Err(Problem::Reserved)) => t!("Reserved by Windows"),
+                Some(Err(p)) => problem_note(p),
                 _ => String::new(),
             };
             ShortcutItem { combo: shown.into(), live: "".into(), capturing: false, warn: !note.is_empty(), note: note.into() }
@@ -136,10 +143,8 @@ impl Shortcuts {
 
     /// Why a combination can't be given to action `i`, if it can't.
     fn problem(&self, i: usize, combo: &Combo) -> Option<String> {
-        match combo.check() {
-            Err(Problem::NeedsModifier) => return Some(t!("Needs Ctrl or Alt")),
-            Err(Problem::Reserved) => return Some(t!("Reserved by Windows")),
-            Ok(()) => {}
+        if let Err(p) = combo.check() {
+            return Some(problem_note(p));
         }
         let c = self.config.borrow();
         if let Some(j) = (0..FIELDS).find(|&j| j != i && Combo::parse(saved(&c, j)).as_ref() == Some(combo)) {

@@ -11,6 +11,7 @@ use slint::{Color, ComponentHandle, Model, ModelRc, VecModel};
 
 use crate::model::{ProviderKind, StoredEvent, STATUS_REAUTH};
 use crate::t;
+use crate::timeutil::overlaps;
 use crate::store::{LockExt, Store};
 use crate::provider::ConnectInput;
 use crate::sync::{Cmd, Note, Service};
@@ -319,7 +320,7 @@ fn day_marks<T: Clone + PartialEq>(bounds: &[(i64, i64)], events: impl Iterator<
     let mut marks: Vec<Vec<T>> = vec![Vec::new(); bounds.len()];
     for (start, end, mark) in events {
         for (i, (day_start, day_end)) in bounds.iter().enumerate() {
-            if start < *day_end && end.max(start + 1) > *day_start && marks[i].len() < MAX_MARKS && !marks[i].contains(&mark) {
+            if overlaps(start, end, *day_start, *day_end) && marks[i].len() < MAX_MARKS && !marks[i].contains(&mark) {
                 marks[i].push(mark.clone());
             }
         }
@@ -335,8 +336,7 @@ fn busy_days(bounds: &[(i64, i64)], events: impl Iterator<Item = (i64, i64)>) ->
     let mut busy = vec![false; bounds.len()];
     for (start, end) in events {
         for (i, (day_start, day_end)) in bounds.iter().enumerate() {
-            // A zero-length event still belongs to the day it starts in.
-            if start < *day_end && end.max(start + 1) > *day_start {
+            if overlaps(start, end, *day_start, *day_end) {
                 busy[i] = true;
             }
         }

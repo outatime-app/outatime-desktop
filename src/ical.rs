@@ -12,7 +12,8 @@ use jiff::tz::TimeZone;
 use jiff::Span;
 
 use crate::links::{self, EntryPoint};
-use crate::model::{Attendee, EventRec};
+use crate::model::{Attendee, EventRec, EVENT_CANCELLED};
+use crate::timeutil::overlaps;
 
 /// Upper bound on generated occurrences per event, so a hostile or odd rule cannot hang the sync.
 const MAX_OCCURRENCES: usize = 5_000;
@@ -811,10 +812,6 @@ impl VEvent {
     }
 }
 
-fn overlaps(start: i64, end: i64, from: i64, to: i64) -> bool {
-    start < to && end.max(start + 1) > from
-}
-
 impl Feed {
     /// Events that overlap `[from, to)` (unix seconds), recurring ones expanded into instances.
     pub fn events(&self, from: i64, to: i64) -> Vec<EventRec> {
@@ -826,19 +823,16 @@ impl Feed {
         let mut seen_ids: HashSet<String> = HashSet::new();
         for e in &self.events {
             let Some(start) = &e.start else { continue };
+            if e.status == EVENT_CANCELLED {
+                continue;
+            }
             if let Some(rid) = &e.recurrence_id {
                 // An edited instance stands on its own; its original slot is skipped below.
                 let Some(rid_ts) = rid.ts() else { continue };
-                if e.status == "cancelled" {
-                    continue;
-                }
                 let Some((s, en)) = instance_bounds(e, start) else { continue };
                 if overlaps(s, en, from, to) {
                     push_unique(&mut out, &mut seen_ids, e.record(s, en, format!("{}_{rid_ts}", e.uid), true));
                 }
-                continue;
-            }
-            if e.status == "cancelled" {
                 continue;
             }
             let recurring = e.rrule.is_some() || !e.rdates.is_empty();

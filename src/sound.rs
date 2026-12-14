@@ -133,7 +133,6 @@ pub fn wav(samples: &[i16]) -> Vec<u8> {
     out
 }
 
-/// The WAV bytes stay alive for the whole run: Windows reads them while playing in the background.
 /// The unscaled samples of a sound, made once.
 fn base(kind: Sound) -> Option<&'static [i16]> {
     static CACHE: [OnceLock<Vec<i16>>; Sound::ALL.len()] = [const { OnceLock::new() }; Sound::ALL.len()];
