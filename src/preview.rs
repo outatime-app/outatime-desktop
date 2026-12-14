@@ -198,7 +198,20 @@ pub fn run(cli: &Cli) {
     toast.set_progress(0.62);
     toast.global::<Theme>().set_mode(cli.theme);
 
+    let sync_toast = crate::ui::SyncToast::new().unwrap();
+    sync_toast.global::<Theme>().set_mode(cli.theme);
+    sync_toast.set_progress(0.7);
+    let failing = [crate::sync_alert::Failing { id: 1, title: "matteo.carrano@gmail.com".into(), reason: "network error: connection refused".into(), reauth: cli.tag.contains("reauth") }];
+    let failing: Vec<_> = if cli.tag.contains("two") { vec![failing[0].clone(), crate::sync_alert::Failing { id: 2, title: "matteo.carrano@bss.group".into(), ..failing[0].clone() }] } else { failing.to_vec() };
+    let (h, b, a) = crate::sync_alert::texts(&failing);
+    sync_toast.set_heading(h.into());
+    sync_toast.set_body(b.into());
+    sync_toast.set_action(a.into());
     let all = view == "all";
+    if view == "synctoast" {
+        sync_toast.window().set_position(PhysicalPosition::new(40, 60));
+        sync_toast.show().unwrap();
+    }
     if view == "toast" {
         toast.window().set_position(PhysicalPosition::new(40, 60));
         toast.show().unwrap();
@@ -224,6 +237,7 @@ pub fn run(cli: &Cli) {
         let tag = cli.tag.clone();
         let (popup_w, popover_w, settings_w) = (popup.as_weak(), popover.as_weak(), settings.as_weak());
         let toast_w = toast.clone_strong();
+        let sync_w = sync_toast.clone_strong();
         timer.start(slint::TimerMode::SingleShot, Duration::from_millis(900), move || {
             if let Some(w) = popup_w.upgrade().filter(|w| w.window().is_visible()) {
                 snapshot(w.window(), &dir, &format!("popup{tag}"));
@@ -234,6 +248,9 @@ pub fn run(cli: &Cli) {
             if let Some(w) = settings_w.upgrade().filter(|w| w.window().is_visible()) {
                 snapshot(w.window(), &dir, &format!("settings{tag}"));
             }
+            if sync_w.window().is_visible() {
+                snapshot(sync_w.window(), &dir, &format!("synctoast{tag}"));
+            }
             if toast_w.window().is_visible() {
                 snapshot(toast_w.window(), &dir, &format!("toast{tag}"));
             }
@@ -243,5 +260,5 @@ pub fn run(cli: &Cli) {
 
     slint::run_event_loop().unwrap();
     // Keep the windows alive until the event loop ends.
-    drop((popup, popover, settings, toast));
+    drop((popup, popover, settings, toast, sync_toast));
 }

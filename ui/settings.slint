@@ -1279,6 +1279,7 @@ component GeneralPage inherits VerticalLayout {
     in-out property <bool> reduce-motion;
     in-out property <bool> auto-update;
     in-out property <bool> support-reminders;
+    in-out property <bool> sync-notice;
     callback support();
     in property <[string]> language-options;
     in-out property <int> language-index;
@@ -1340,6 +1341,15 @@ component GeneralPage inherits VerticalLayout {
             hint: @tr("Hours when far away, minutes when close.");
             Toggle {
                 checked <=> root.tray-countdown;
+                toggled(v) => { root.changed(); }
+            }
+        }
+        Divider { }
+        SettingRow {
+            label: @tr("Warn me about sync problems");
+            hint: @tr("A note near the tray when an account keeps failing to sync.");
+            Toggle {
+                checked <=> root.sync-notice;
                 toggled(v) => { root.changed(); }
             }
         }
@@ -1544,6 +1554,7 @@ export component SettingsWindow inherits Window {
         { label: @tr("Theme"), page: 4, place: @tr("General"), hint: @tr("System follows the Windows light or dark setting.") },
         { label: @tr("Start with Windows"), page: 4, place: @tr("General"), hint: "" },
         { label: @tr("Show time remaining on tray icon"), page: 4, place: @tr("General"), hint: @tr("Hours when far away, minutes when close.") },
+        { label: @tr("Warn me about sync problems"), page: 4, place: @tr("General"), hint: @tr("A note near the tray when an account keeps failing to sync.") },
         { label: @tr("Privacy mode"), page: 4, place: @tr("General"), hint: @tr("Hides event titles and details in popups until you click the eye.") },
         { label: @tr("Reduce animations"), page: 4, place: @tr("General"), hint: @tr("Fewer fades and transitions, for a calmer, more responsive interface.") },
         { label: @tr("Language"), page: 4, place: @tr("General"), hint: "" },
@@ -1672,6 +1683,7 @@ export component SettingsWindow inherits Window {
     in-out property <bool> tray-countdown;
     in-out property <bool> auto-update;
     in-out property <bool> support-reminders: true;
+    in-out property <bool> sync-notice: true;
     callback open-support();
     in property <[string]> language-options;
     in-out property <int> language-index;
@@ -1857,6 +1869,7 @@ export component SettingsWindow inherits Window {
                     reduce-motion <=> root.reduce-motion;
                     auto-update <=> root.auto-update;
                     support-reminders <=> root.support-reminders;
+                    sync-notice <=> root.sync-notice;
                     support => { root.open-support(); }
                     language-options: root.language-options;
                     language-index <=> root.language-index;

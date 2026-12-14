@@ -13,7 +13,7 @@ use crate::config::{self, Appearance, Config};
 use crate::store::{LockExt, Store};
 use crate::alerts::Alerts;
 use crate::ui::{AlertPopup, Motion, SettingsWindow, Theme, TrayPopover};
-use crate::{autostart, i18n, links, live, logging, platform, prefs, renderer, shortcut_ui, support, sync, tray, ui_build, update_ui};
+use crate::{autostart, i18n, links, live, logging, platform, prefs, renderer, shortcut_ui, support, sync, sync_alert, tray, ui_build, update_ui};
 
 fn apply_theme(settings: &SettingsWindow, popover: &TrayPopover, mode: i32) {
     settings.global::<Theme>().set_mode(mode);
@@ -89,6 +89,7 @@ pub fn run(cli: &Cli) -> Exit {
     settings.set_tray_countdown(config.tray_countdown);
     settings.set_privacy_mode(config.privacy_mode);
     settings.set_support_reminders(config.support_reminders);
+    settings.set_sync_notice(config.sync_error_notice);
     settings.on_open_support(|| links::open(support::URL));
     settings.set_graphics_software(renderer::is_software());
     {
@@ -179,6 +180,7 @@ pub fn run(cli: &Cli) -> Exit {
             s.set_reduce_motion(d.reduce_motion);
             s.set_auto_update(d.check_updates);
             s.set_support_reminders(d.support_reminders);
+            s.set_sync_notice(d.sync_error_notice);
             s.invoke_language_changed(i18n::index_of(&d.language));
             s.invoke_theme_changed(d.appearance.to_mode());
             s.invoke_general_changed();
@@ -191,6 +193,7 @@ pub fn run(cli: &Cli) -> Exit {
     shortcut_ui::attach(&settings, &popover, config.clone(), alerts.clone());
     alerts.set_privacy(config.borrow().privacy_mode);
     let support = support::Support::new(config.clone(), alerts.clone());
+    sync_alert::attach(&settings, service.clone(), config.clone());
 
     // One place that switches privacy mode on or off, from Settings or the tray menu.
     let set_privacy: Rc<dyn Fn(bool)> = {
@@ -257,6 +260,7 @@ pub fn run(cli: &Cli) -> Exit {
             cfg.reduce_motion = reduced;
             cfg.check_updates = s.get_auto_update();
             cfg.support_reminders = s.get_support_reminders();
+            cfg.sync_error_notice = s.get_sync_notice();
             cfg.save();
         });
     }

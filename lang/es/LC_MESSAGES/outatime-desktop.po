@@ -922,3 +922,24 @@ msgstr "Abrir Outatime"
 
 msgid "Opens the calendar from any window, at any time."
 msgstr "Abre el calendario desde cualquier ventana, en cualquier momento."
+
+msgid "Calendar sync problem"
+msgstr "Problema de sincronización"
+
+msgid "Sign in again"
+msgstr "Iniciar sesión de nuevo"
+
+msgid "Retry now"
+msgstr "Reintentar ahora"
+
+msgid "{} accounts can’t sync"
+msgstr "{} cuentas no se sincronizan"
+
+msgid "Open settings"
+msgstr "Abrir ajustes"
+
+msgid "Warn me about sync problems"
+msgstr "Avisarme de problemas de sincronización"
+
+msgid "A note near the tray when an account keeps failing to sync."
+msgstr "Una nota junto a la bandeja cuando una cuenta no deja de fallar al sincronizar."

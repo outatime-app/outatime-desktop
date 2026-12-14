@@ -30,6 +30,7 @@ mod renderer;
 mod scheduler;
 mod shortcut;
 mod shortcut_ui;
+mod sync_alert;
 mod secrets;
 mod sound;
 mod support;
