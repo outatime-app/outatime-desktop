@@ -154,6 +154,11 @@ pub struct Config {
     /// Seconds before the start of the final alert; 0 turns it off.
     pub final_alert_secs: u32,
     pub snooze_minutes: u32,
+    /// Global shortcuts of the alert: one modifier set (see `shortcut::MODIFIERS`) plus a key per action.
+    pub alert_modifiers: String,
+    pub alert_join_key: String,
+    pub alert_snooze_key: String,
+    pub alert_close_key: String,
     pub quiet_enabled: bool,
     /// "HH:MM"; the window may cross midnight.
     pub quiet_from: String,
@@ -213,6 +218,10 @@ impl Default for Config {
             lead_minutes: vec![10, 2],
             final_alert_secs: 30,
             snooze_minutes: 2,
+            alert_modifiers: "Ctrl+Alt".into(),
+            alert_join_key: "Enter".into(),
+            alert_snooze_key: "S".into(),
+            alert_close_key: "Esc".into(),
             quiet_enabled: true,
             quiet_from: "19:00".into(),
             quiet_to: "08:00".into(),

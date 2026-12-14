@@ -878,3 +878,21 @@ msgstr "Riduci le animazioni"
 
 msgid "Fewer fades and transitions, for a calmer, more responsive interface."
 msgstr "Meno dissolvenze e transizioni, per un'interfaccia più sobria e reattiva."
+
+msgid "Shortcuts"
+msgstr "Scorciatoie"
+
+msgid "Modifier keys"
+msgstr "Tasti modificatori"
+
+msgid "Work from any window while an alert is on screen."
+msgstr "Funzionano da qualsiasi finestra mentre un avviso è sullo schermo."
+
+msgid "Join the meeting"
+msgstr "Entra nella riunione"
+
+msgid "Snooze"
+msgstr "Posticipa"
+
+msgid "Hold {} and press the key shown on a button"
+msgstr "Tieni premuto {} e premi il tasto indicato sul pulsante"

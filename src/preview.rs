@@ -75,7 +75,7 @@ pub fn run(cli: &Cli) {
     }
     // Tag "tall" opens the window high enough to see long pages whole.
     if cli.tag.contains("tall") {
-        settings.window().set_size(slint::LogicalSize::new(880.0, 1000.0));
+        settings.window().set_size(slint::LogicalSize::new(880.0, if cli.tag.contains("xtall") { 2600.0 } else { 1000.0 }));
     }
     // Tag "noaccounts" shows the empty Accounts page.
     if cli.tag.contains("noaccounts") {
