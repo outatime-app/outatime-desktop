@@ -1,25 +1,6 @@
 import { Theme } from "theme.slint";
 import { PrimaryButton } from "widgets.slint";
-
-component LinkText inherits Rectangle {
-    in property <string> text;
-    callback clicked();
-    preferred-width: label.preferred-width + 16px;
-    height: 34px;
-    border-radius: 6px;
-    background: ta.has-hover ? Theme.surface-2 : transparent;
-    label := Text {
-        text: root.text;
-        color: Theme.text-dim;
-        font-size: 12px;
-        horizontal-alignment: center;
-        vertical-alignment: center;
-    }
-    ta := TouchArea {
-        mouse-cursor: pointer;
-        clicked => { root.clicked(); }
-    }
-}
+import { LinkText, ToastCard } from "toast_card.slint";
 
 // A small note near the tray that says a calendar account can't sync. It closes by itself: Rust
 // drives `progress` (1 down to 0) and hides the window at 0.
@@ -40,91 +21,16 @@ export component SyncToast inherits Window {
     callback settings();
     callback dismiss();
 
-    Rectangle {
-        background: Theme.bg;
-        border-radius: 12px;
-        border-width: 1px;
-        border-color: Theme.border-strong;
-        clip: true;
-        VerticalLayout {
-            padding: 14px;
-            padding-bottom: 10px;
-            spacing: 10px;
-            HorizontalLayout {
-                spacing: 12px;
-                Rectangle {
-                    width: 36px;
-                    height: 36px;
-                    border-radius: 18px;
-                    background: Theme.surface;
-                    Path {
-                        x: 8px;
-                        y: 8px;
-                        width: 20px;
-                        height: 20px;
-                        viewbox-width: 24;
-                        viewbox-height: 24;
-                        stroke: Theme.danger;
-                        stroke-width: 1.8px;
-                        stroke-line-cap: round;
-                        stroke-line-join: round;
-                        commands: "M12 3.5L22 20.5H2z M12 10v4.5 M12 17.6v.4";
-                    }
-                }
-                VerticalLayout {
-                    spacing: 3px;
-                    Text {
-                        text: root.heading;
-                        color: Theme.text;
-                        font-size: 14px;
-                        font-weight: 500;
-                        wrap: word-wrap;
-                    }
-                    Text {
-                        text: root.body;
-                        color: Theme.text-muted;
-                        font-size: 12px;
-                        wrap: word-wrap;
-                        overflow: elide;
-                        max-height: 48px;
-                    }
-                }
-                Rectangle {
-                    width: 24px;
-                    height: 24px;
-                    border-radius: 6px;
-                    background: close-ta.has-hover ? Theme.surface-2 : transparent;
-                    Path {
-                        x: 6px;
-                        y: 6px;
-                        width: 12px;
-                        height: 12px;
-                        viewbox-width: 24;
-                        viewbox-height: 24;
-                        stroke: Theme.text-muted;
-                        stroke-width: 2.4px;
-                        stroke-line-cap: round;
-                        commands: "M5 5l14 14 M19 5L5 19";
-                    }
-                    close-ta := TouchArea { mouse-cursor: pointer; clicked => { root.dismiss(); } }
-                }
-            }
-            Rectangle { vertical-stretch: 1; }
-            HorizontalLayout {
-                spacing: 6px;
-                PrimaryButton { text: root.action; compact: true; clicked => { root.act(); } }
-                LinkText { text: @tr("Open settings"); clicked => { root.settings(); } }
-                Rectangle { horizontal-stretch: 1; }
-            }
-            Rectangle {
-                height: 2px;
-                background: Theme.border;
-                Rectangle {
-                    x: 0;
-                    width: parent.width * root.progress;
-                    background: Theme.danger;
-                }
-            }
-        }
+    ToastCard {
+        heading: root.heading;
+        body: root.body;
+        body-max-height: 48px;
+        progress: root.progress;
+        tone: Theme.danger;
+        icon: "M12 3.5L22 20.5H2z M12 10v4.5 M12 17.6v.4";
+        close => { root.dismiss(); }
+        PrimaryButton { text: root.action; compact: true; clicked => { root.act(); } }
+        LinkText { text: @tr("Open settings"); clicked => { root.settings(); } }
+        Rectangle { horizontal-stretch: 1; }
     }
 }

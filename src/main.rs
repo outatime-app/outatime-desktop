@@ -37,6 +37,7 @@ mod support;
 mod store;
 mod sync;
 mod timeutil;
+mod toast;
 mod tray;
 mod ui;
 mod ui_build;

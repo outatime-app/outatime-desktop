@@ -4,19 +4,19 @@
 //! takes focus, stays 30 seconds (it waits while the mouse is over it) and offers to retry, or to
 //! sign in again when the sign-in expired.
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 use std::time::Duration;
 
-use slint::{ComponentHandle, Timer, TimerMode};
+use slint::ComponentHandle;
 
 use crate::config::Config;
 use crate::sync::{Cmd, Service};
+use crate::toast::Countdown;
 use crate::ui::{SettingsWindow, SyncToast, Theme};
 use crate::{platform, t, tray};
 
 const SHOW_FOR: Duration = Duration::from_secs(30);
-const STEP: Duration = Duration::from_millis(100);
 
 /// An account that can't sync.
 #[derive(Debug, Clone, PartialEq)]
@@ -60,15 +60,14 @@ pub struct SyncAlert {
     service: Rc<Service>,
     config: Rc<RefCell<Config>>,
     failing: RefCell<Vec<Failing>>,
-    tick: Timer,
-    shown_ms: Cell<u32>,
+    countdown: Countdown,
     me: Weak<SyncAlert>,
 }
 
 /// Create the note and make `report` reach it.
 pub fn attach(settings: &SettingsWindow, service: Rc<Service>, config: Rc<RefCell<Config>>) {
     let toast = SyncToast::new().expect("create sync note");
-    let a = Rc::new_cyclic(|me| SyncAlert { toast, settings: settings.as_weak(), service, config, failing: RefCell::new(Vec::new()), tick: Timer::default(), shown_ms: Cell::new(0), me: me.clone() });
+    let a = Rc::new_cyclic(|me| SyncAlert { toast, settings: settings.as_weak(), service, config, failing: RefCell::new(Vec::new()), countdown: Countdown::new(SHOW_FOR), me: me.clone() });
     let on = |f: fn(&SyncAlert)| {
         let weak = a.me.clone();
         move || {
@@ -102,36 +101,14 @@ impl SyncAlert {
         self.toast.set_body(body.into());
         self.toast.set_action(action.into());
         self.toast.global::<Theme>().set_mode(self.config.borrow().appearance.to_mode());
-        self.toast.set_progress(1.0);
-        self.shown_ms.set(0);
         if !self.toast.window().is_visible() {
             platform::show_toast(self.toast.window(), tray::last_rect());
         }
-        let weak = self.me.clone();
-        self.tick.start(TimerMode::Repeated, STEP, move || {
-            if let Some(a) = weak.upgrade() {
-                a.step();
-            }
-        });
-    }
-
-    fn step(&self) {
-        if !self.toast.window().is_visible() {
-            self.tick.stop();
-            return;
-        }
-        if !platform::cursor_over(self.toast.window()) {
-            self.shown_ms.set(self.shown_ms.get() + STEP.as_millis() as u32);
-        }
-        let left = 1.0 - self.shown_ms.get() as f32 / SHOW_FOR.as_millis() as f32;
-        self.toast.set_progress(left.max(0.0));
-        if left <= 0.0 {
-            self.hide();
-        }
+        self.countdown.start(&self.toast, SyncToast::set_progress);
     }
 
     fn hide(&self) {
-        self.tick.stop();
+        self.countdown.stop();
         let _ = self.toast.hide();
     }
 

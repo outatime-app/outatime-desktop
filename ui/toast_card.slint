@@ -1,0 +1,120 @@
+import { Theme } from "theme.slint";
+
+export component LinkText inherits Rectangle {
+    in property <string> text;
+    in property <color> tone: Theme.text-dim;
+    callback clicked();
+    preferred-width: label.preferred-width + 16px;
+    height: 34px;
+    border-radius: 6px;
+    background: ta.has-hover ? Theme.surface-2 : transparent;
+    label := Text {
+        text: root.text;
+        color: root.tone;
+        font-size: 12px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// The look both small notes near the tray share: a round icon, a heading and a body, a close
+// cross, a row of buttons (the children) and a countdown bar. Rust drives `progress` (1 down to
+// 0) and hides the window at 0.
+export component ToastCard inherits Rectangle {
+    in property <string> heading;
+    in property <string> body;
+    in property <string> icon;
+    in property <color> tone;
+    in property <float> progress: 1;
+    in property <length> body-max-height: 1000px;
+
+    callback close();
+
+    background: Theme.bg;
+    border-radius: 12px;
+    border-width: 1px;
+    border-color: Theme.border-strong;
+    clip: true;
+    VerticalLayout {
+        padding: 14px;
+        padding-bottom: 10px;
+        spacing: 10px;
+        HorizontalLayout {
+            spacing: 12px;
+            Rectangle {
+                width: 36px;
+                height: 36px;
+                border-radius: 18px;
+                background: Theme.surface;
+                Path {
+                    x: 8px;
+                    y: 8px;
+                    width: 20px;
+                    height: 20px;
+                    viewbox-width: 24;
+                    viewbox-height: 24;
+                    stroke: root.tone;
+                    stroke-width: 1.8px;
+                    stroke-line-cap: round;
+                    stroke-line-join: round;
+                    commands: root.icon;
+                }
+            }
+            VerticalLayout {
+                spacing: 3px;
+                Text {
+                    text: root.heading;
+                    color: Theme.text;
+                    font-size: 14px;
+                    font-weight: 500;
+                    wrap: word-wrap;
+                }
+                Text {
+                    text: root.body;
+                    color: Theme.text-muted;
+                    font-size: 12px;
+                    wrap: word-wrap;
+                    overflow: elide;
+                    max-height: root.body-max-height;
+                }
+            }
+            Rectangle {
+                width: 24px;
+                height: 24px;
+                border-radius: 6px;
+                background: close-ta.has-hover ? Theme.surface-2 : transparent;
+                Path {
+                    x: 6px;
+                    y: 6px;
+                    width: 12px;
+                    height: 12px;
+                    viewbox-width: 24;
+                    viewbox-height: 24;
+                    stroke: Theme.text-muted;
+                    stroke-width: 2.4px;
+                    stroke-line-cap: round;
+                    commands: "M5 5l14 14 M19 5L5 19";
+                }
+                close-ta := TouchArea { mouse-cursor: pointer; clicked => { root.close(); } }
+            }
+        }
+        Rectangle { vertical-stretch: 1; }
+        HorizontalLayout {
+            spacing: 6px;
+            @children
+        }
+        Rectangle {
+            height: 2px;
+            background: Theme.border;
+            Rectangle {
+                x: 0;
+                width: parent.width * root.progress;
+                background: root.tone;
+            }
+        }
+    }
+}
