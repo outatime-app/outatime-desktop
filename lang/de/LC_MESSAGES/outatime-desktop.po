@@ -301,10 +301,10 @@ msgid "Snooze for"
 msgstr "Erinnern in"
 
 msgid "Snooze {} min"
-msgstr "Erinnere in {} Min."
+msgstr "Pause {} Min."
 
 msgid "Snooze {} s"
-msgstr "Erinnere in {} s"
+msgstr "Pause {} s"
 
 msgid "Sound"
 msgstr "Ton"

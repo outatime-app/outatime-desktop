@@ -282,14 +282,17 @@ export component GhostButton inherits Rectangle {
     in property <bool> enabled: true;
     in property <brush> fill: transparent;
     in property <color> edge: Theme.border-strong;
+    // Not 0: this width, whatever the label (to line buttons up in a grid).
+    in property <length> fixed-width: 0px;
     in property <string> keycap;
     in property <bool> keycap-active: true;
     // 0..1 draws a thin bar along the bottom edge that shrinks (a timeout); -1 for none.
     in property <float> progress: -1;
     callback clicked();
     height: 34px * Zoom.factor;
-    preferred-width: lay.preferred-width;
-    min-width: lay.min-width;
+    preferred-width: root.fixed-width > 0px ? root.fixed-width : lay.preferred-width;
+    min-width: root.fixed-width > 0px ? root.fixed-width : lay.min-width;
+    max-width: root.fixed-width > 0px ? root.fixed-width : 100000px;
     border-radius: 6px * Zoom.factor;
     border-width: 1px * Zoom.factor;
     border-color: root.edge;
@@ -312,6 +315,9 @@ export component GhostButton inherits Rectangle {
             font-size: 13px * Zoom.factor;
             horizontal-alignment: center;
             vertical-alignment: center;
+            // Last resort for a very long label: shorten it rather than leave the window.
+            overflow: elide;
+            min-width: 24px * Zoom.factor;
         }
         if root.keycap != "" : VerticalLayout {
             alignment: center;

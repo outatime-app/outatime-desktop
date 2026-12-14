@@ -5,8 +5,8 @@ export component AlertPopup inherits Window {
     title: @tr("OUTATIME alert");
     no-frame: true;
     background: transparent;
-    width: 440px * Zoom.factor;
-    height: 336px * Zoom.factor;
+    width: 470px * Zoom.factor;
+    height: 376px * Zoom.factor;
 
     in property <string> event-title: "Product sync";
     in property <string> time-range: "2:45 - 4:30 PM  ·  1h 45m";
@@ -91,6 +91,10 @@ export component AlertPopup inherits Window {
             reject
         }
     }
+    // The buttons sit in two columns of equal width, whatever the language.
+    property <length> half: (422px - 8px) / 2 * Zoom.factor;
+    property <int> postpone-col: root.can-snooze ? 1 : 0;
+
     // Milliseconds left of the Dismiss confirmation, drawn as a bar on the button.
     property <int> confirm-left: 4000;
     Timer {
@@ -242,17 +246,22 @@ export component AlertPopup inherits Window {
                 clicked => { root.join(); }
             }
 
-            HorizontalLayout {
+            row := GridLayout {
                 spacing: 8px * Zoom.factor;
                 if root.can-snooze : GhostButton {
+                    row: 0;
+                    col: 0;
+                    fixed-width: root.half;
                     icon: "snooze";
                     keycap: root.key-snooze;
                     text: root.snooze-label;
                     clicked => { root.snooze(); }
                 }
                 pp := Rectangle {
+                    row: 0;
+                    col: root.postpone-col;
                     visible: root.can-postpone;
-                    width: root.can-postpone ? btn.preferred-width : 0px * Zoom.factor;
+                    width: root.can-postpone ? root.half : 0px * Zoom.factor;
                     btn := GhostButton {
                         icon: "postpone";
                         text: @tr("Postpone");
@@ -264,7 +273,7 @@ export component AlertPopup inherits Window {
                     if root.postpone-open && root.can-postpone : Rectangle {
                         width: 210px * Zoom.factor;
                         height: menu.preferred-height;
-                        x: Math.min(0px * Zoom.factor, 440px * Zoom.factor - 12px * Zoom.factor - self.width - (24px * Zoom.factor + pp.x));
+                        x: Math.min(0px * Zoom.factor, 470px * Zoom.factor - 12px * Zoom.factor - self.width - (24px * Zoom.factor + pp.x));
                         y: -self.height - 8px * Zoom.factor;
                         background: Theme.bg;
                         border-radius: 10px * Zoom.factor;
@@ -306,9 +315,12 @@ export component AlertPopup inherits Window {
                         }
                     }
                 }
-                GhostButton { icon: "close"; keycap: root.key-close; text: @tr("Close"); clicked => { root.close-alert(); } }
+                GhostButton { row: 1; col: 0; fixed-width: root.half; icon: "close"; keycap: root.key-close; text: @tr("Close"); clicked => { root.close-alert(); } }
                 // Two clicks: the first one asks for confirmation (and goes back after a few seconds).
                 GhostButton {
+                    row: 1;
+                    col: 1;
+                    fixed-width: root.half;
                     icon: root.confirm-dismiss ? "check" : "dismiss";
                     text: root.confirm-dismiss ? @tr("Confirm") : @tr("Dismiss");
                     tone: root.confirm-dismiss ? Theme.on-accent : Theme.accent-text;

@@ -322,6 +322,11 @@ pub fn start_countdown(tray: &Tray, store: Arc<Mutex<Store>>, config: Rc<RefCell
     let shown: RefCell<Option<Shown>> = RefCell::new(None);
     let last_tip = RefCell::new(String::new());
     let update = move || {
+        // Ask where the icon is (it moves with the taskbar), so a shortcut can open the popover
+        // next to it before the pointer has ever touched the icon.
+        if let Some(r) = icon.rect() {
+            remember(r);
+        }
         let now = jiff::Timestamp::now().as_second();
         let muted = alerts.muted_until() > now;
         if mute.is_checked() != muted {

@@ -258,7 +258,7 @@ pub fn position_in(m: &MonitorInfo, pos: AlertPosition, width: u32, height: u32,
 }
 
 /// Size of the alert popup at scale `zoom`, in logical pixels.
-pub const POPUP_SIZE: (f32, f32) = (440.0, 336.0);
+pub const POPUP_SIZE: (f32, f32) = (470.0, 376.0);
 
 /// Move the alert popup to `pos` on `m`, sized for `zoom`. The size is computed rather than read
 /// from the window, which keeps its old size until Windows applies the new monitor's scale.
