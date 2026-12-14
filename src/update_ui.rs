@@ -119,7 +119,7 @@ pub fn attach(settings: &SettingsWindow, popover: &TrayPopover, config: Rc<RefCe
     let state = State { pending: Arc::new(Mutex::new(Vec::new())), busy: Arc::new(AtomicBool::new(false)) };
     settings.set_app_version(update::current_version().into());
     if just_updated {
-        settings.set_page(4);
+        settings.invoke_show_updates();
         settings.set_update_notice(t!("Updated to version {}. The update was installed successfully.", update::current_version()).into());
     }
     settings.set_auto_update(config.borrow().check_updates);
