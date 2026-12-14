@@ -458,13 +458,21 @@ export component TrayPopover inherits Window {
     // the picker first and the popover after.
     // A new day, or the picker opening or closing, fades the content in: it drops to 0 at once
     // (`enter-snap`), then rises.
+    // Moving to another day also slides the content in from the side it comes from (later days
+    // from the right, earlier ones from the left).
     property <float> enter: 1;
     property <bool> enter-snap: false;
-    changed day-index => { root.restart-enter(); }
-    changed picker-open => { root.restart-enter(); }
-    function restart-enter() {
+    property <length> slide: 0px;
+    property <int> seen-day: 0;
+    changed day-index => {
+        root.restart-enter(root.day-index > root.seen-day ? 28px : -28px);
+        root.seen-day = root.day-index;
+    }
+    changed picker-open => { root.restart-enter(0px); }
+    function restart-enter(from: length) {
         root.enter-snap = true;
         root.enter = 0;
+        root.slide = from;
         enter-timer.running = true;
     }
     enter-timer := Timer {
@@ -474,6 +482,7 @@ export component TrayPopover inherits Window {
             self.running = false;
             root.enter-snap = false;
             root.enter = 1;
+            root.slide = 0px;
         }
     }
     forward-focus: keys;
@@ -565,7 +574,10 @@ export component TrayPopover inherits Window {
             // the footer out of the window.
             Rectangle {
               vertical-stretch: 1;
+              clip: true;
               fl := Flickable {
+                x: root.slide;
+                animate x { duration: root.enter-snap ? 0ms : Motion.normal; easing: ease-out; }
                 opacity: root.enter;
                 animate opacity { duration: root.enter-snap ? 0ms : Motion.normal; easing: ease-out; }
                 width: parent.width;
@@ -764,7 +776,7 @@ export component TrayPopover inherits Window {
                         join => { root.join-event(i); }
                     }
                 }
-                if root.events.length == 0 : VerticalLayout {
+                if root.events.length == 0 && !root.has-next : VerticalLayout {
                     padding-top: 22px;
                     padding-bottom: 10px;
                     spacing: 12px;
@@ -838,15 +850,42 @@ export component TrayPopover inherits Window {
                 }
                 ua := TouchArea { mouse-cursor: pointer; clicked => { root.open-update(); } }
             }
+            // Footer: quiet hours and data freshness stacked on the left, the icons on the right.
             HorizontalLayout {
                 spacing: 8px;
-                Text {
-                    text: root.quiet-text;
-                    color: Theme.text-muted;
-                    font-size: 12px;
-                    vertical-alignment: center;
-                    overflow: elide;
+                VerticalLayout {
                     horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 3px;
+                    if root.quiet-text != "" : Text {
+                        text: root.quiet-text;
+                        color: Theme.text-muted;
+                        font-size: 12px;
+                        overflow: elide;
+                    }
+                    // Freshness of the data; a click syncs now.
+                    if root.sync-text != "" : Rectangle {
+                        height: 14px;
+                        HorizontalLayout {
+                            spacing: 5px;
+                            Text {
+                                text: "\u{E72C}";
+                                font-family: "Segoe MDL2 Assets";
+                                font-size: 10px;
+                                color: root.sync-problem ? Theme.danger : sync-ta.has-hover ? Theme.text : Theme.text-muted;
+                                vertical-alignment: center;
+                            }
+                            Text {
+                                text: root.sync-text;
+                                color: root.sync-problem ? Theme.danger : sync-ta.has-hover ? Theme.text : Theme.text-muted;
+                                font-size: 11px;
+                                vertical-alignment: center;
+                                overflow: elide;
+                                horizontal-stretch: 1;
+                            }
+                        }
+                        sync-ta := TouchArea { mouse-cursor: pointer; clicked => { root.sync-now(); } }
+                    }
                 }
                 if root.custom-size : FooterIcon {
                     glyph: "\u{E7A7}";
@@ -863,29 +902,6 @@ export component TrayPopover inherits Window {
                     tip: @tr("Settings");
                     clicked => { root.open-settings(); }
                 }
-            }
-            // Freshness of the data, at the very bottom; a click syncs now.
-            if root.sync-text != "" : Rectangle {
-                height: 14px;
-                HorizontalLayout {
-                    spacing: 5px;
-                    Text {
-                        text: "\u{E72C}";
-                        font-family: "Segoe MDL2 Assets";
-                        font-size: 10px;
-                        color: root.sync-problem ? Theme.danger : sync-ta.has-hover ? Theme.text : Theme.text-muted;
-                        vertical-alignment: center;
-                    }
-                    Text {
-                        text: root.sync-text;
-                        color: root.sync-problem ? Theme.danger : sync-ta.has-hover ? Theme.text : Theme.text-muted;
-                        font-size: 11px;
-                        vertical-alignment: center;
-                        overflow: elide;
-                        horizontal-stretch: 1;
-                    }
-                }
-                sync-ta := TouchArea { mouse-cursor: pointer; clicked => { root.sync-now(); } }
             }
         }
     }

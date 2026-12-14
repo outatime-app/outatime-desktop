@@ -376,6 +376,8 @@ component TextBox inherits Rectangle {
 
 component CalendarsPage inherits VerticalLayout {
     in property <[CalendarItem]> calendars;
+    // One entry per account: each gets a card of its own.
+    in property <[string]> groups;
     in-out property <int> open-row: -1;
     in property <[bool]> global-lead-on;
     callback lead-toggled(int, int, bool);
@@ -437,27 +439,24 @@ component CalendarsPage inherits VerticalLayout {
             }
         }
     }
-    if root.calendars.length > 0 : Card {
-        for c[i] in root.calendars : VerticalLayout {
-            // The list is sorted by account: a header starts each group.
-            if i == 0 || root.calendars[i - 1].account != c.account : VerticalLayout {
-                if i > 0 : Rectangle { height: 8px; }
-                if i > 0 : Divider { }
-                Rectangle {
-                    height: 44px;
-                    HorizontalLayout {
-                        Text {
-                            text: c.account;
-                            color: Theme.text;
-                            font-size: 16px;
-                            font-weight: 600;
-                            horizontal-alignment: left;
-                            vertical-alignment: center;
-                            overflow: elide;
-                        }
-                    }
+    for g in root.groups : Card {
+        // The list is sorted by account, so a group's rows are consecutive.
+        Rectangle {
+            height: 44px;
+            HorizontalLayout {
+                Text {
+                    text: g;
+                    color: Theme.text;
+                    font-size: 16px;
+                    font-weight: 600;
+                    horizontal-alignment: left;
+                    vertical-alignment: center;
+                    overflow: elide;
                 }
             }
+        }
+        for c[i] in root.calendars : VerticalLayout {
+            if c.account == g : VerticalLayout {
             if i > 0 && root.calendars[i - 1].account == c.account : Divider { }
             Rectangle {
                 height: 56px;
@@ -549,6 +548,7 @@ component CalendarsPage inherits VerticalLayout {
                         if c.custom-lead : GhostButton { text: @tr("Use global times"); clicked => { root.lead-reset(i); } }
                     }
                 }
+            }
             }
         }
     }
@@ -1382,6 +1382,7 @@ export component SettingsWindow inherits Window {
 
     in property <[AccountItem]> accounts;
     in property <[CalendarItem]> calendars;
+    in property <[string]> calendar-groups;
     in property <bool> login-pending;
     in property <string> note;
     in-out property <int> page: 0;
@@ -1675,6 +1676,7 @@ export component SettingsWindow inherits Window {
                 if root.page == 1 : CalendarsPage {
                     open-row <=> root.open-calendar-row;
                     calendars: root.calendars;
+                    groups: root.calendar-groups;
                     open-accounts => { root.page = 0; }
                     global-lead-on: root.lead-on;
                     lead-toggled(i, j, v) => { root.calendar-lead-toggled(i, j, v); root.saved-shown = true; }
@@ -1760,9 +1762,9 @@ export component SettingsWindow inherits Window {
             Rectangle {
                 visible: fl.content-height > fl.height + 1px;
                 x: parent.width - 14px;
-                y: 0;
+                y: 64px;
                 width: 14px;
-                height: parent.height;
+                height: parent.height - 64px;
                 property <length> thumb-h: min(max(self.height * self.height / fl.content-height, 36px), self.height);
                 property <length> travel: self.height - self.thumb-h;
                 property <length> range: fl.content-height - fl.height;
