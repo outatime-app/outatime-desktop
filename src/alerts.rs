@@ -134,8 +134,10 @@ pub struct Alerts {
     /// When the alert on screen first played its sound, and whether it is the final alert.
     alert_started: Cell<Option<std::time::Instant>>,
     final_alert: Cell<bool>,
-    /// Global shortcuts: the thread that listens for them, what is registered now, and the poll.
+    /// Global shortcuts (the alert's three and the popover's): the thread that listens for them,
+    /// what is registered now, the poll, and what the popover's one does.
     hotkeys: Hotkeys,
+    toggle_popover: RefCell<Option<Rc<dyn Fn()>>>,
     armed_keys: RefCell<Vec<Binding>>,
     keys_timer: Timer,
     me: Weak<Alerts>,
@@ -160,6 +162,7 @@ impl Alerts {
             alert_started: Cell::new(None),
             final_alert: Cell::new(false),
             hotkeys: Hotkeys::start(),
+            toggle_popover: RefCell::new(None),
             armed_keys: RefCell::new(Vec::new()),
             keys_timer: Timer::default(),
             me: me.clone(),
@@ -467,20 +470,34 @@ impl Alerts {
         self.current.borrow().is_some() || self.hotkeys.is_free(flags, vk)
     }
 
-    /// Keep the global shortcuts registered exactly while an alert is on screen (and as configured
-    /// now), and carry out the ones pressed.
+    /// What the popover's shortcut does when it is pressed.
+    pub fn on_popover_shortcut(&self, f: impl Fn() + 'static) {
+        *self.toggle_popover.borrow_mut() = Some(Rc::new(f));
+    }
+
+    /// Keep the global shortcuts registered as configured now (the alert's only while an alert is
+    /// on screen, the popover's always), and carry out the ones pressed.
     fn poll_keys(&self) {
-        let wanted = if self.current.borrow().is_some() {
-            let c = self.config.borrow();
+        let c = self.config.borrow();
+        let mut wanted = if self.current.borrow().is_some() {
             shortcut::bindings([&c.alert_join_key, &c.alert_snooze_key, &c.alert_close_key])
         } else {
             Vec::new()
         };
+        wanted.extend(shortcut::popover_binding(&c.popover_key));
+        drop(c);
         if *self.armed_keys.borrow() != wanted {
             self.hotkeys.set(wanted.clone());
             *self.armed_keys.borrow_mut() = wanted;
         }
         for action in self.hotkeys.pressed() {
+            if action == Action::Popover {
+                let toggle = self.toggle_popover.borrow().clone();
+                if let Some(toggle) = toggle {
+                    toggle();
+                }
+                continue;
+            }
             let Some(e) = self.current() else { continue };
             match action {
                 Action::Join if !e.event.links.is_empty() => self.join(),
