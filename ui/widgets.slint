@@ -312,6 +312,9 @@ export component GhostButton inherits Rectangle {
             font-size: 13px * Zoom.factor;
             horizontal-alignment: center;
             vertical-alignment: center;
+            // Last resort for a very long label: shorten it rather than leave the window.
+            overflow: elide;
+            min-width: 24px * Zoom.factor;
         }
         if root.keycap != "" : VerticalLayout {
             alignment: center;
