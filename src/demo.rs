@@ -148,7 +148,9 @@ impl DaySource for DemoSource {
 
 /// Fill the settings window with fake accounts and calendars; a click on a swatch opens the color picker.
 pub fn fill_settings(settings: &SettingsWindow) {
-    let calendars = Rc::new(VecModel::from(calendars()));
+    let rows = calendars();
+    settings.set_calendar_groups(crate::live::account_groups(&rows));
+    let calendars = Rc::new(VecModel::from(rows));
     settings.set_accounts(ModelRc::new(VecModel::from(accounts())));
     settings.set_calendars(ModelRc::from(calendars.clone()));
     settings.on_set_calendar_color(move |i, c| {

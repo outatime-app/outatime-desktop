@@ -142,6 +142,8 @@ pub fn run(cli: &Cli) {
     popup.set_privacy(cli.tag.contains("priv"));
     popup.set_revealed(cli.tag.contains("shown"));
     popup.set_confirm_dismiss(cli.tag.contains("confirm"));
+    // Tag "sync" shows the data freshness line of the popover footer.
+    popover.set_sync_text(if cli.tag.contains("sync") { "Updated 2m ago".into() } else { Default::default() });
     // Tags containing "expand" / "nextexp" open the details of the first row / the Next card.
     popover.set_expanded(if cli.tag.contains("expand") { 0 } else { -1 });
     popover.set_next_expanded(cli.tag.contains("nextexp"));
