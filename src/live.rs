@@ -9,7 +9,7 @@ use jiff::tz::TimeZone;
 use jiff::{Span, Timestamp, ZonedDateTime};
 use slint::{Color, ComponentHandle, Model, ModelRc, VecModel};
 
-use crate::model::{ProviderKind, StoredEvent, STATUS_REAUTH};
+use crate::model::{Health, ProviderKind, StoredEvent};
 use crate::t;
 use crate::timeutil::overlaps;
 use crate::store::{LockExt, Store};
@@ -116,7 +116,7 @@ pub fn sync_status(accounts: &[crate::model::Account], now: i64) -> (String, boo
     if accounts.is_empty() {
         return (String::new(), false);
     }
-    if accounts.iter().any(|a| a.status == STATUS_REAUTH || a.last_error.is_some()) {
+    if accounts.iter().any(|a| a.health() != Health::Ok) {
         return (t!("Sync problem, click to retry"), true);
     }
     match accounts.iter().map(|a| a.last_sync).min().flatten() {
@@ -342,7 +342,7 @@ pub fn refresh_settings(settings: &SettingsWindow, store: &Mutex<Store>) {
     let account_rows: Vec<AccountItem> = accounts
         .iter()
         .map(|a| {
-            let reauth = a.status == STATUS_REAUTH;
+            let health = a.health();
             let now = jiff::Timestamp::now().as_second();
             let detail = match (&a.last_error, a.last_sync) {
                 (Some(err), last) => {
@@ -361,9 +361,14 @@ pub fn refresh_settings(settings: &SettingsWindow, store: &Mutex<Store>) {
                 email: a.title().into(),
                 kind: a.provider.clone().into(),
                 provider: format!("{}  ·  {detail}", a.kind().map_or_else(|| a.provider.clone(), |k| k.display_name().to_string())).into(),
-                status: if reauth { t!("Sign-in expired") } else if a.last_error.is_some() { t!("Sync error") } else { t!("Connected") }.into(),
-                needs_reauth: reauth,
-                failing: !reauth && a.last_error.is_some(),
+                status: match health {
+                    Health::Reauth => t!("Sign-in expired"),
+                    Health::Failing => t!("Sync error"),
+                    Health::Ok => t!("Connected"),
+                }
+                .into(),
+                needs_reauth: health == Health::Reauth,
+                failing: health == Health::Failing,
             }
         })
         .collect();

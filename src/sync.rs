@@ -9,7 +9,7 @@ use tokio::sync::mpsc::{self, UnboundedSender};
 use tokio::task::AbortHandle;
 
 use crate::t;
-use crate::model::{Account, Calendar, ProviderKind, STATUS_OK, STATUS_REAUTH};
+use crate::model::{Account, Calendar, Health, ProviderKind, STATUS_OK, STATUS_REAUTH};
 use crate::provider::{ApiError, CalendarSource, ConnectInput, Connected, Credential, EventsRequest, Provider};
 use crate::providers::Registry;
 use crate::store::{LockExt, Store};
@@ -164,7 +164,7 @@ impl Worker {
                 let only = self.only.take();
                 let result = self.sync_all(only).await;
                 if let Some(id) = only {
-                    let ok = self.account(id).is_some_and(|a| a.status == STATUS_OK && a.last_error.is_none());
+                    let ok = self.account(id).is_some_and(|a| a.health() == Health::Ok);
                     (self.notify)(Note::SyncDone { id, ok });
                 }
                 // A one-off sync of a single account does not move the regular schedule.

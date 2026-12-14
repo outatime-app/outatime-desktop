@@ -51,10 +51,31 @@ impl Account {
         self.label.as_deref().filter(|l| !l.is_empty()).unwrap_or(&self.email)
     }
 
+    /// How the account is doing, from its saved status and last error.
+    pub fn health(&self) -> Health {
+        if self.status == STATUS_REAUTH {
+            Health::Reauth
+        } else if self.last_error.is_some() {
+            Health::Failing
+        } else {
+            Health::Ok
+        }
+    }
+
     /// None for a provider this version does not know (e.g. written by a newer one).
     pub fn kind(&self) -> Option<ProviderKind> {
         ProviderKind::parse(&self.provider)
     }
+}
+
+/// What an account's status and last error add up to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Health {
+    Ok,
+    /// The last sync failed; it is tried again by itself.
+    Failing,
+    /// The sign-in is gone; only the user can fix it.
+    Reauth,
 }
 
 pub const STATUS_OK: &str = "ok";
@@ -184,4 +205,21 @@ pub struct StoredEvent {
     pub account_email: String,
     /// The calendar's own lead times, if it has them.
     pub calendar_leads: Option<Vec<u32>>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn account(status: &str, last_error: Option<&str>) -> Account {
+        Account { id: 1, provider: "google".into(), email: "a@b.c".into(), label: None, status: status.into(), last_sync: None, last_error: last_error.map(String::from) }
+    }
+
+    #[test]
+    fn health_tells_failing_from_signed_out() {
+        assert_eq!(account(STATUS_OK, None).health(), Health::Ok);
+        assert_eq!(account(STATUS_OK, Some("network error")).health(), Health::Failing);
+        assert_eq!(account(STATUS_REAUTH, None).health(), Health::Reauth);
+        assert_eq!(account(STATUS_REAUTH, Some("invalid_grant")).health(), Health::Reauth, "sign-in wins over the error");
+    }
 }
