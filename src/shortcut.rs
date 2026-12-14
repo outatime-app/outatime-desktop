@@ -12,6 +12,8 @@ pub enum Action {
     Join,
     Snooze,
     Close,
+    /// Open or close the tray popover (always registered, not part of the alert).
+    Popover,
 }
 
 impl Action {
@@ -23,11 +25,12 @@ impl Action {
             Action::Join => 1,
             Action::Snooze => 2,
             Action::Close => 3,
+            Action::Popover => 4,
         }
     }
 
     pub fn from_id(id: i32) -> Option<Action> {
-        Action::ALL.into_iter().find(|a| a.id() == id)
+        Action::ALL.into_iter().chain([Action::Popover]).find(|a| a.id() == id)
     }
 
     pub fn from_index(i: usize) -> Option<Action> {

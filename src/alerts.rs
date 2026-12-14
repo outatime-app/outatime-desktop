@@ -494,7 +494,7 @@ impl Alerts {
                     }
                 }
                 Action::Close => self.advance(),
-                Action::Join => {}
+                Action::Join | Action::Popover => {}
             }
         }
     }

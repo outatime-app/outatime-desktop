@@ -916,3 +916,9 @@ msgstr "Atajos que funcionan desde cualquier ventana mientras hay un aviso en pa
 
 msgid "Join"
 msgstr "Unirse"
+
+msgid "Open Outatime"
+msgstr "Abrir Outatime"
+
+msgid "Opens the calendar from any window, at any time."
+msgstr "Abre el calendario desde cualquier ventana, en cualquier momento."
