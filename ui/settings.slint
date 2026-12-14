@@ -1,4 +1,5 @@
 import { Theme, Motion } from "theme.slint";
+import "../assets/fonts/RacingSansOne-Regular.ttf";
 import { Card, SettingRow, StackedRow, Toggle, VolumeSlider, Chip, Segmented, ChoiceGrid, GhostButton, PrimaryButton, CoffeeButton, Divider, Dot, CalendarItem, AccountItem, GoogleLogo, CalendarLogo, AddMenuButton, Spinner, SearchEntry, Highlight, RowGlow } from "widgets.slint";
 
 component NavItem inherits Rectangle {
@@ -187,24 +188,126 @@ component SectionTitle inherits HorizontalLayout {
     }
 }
 
+export global TimeFmt {
+    pure public function pad(n: int) -> string { return n < 10 ? "0\{n}" : "\{n}"; }
+}
+
+// One scrolling column of numbers in the time picker.
+component TimeColumn inherits Rectangle {
+    in property <int> count;
+    in property <int> step: 1;
+    in property <int> current;
+    callback picked(int);
+    // Opens scrolled so the current value sits near the middle.
+    init => {
+        let want = -(root.current / root.step * 32px) + 80px;
+        fl.content-y = Math.min(0px, Math.max(want, 220px - root.count * 32px));
+    }
+    width: 62px;
+    fl := Flickable {
+        content-height: root.count * 32px;
+        for i in root.count : Rectangle {
+            y: i * 32px;
+            height: 32px;
+            x: 4px;
+            width: parent.width - 8px;
+            border-radius: 6px;
+            property <bool> on: i * root.step == root.current;
+            background: on ? Theme.primary : (ta.has-hover ? Theme.surface-2 : transparent);
+            Text {
+                width: parent.width;
+                height: parent.height;
+                text: TimeFmt.pad(i * root.step);
+                color: on ? Theme.on-primary : Theme.text;
+                font-size: 14px;
+                font-weight: on ? 600 : 400;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            ta := TouchArea { mouse-cursor: pointer; clicked => { root.picked(i * root.step); } }
+        }
+    }
+}
+
+// A time of day chosen from a picker (hours and minutes), so it is always a valid time.
 component TimeBox inherits Rectangle {
-    in-out property <string> value;
-    callback edited(string);
-    width: 84px;
+    // Minutes since midnight.
+    in-out property <int> minutes;
+    callback edited();
+    width: 96px;
     height: 34px;
     border-radius: 6px;
-    background: Theme.bg;
+    background: ta.has-hover ? Theme.surface : Theme.bg;
     border-width: 1px;
-    border-color: input.has-focus ? Theme.text : Theme.border-strong;
-    input := TextInput {
-        width: parent.width;
-        height: parent.height;
-        text <=> root.value;
-        edited => { root.edited(self.text); }
-        color: Theme.text;
-        font-size: 14px;
-        horizontal-alignment: center;
-        vertical-alignment: center;
+    border-color: fs.has-focus ? Theme.text : Theme.border-strong;
+    function open() {
+        pop.show();
+    }
+    function set(m: int) {
+        root.minutes = Math.max(0, Math.min(1439, m));
+        root.edited();
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 10px;
+        spacing: 8px;
+        Text {
+            text: TimeFmt.pad(Math.floor(root.minutes / 60)) + ":" + TimeFmt.pad(Math.mod(root.minutes, 60));
+            color: Theme.text;
+            font-size: 14px;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        Text {
+            text: "\u{E70D}";
+            font-family: "Segoe MDL2 Assets";
+            font-size: 10px;
+            color: Theme.text-muted;
+            vertical-alignment: center;
+        }
+    }
+    fs := FocusScope {
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) { root.open(); return accept; }
+            if (e.text == Key.UpArrow) { root.set(root.minutes + 5); return accept; }
+            if (e.text == Key.DownArrow) { root.set(root.minutes - 5); return accept; }
+            reject
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { fs.focus(); root.open(); }
+    }
+    pop := PopupWindow {
+        x: root.width - self.width;
+        y: root.height + 4px;
+        width: 140px;
+        height: 232px;
+        close-policy: close-on-click-outside;
+        Rectangle {
+            background: Theme.bg;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Theme.border-strong;
+            drop-shadow-blur: 18px;
+            drop-shadow-color: #00000033;
+            drop-shadow-offset-y: 4px;
+            HorizontalLayout {
+                padding: 6px;
+                hours := TimeColumn {
+                    count: 24;
+                    current: Math.floor(root.minutes / 60);
+                    picked(h) => { root.set(h * 60 + Math.mod(root.minutes, 60)); }
+                }
+                Rectangle { width: 1px; background: Theme.border; }
+                mins := TimeColumn {
+                    count: 12;
+                    step: 5;
+                    current: Math.mod(root.minutes, 60);
+                    picked(m) => { root.set(Math.floor(root.minutes / 60) * 60 + m); pop.close(); }
+                }
+            }
+        }
     }
 }
 
@@ -983,8 +1086,8 @@ component AlertsPage inherits VerticalLayout {
 
 component QuietPage inherits VerticalLayout {
     in-out property <bool> enabled;
-    in-out property <string> from-time;
-    in-out property <string> to-time;
+    in-out property <int> from-min;
+    in-out property <int> to-min;
     in-out property <[bool]> days;
     callback changed();
     callback day-toggled(int, bool);
@@ -1007,16 +1110,16 @@ component QuietPage inherits VerticalLayout {
         SettingRow {
             label: @tr("From");
             TimeBox {
-                value <=> root.from-time;
-                edited(t) => { root.changed(); }
+                minutes <=> root.from-min;
+                edited => { root.changed(); }
             }
         }
         Divider { }
         SettingRow {
             label: @tr("Until");
             TimeBox {
-                value <=> root.to-time;
-                edited(t) => { root.changed(); }
+                minutes <=> root.to-min;
+                edited => { root.changed(); }
             }
         }
     }
@@ -1038,13 +1141,13 @@ component QuietPage inherits VerticalLayout {
             }
             HorizontalLayout {
                 spacing: 6px;
+                Rectangle { horizontal-stretch: 1; }
                 for label[i] in [@tr("Mon"), @tr("Tue"), @tr("Wed"), @tr("Thu"), @tr("Fri"), @tr("Sat"), @tr("Sun")] : Chip {
                     text: label;
                     controlled: true;
                     checked: root.days[i];
                     toggled(v) => { root.day-toggled(i, v); }
                 }
-                Rectangle { horizontal-stretch: 1; }
             }
         }
     }
@@ -1437,8 +1540,8 @@ export component SettingsWindow inherits Window {
     callback restore-alerts();
     callback test-alert();
     in-out property <bool> quiet-enabled: true;
-    in-out property <string> quiet-from: "19:00";
-    in-out property <string> quiet-to: "08:00";
+    in-out property <int> quiet-from: 19 * 60;
+    in-out property <int> quiet-to: 8 * 60;
     in-out property <[bool]> quiet-days;
     callback quiet-changed();
     callback quiet-day-toggled(int, bool);
@@ -1491,19 +1594,13 @@ export component SettingsWindow inherits Window {
                 padding: 20px;
                 padding-top: 26px;
                 spacing: 4px;
+                // The window's title bar already carries the icon, so the sidebar shows only the name.
                 HorizontalLayout {
-                    spacing: 10px;
-                    VerticalLayout {
-                        alignment: center;
-                        Image { source: @image-url("../assets/icon/icon-48.png"); width: 30px; height: 30px; }
-                    }
-                    Text {
-                        text: "OUTATIME";
-                        color: Theme.text;
-                        font-size: 17px;
-                        font-weight: 600;
-                        vertical-alignment: center;
-                    }
+                    padding-left: 14px;
+                    spacing: 7px;
+                    Text { text: "<"; color: Theme.accent; font-family: "Racing Sans One"; font-size: 20px; vertical-alignment: center; }
+                    Text { text: "OUTATIME"; color: Theme.text; font-family: "Racing Sans One"; font-size: 20px; vertical-alignment: center; }
+                    Text { text: ">"; color: Theme.accent; font-family: "Racing Sans One"; font-size: 20px; vertical-alignment: center; }
                 }
                 Rectangle { height: 22px; }
                 NavItem { label: @tr("Accounts"); active: root.page == 0; clicked => { root.page = 0; } }
@@ -1621,8 +1718,8 @@ export component SettingsWindow inherits Window {
                 }
                 if root.page == 3 : QuietPage {
                     enabled <=> root.quiet-enabled;
-                    from-time <=> root.quiet-from;
-                    to-time <=> root.quiet-to;
+                    from-min <=> root.quiet-from;
+                    to-min <=> root.quiet-to;
                     days <=> root.quiet-days;
                     changed => { root.quiet-changed(); root.saved-shown = true; }
                     day-toggled(i, v) => { root.quiet-day-toggled(i, v); root.saved-shown = true; }
