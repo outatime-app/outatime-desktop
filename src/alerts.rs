@@ -442,12 +442,12 @@ impl Alerts {
             }
             platform::show_alert(p);
             if !was {
-                platform::place_on(p.window(), &monitors[targets[k + 1]], position, zoom, p.get_two_rows());
+                platform::place_on(p.window(), &monitors[targets[k + 1]], position, zoom);
             }
         }
         if !was_visible {
             if let Some(&t) = targets.first() {
-                platform::place_on(self.popup.window(), &monitors[t], position, zoom, self.popup.get_two_rows());
+                platform::place_on(self.popup.window(), &monitors[t], position, zoom);
             }
         }
         *self.current.borrow_mut() = Some(e);

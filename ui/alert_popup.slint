@@ -6,9 +6,7 @@ export component AlertPopup inherits Window {
     no-frame: true;
     background: transparent;
     width: 470px * Zoom.factor;
-    // The buttons go on two rows when they don't fit on one (see `tight`).
-    height: (root.tight ? 376px : 336px) * Zoom.factor;
-    out property <bool> two-rows: root.tight;
+    height: 376px * Zoom.factor;
 
     in property <string> event-title: "Product sync";
     in property <string> time-range: "2:45 - 4:30 PM  ·  1h 45m";
@@ -93,23 +91,9 @@ export component AlertPopup inherits Window {
             reject
         }
     }
-    // The labels are measured here (they are never shown) to know if the buttons, keys and all,
-    // fit in the row. When they don't (long labels in another language) the keys leave the
-    // Snooze and Close buttons and the line at the bottom lists them instead.
-    m-snooze := Text { visible: false; text: root.snooze-label; font-size: 13px * Zoom.factor; }
-    m-post := Text { visible: false; text: @tr("Postpone"); font-size: 13px * Zoom.factor; }
-    m-close := Text { visible: false; text: @tr("Close"); font-size: 13px * Zoom.factor; }
-    m-dismiss := Text { visible: false; text: root.confirm-dismiss ? @tr("Confirm") : @tr("Dismiss"); font-size: 13px * Zoom.factor; }
-    property <length> keys-need: (
-        m-close.preferred-width + m-dismiss.preferred-width + 2 * 34px * Zoom.factor + 8px * Zoom.factor
-        + (root.can-snooze ? m-snooze.preferred-width + 34px * Zoom.factor + 8px * Zoom.factor : 0px)
-        + (root.can-postpone ? m-post.preferred-width + 34px * Zoom.factor + 8px * Zoom.factor : 0px)
-        + (root.key-snooze != "" ? 24px * Zoom.factor : 0px) + (root.key-close != "" ? 24px * Zoom.factor : 0px));
-    // 470 wide, minus the padding on both sides (the border is drawn inside it).
-    property <bool> tight: root.keys-need > (470px - 2 * 24px + 14px) * Zoom.factor;
-    // One button of the two in a row, when there are two rows.
+    // The buttons sit in two columns of equal width, whatever the language.
     property <length> half: (422px - 8px) / 2 * Zoom.factor;
-    property <int> first-col: root.can-snooze ? 1 : 0;
+    property <int> postpone-col: root.can-snooze ? 1 : 0;
 
     // Milliseconds left of the Dismiss confirmation, drawn as a bar on the button.
     property <int> confirm-left: 4000;
@@ -267,7 +251,7 @@ export component AlertPopup inherits Window {
                 if root.can-snooze : GhostButton {
                     row: 0;
                     col: 0;
-                    fixed-width: root.tight ? root.half : 0px;
+                    fixed-width: root.half;
                     icon: "snooze";
                     keycap: root.key-snooze;
                     text: root.snooze-label;
@@ -275,9 +259,9 @@ export component AlertPopup inherits Window {
                 }
                 pp := Rectangle {
                     row: 0;
-                    col: root.first-col;
+                    col: root.postpone-col;
                     visible: root.can-postpone;
-                    width: root.can-postpone ? (root.tight ? root.half : btn.preferred-width) : 0px * Zoom.factor;
+                    width: root.can-postpone ? root.half : 0px * Zoom.factor;
                     btn := GhostButton {
                         icon: "postpone";
                         text: @tr("Postpone");
@@ -331,12 +315,12 @@ export component AlertPopup inherits Window {
                         }
                     }
                 }
-                GhostButton { row: root.tight ? 1 : 0; col: root.tight ? 0 : root.first-col + (root.can-postpone ? 1 : 0); fixed-width: root.tight ? root.half : 0px; icon: "close"; keycap: root.key-close; text: @tr("Close"); clicked => { root.close-alert(); } }
+                GhostButton { row: 1; col: 0; fixed-width: root.half; icon: "close"; keycap: root.key-close; text: @tr("Close"); clicked => { root.close-alert(); } }
                 // Two clicks: the first one asks for confirmation (and goes back after a few seconds).
                 GhostButton {
-                    row: root.tight ? 1 : 0;
-                    col: root.tight ? 1 : root.first-col + (root.can-postpone ? 1 : 0) + 1;
-                    fixed-width: root.tight ? root.half : 0px;
+                    row: 1;
+                    col: 1;
+                    fixed-width: root.half;
                     icon: root.confirm-dismiss ? "check" : "dismiss";
                     text: root.confirm-dismiss ? @tr("Confirm") : @tr("Dismiss");
                     tone: root.confirm-dismiss ? Theme.on-accent : Theme.accent-text;
