@@ -57,6 +57,16 @@ fn local(ts: i64) -> DateTime {
     Timestamp::from_second(ts).map(|t| t.to_zoned_datetime(TimeZone::system())).unwrap_or_else(|_| ZonedDateTime::now()).datetime()
 }
 
+/// When something happened: "14:05" for today, "12 Dec, 14:05" for another day.
+fn fmt_when(ts: i64, now: i64) -> String {
+    let (day, today) = (local(ts), local(now));
+    if day.date() == today.date() {
+        fmt_time(ts)
+    } else {
+        format!("{}, {}", day.strftime("%-d %b"), fmt_time(ts))
+    }
+}
+
 /// "2:45 PM"
 pub fn fmt_time(ts: i64) -> String {
     let t = local(ts);
@@ -354,9 +364,17 @@ pub fn refresh_settings(settings: &SettingsWindow, store: &Mutex<Store>) {
         .iter()
         .map(|a| {
             let reauth = a.status == STATUS_REAUTH;
+            let now = jiff::Timestamp::now().as_second();
             let detail = match (&a.last_error, a.last_sync) {
-                (Some(err), _) => if err == "Sign-in expired" || err == crate::provider::REAUTH_CODE { t!("Sign-in expired") } else { crate::provider::describe_code(err) },
-                (None, Some(ts)) => t!("synced {}", local(ts).strftime("%H:%M")),
+                (Some(err), last) => {
+                    let why = if err == "Sign-in expired" || err == crate::provider::REAUTH_CODE { t!("Sign-in expired") } else { crate::provider::describe_code(err) };
+                    // The last good sync stays visible next to the problem.
+                    match last {
+                        Some(ts) => format!("{why}  ·  {}", t!("last sync {}", fmt_when(ts, now))),
+                        None => why,
+                    }
+                }
+                (None, Some(ts)) => t!("synced {}", fmt_when(ts, now)),
                 (None, None) => t!("not synced yet"),
             };
             AccountItem {
@@ -582,6 +600,14 @@ mod tests {
         let two = [account(Some(990), None), account(Some(1000 - 7200), None)];
         assert!(sync_status(&two, 1000).0.contains("2h"), "the oldest account counts");
         assert!(!sync_status(&[account(None, None)], 1000).1);
+    }
+
+    #[test]
+    fn fmt_when_adds_the_date_for_other_days() {
+        let ts = 1_781_170_200;
+        assert_eq!(fmt_when(ts, ts + 60), fmt_time(ts), "same day: the time only");
+        let later = fmt_when(ts, ts + 3 * 86_400);
+        assert!(later.contains(", ") && later.ends_with(&fmt_time(ts)), "{later}");
     }
 
     #[test]
