@@ -1180,6 +1180,13 @@ component AlertsPage inherits VerticalLayout {
             hint-color: root.shortcuts[2].warn ? Theme.danger : Theme.text-muted;
             ShortcutField { item: root.shortcuts[2]; start => { root.shortcut-start(2); } cancel => { root.shortcut-cancel(); } reset => { root.shortcut-reset(2); } }
         }
+        Divider { }
+        SettingRow {
+            label: @tr("Open Outatime");
+            hint: root.shortcuts[3].note != "" ? root.shortcuts[3].note : @tr("Opens the calendar from any window, at any time.");
+            hint-color: root.shortcuts[3].warn ? Theme.danger : Theme.text-muted;
+            ShortcutField { item: root.shortcuts[3]; start => { root.shortcut-start(3); } cancel => { root.shortcut-cancel(); } reset => { root.shortcut-reset(3); } }
+        }
       }
     }
     HorizontalLayout {

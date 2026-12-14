@@ -916,3 +916,9 @@ msgstr "Raccourcis qui fonctionnent depuis n’importe quelle fenêtre tant qu�
 
 msgid "Join"
 msgstr "Rejoindre"
+
+msgid "Open Outatime"
+msgstr "Ouvrir Outatime"
+
+msgid "Opens the calendar from any window, at any time."
+msgstr "Ouvre le calendrier depuis n’importe quelle fenêtre, à tout moment."

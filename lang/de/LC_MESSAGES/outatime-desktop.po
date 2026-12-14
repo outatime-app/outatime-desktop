@@ -916,3 +916,9 @@ msgstr "Tastenkürzel, die in jedem Fenster funktionieren, solange eine Erinneru
 
 msgid "Join"
 msgstr "Beitreten"
+
+msgid "Open Outatime"
+msgstr "Outatime öffnen"
+
+msgid "Opens the calendar from any window, at any time."
+msgstr "Öffnet den Kalender aus jedem Fenster, jederzeit."

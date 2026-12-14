@@ -916,3 +916,9 @@ msgstr "Scorciatoie che funzionano da qualsiasi finestra mentre un avviso è sul
 
 msgid "Join"
 msgstr "Entra"
+
+msgid "Open Outatime"
+msgstr "Apri Outatime"
+
+msgid "Opens the calendar from any window, at any time."
+msgstr "Apre il calendario da qualsiasi finestra, sempre."

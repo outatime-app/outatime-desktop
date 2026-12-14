@@ -158,6 +158,8 @@ pub struct Config {
     pub alert_join_key: String,
     pub alert_snooze_key: String,
     pub alert_close_key: String,
+    /// Global shortcut that opens (and closes) the tray popover, always active.
+    pub popover_key: String,
     pub quiet_enabled: bool,
     /// "HH:MM"; the window may cross midnight.
     pub quiet_from: String,
@@ -220,6 +222,7 @@ impl Default for Config {
             alert_join_key: "Alt+Enter".into(),
             alert_snooze_key: "Alt+S".into(),
             alert_close_key: "Alt+C".into(),
+            popover_key: "Ctrl+Alt+O".into(),
             quiet_enabled: true,
             quiet_from: "19:00".into(),
             quiet_to: "08:00".into(),

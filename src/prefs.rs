@@ -141,6 +141,7 @@ pub fn reset_alerts(c: &mut Config) {
     c.alert_join_key = d.alert_join_key;
     c.alert_snooze_key = d.alert_snooze_key;
     c.alert_close_key = d.alert_close_key;
+    c.popover_key = d.popover_key;
 }
 
 pub fn reset_quiet(c: &mut Config) {
