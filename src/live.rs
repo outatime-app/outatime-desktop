@@ -16,7 +16,7 @@ use crate::store::{LockExt, Store};
 use crate::provider::ConnectInput;
 use crate::sync::{Cmd, Note, Service};
 use crate::ui::{AccountItem, AttendeeItem, CalendarItem, EventItem, SettingsWindow, TrayPopover};
-use crate::ui_build::{render_popover, DaySource, DayView, Source, Urls};
+use crate::ui_build::{render_popover, DaySource, DayView, Source, Urls, MAX_MARKS};
 
 /// How many days ahead the popover can scroll (matches the sync window).
 const DAYS_AHEAD: usize = 60;
@@ -312,16 +312,10 @@ impl DaySource for LiveSource {
         sync_status(&accounts, jiff::Timestamp::now().as_second())
     }
 
-    fn busy(&self) -> Vec<bool> {
-        let bounds: Vec<(i64, i64)> = (0..DAYS_AHEAD).map(day_bounds).collect();
-        let events = self.store.lock_recover().events_between(bounds[0].0, bounds[DAYS_AHEAD - 1].1).unwrap_or_default();
-        busy_days(&bounds, events.iter().map(|e| (e.event.start, e.event.end)))
-    }
-
     fn marks(&self) -> Vec<Vec<slint::Color>> {
         let bounds: Vec<(i64, i64)> = (0..DAYS_AHEAD).map(day_bounds).collect();
-        let events = self.store.lock_recover().events_between(bounds[0].0, bounds[DAYS_AHEAD - 1].1).unwrap_or_default();
-        day_marks(&bounds, events.iter().map(|e| (e.event.start, e.event.end, color_from_hex(&e.calendar_color))))
+        let spans = self.store.lock_recover().event_spans(bounds[0].0, bounds[DAYS_AHEAD - 1].1).unwrap_or_default();
+        day_marks(&bounds, spans.iter().map(|(start, end, color)| (*start, *end, color_from_hex(color))))
     }
 }
 
@@ -338,21 +332,6 @@ fn day_marks<T: Clone + PartialEq>(bounds: &[(i64, i64)], events: impl Iterator<
     marks
 }
 
-/// Dots drawn under a day number in the picker.
-const MAX_MARKS: usize = 3;
-
-/// Which of the days (`[start, end)` bounds) hold at least one of the events (`(start, end)`).
-fn busy_days(bounds: &[(i64, i64)], events: impl Iterator<Item = (i64, i64)>) -> Vec<bool> {
-    let mut busy = vec![false; bounds.len()];
-    for (start, end) in events {
-        for (i, (day_start, day_end)) in bounds.iter().enumerate() {
-            if overlaps(start, end, *day_start, *day_end) {
-                busy[i] = true;
-            }
-        }
-    }
-    busy
-}
 
 /// Rebuild the account and calendar lists from the cache.
 pub fn refresh_settings(settings: &SettingsWindow, store: &Mutex<Store>) {
@@ -618,12 +597,12 @@ mod tests {
     }
 
     #[test]
-    fn busy_days_mark_every_day_an_event_touches() {
+    fn day_marks_cover_every_day_an_event_touches() {
         let day = 86_400;
         let bounds: Vec<(i64, i64)> = (0..4).map(|i| (i * day, (i + 1) * day)).collect();
-        let busy = busy_days(&bounds, [(day + 10, day + 20), (2 * day - 5, 3 * day + 5)].into_iter());
-        assert_eq!(busy, [false, true, true, true]);
-        assert_eq!(busy_days(&bounds, [(0, 0)].into_iter()), [true, false, false, false], "zero length");
+        let busy = |events: &[(i64, i64)]| -> Vec<bool> { day_marks(&bounds, events.iter().map(|(s, e)| (*s, *e, 'x'))).iter().map(|m| !m.is_empty()).collect() };
+        assert_eq!(busy(&[(day + 10, day + 20), (2 * day - 5, 3 * day + 5)]), [false, true, true, true]);
+        assert_eq!(busy(&[(0, 0)]), [true, false, false, false], "zero length");
     }
 
     #[test]

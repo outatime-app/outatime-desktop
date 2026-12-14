@@ -26,16 +26,15 @@ pub struct DayView {
 }
 
 /// Supplies popover content: fake data in preview mode, the local cache in the real app.
+/// Dots drawn under a day number in the picker.
+pub const MAX_MARKS: usize = 3;
+
 pub trait DaySource: Send + Sync {
     fn days(&self) -> usize;
     fn view(&self, day: usize) -> DayView;
-    /// For each day from today (`days()` of them), whether it has events; shown as a dot in the
-    /// day picker. Empty when unknown.
-    fn busy(&self) -> Vec<bool> {
-        Vec::new()
-    }
-    /// For each day from today, the colors of the calendars that have events (at most three);
-    /// the day picker draws one dot per color. Empty when unknown.
+    /// For each day from today (`days()` of them), the colors of the calendars that have events
+    /// (at most [`MAX_MARKS`]); the day picker draws one dot per color, and a day with none is
+    /// empty. Empty when unknown.
     fn marks(&self) -> Vec<Vec<slint::Color>> {
         Vec::new()
     }
@@ -90,7 +89,7 @@ pub fn render_popover(p: &TrayPopover, source: &dyn DaySource) {
 /// On an empty day, offer a shortcut to the closest later day that has events.
 fn set_later(p: &TrayPopover, source: &dyn DaySource) {
     let day = current_day(p, source);
-    let later = if p.get_events().row_count() == 0 { source.busy().iter().enumerate().skip(day + 1).find(|(_, b)| **b).map(|(i, _)| i) } else { None };
+    let later = if p.get_events().row_count() == 0 { source.marks().iter().enumerate().skip(day + 1).find(|(_, m)| !m.is_empty()).map(|(i, _)| i) } else { None };
     match later {
         Some(i) => {
             let v = source.view(i);
@@ -104,8 +103,9 @@ fn set_later(p: &TrayPopover, source: &dyn DaySource) {
 /// Fill the month grid of the day picker for the month it is showing.
 fn render_calendar(p: &TrayPopover, source: &dyn DaySource) {
     let today = jiff::ZonedDateTime::now().date();
-    let month = crate::calendar::month_grid(today, p.get_month_shift(), current_day(p, source), source.days(), &source.busy());
     let marks = source.marks();
+    let busy: Vec<bool> = marks.iter().map(|m| !m.is_empty()).collect();
+    let month = crate::calendar::month_grid(today, p.get_month_shift(), current_day(p, source), source.days(), &busy);
     let cells: Vec<CalCell> = month
         .cells
         .iter()

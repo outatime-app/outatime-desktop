@@ -374,6 +374,18 @@ impl Store {
         Ok(())
     }
 
+    /// `(start, end, calendar color)` of the events of enabled calendars overlapping [from, to).
+    /// Just what the day picker needs: no descriptions, links or guests are read.
+    pub fn event_spans(&self, from: i64, to: i64) -> Result<Vec<(i64, i64, String)>> {
+        let mut st = self.conn.prepare(
+            "SELECT e.start_ts, e.end_ts, COALESCE(c.color_override, c.provider_color)
+             FROM events e JOIN calendars c ON c.id = e.calendar_id
+             WHERE c.enabled = 1 AND e.status != 'cancelled' /* model::EVENT_CANCELLED */ AND e.start_ts < ?2 AND e.end_ts > ?1",
+        )?;
+        let rows = st.query_map(params![from, to], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// Events of enabled calendars overlapping [from, to), earliest first.
     /// Cancelled events are skipped.
     pub fn events_between(&self, from: i64, to: i64) -> Result<Vec<StoredEvent>> {
