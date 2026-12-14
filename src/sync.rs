@@ -316,8 +316,10 @@ impl Worker {
     async fn sync_all(&mut self, only: Option<i64>) -> Result<(), ()> {
         let accounts = self.store.lock_recover().accounts().unwrap_or_default();
         let mut failed = false;
-        for acc in accounts.iter().filter(|a| a.status == STATUS_OK && only.is_none_or(|id| id == a.id)) {
-            let err = match self.sync_account(acc).await {
+        let due: Vec<Account> = accounts.into_iter().filter(|a| a.status == STATUS_OK && only.is_none_or(|id| id == a.id)).collect();
+        for (acc, result) in self.sync_accounts(&due).await {
+            let acc = &acc;
+            let err = match result {
                 Ok(()) => {
                     self.fails.ok(acc.id);
                     continue;
@@ -347,19 +349,55 @@ impl Worker {
         }
     }
 
-    async fn sync_account(&mut self, acc: &Account) -> Result<(), ApiError> {
-        let provider = acc.kind().and_then(|k| self.registry.get(k)).ok_or_else(|| ApiError::Other(format!("unknown provider {}", acc.provider)))?;
-        let mut cred = self.credential(acc, &*provider).await?;
-        let mut result = sync_account_with(provider.clone(), acc, &cred, &self.store).await;
-        if matches!(result, Err(ApiError::Unauthorized)) {
-            // The token was refused: get a fresh one and go through the account once more.
-            self.creds.remove(&acc.id);
-            cred = self.credential(acc, &*provider).await?;
-            result = sync_account_with(provider, acc, &cred, &self.store).await;
+    /// Sync the accounts side by side (a slow feed does not hold the others up). Credentials are
+    /// resolved first, one by one, because they live in the worker; a refused token gets one
+    /// renewal and a second go. The results come back in the order of `accounts`.
+    async fn sync_accounts(&mut self, accounts: &[Account]) -> Vec<(Account, Result<(), ApiError>)> {
+        let mut results: Vec<Option<Result<(), ApiError>>> = (0..accounts.len()).map(|_| None).collect();
+        let mut ready: Vec<(usize, Arc<dyn Provider>, Credential)> = Vec::new();
+        for (i, acc) in accounts.iter().enumerate() {
+            let Some(provider) = acc.kind().and_then(|k| self.registry.get(k)) else {
+                results[i] = Some(Err(ApiError::Other(format!("unknown provider {}", acc.provider))));
+                continue;
+            };
+            match self.credential(acc, &*provider).await {
+                Ok(cred) => ready.push((i, provider, cred)),
+                Err(e) => results[i] = Some(Err(e)),
+            }
         }
-        result
+        let limit = Arc::new(tokio::sync::Semaphore::new(ACCOUNTS_AT_ONCE));
+        let mut tasks = tokio::task::JoinSet::new();
+        for (i, provider, cred) in ready.iter().cloned() {
+            let (acc, store, limit) = (accounts[i].clone(), self.store.clone(), limit.clone());
+            tasks.spawn(async move {
+                let _slot = limit.acquire_owned().await;
+                (i, sync_account_with(provider, &acc, &cred, &store).await)
+            });
+        }
+        while let Some(done) = tasks.join_next().await {
+            match done {
+                Ok((i, result)) => results[i] = Some(result),
+                Err(e) => tracing::error!("account sync task failed: {e}"),
+            }
+        }
+        // The token was refused: get a fresh one and go through that account once more.
+        for (i, provider, _) in ready {
+            if !matches!(results[i], Some(Err(ApiError::Unauthorized))) {
+                continue;
+            }
+            let acc = &accounts[i];
+            self.creds.remove(&acc.id);
+            results[i] = Some(match self.credential(acc, &*provider).await {
+                Ok(cred) => sync_account_with(provider, acc, &cred, &self.store).await,
+                Err(e) => Err(e),
+            });
+        }
+        accounts.iter().cloned().zip(results).map(|(acc, r)| (acc, r.unwrap_or_else(|| Err(ApiError::Other("sync did not finish".into()))))).collect()
     }
 }
+
+/// How many accounts are synced at the same time.
+const ACCOUNTS_AT_ONCE: usize = 3;
 
 /// How many calendars of one account are downloaded at the same time.
 const CALENDARS_AT_ONCE: usize = 4;
@@ -604,6 +642,69 @@ mod tests {
         let result = block(sync_account_with(slow, &acc(), &Credential::None, &store));
         assert!(matches!(result, Err(ApiError::Unauthorized)), "{result:?}");
         assert_eq!(store.lock_recover().events_between(0, 10_000).unwrap().len(), 2, "the others are kept");
+    }
+
+    /// Stands in for the ICS provider: every list takes a moment, the account "b" is refused once.
+    struct Accounts {
+        running: std::sync::atomic::AtomicUsize,
+        peak: std::sync::atomic::AtomicUsize,
+        authorized: std::sync::atomic::AtomicUsize,
+        b_refused: std::sync::atomic::AtomicBool,
+    }
+
+    #[async_trait::async_trait]
+    impl CalendarSource for Accounts {
+        async fn list_calendars(&self, acc: &Account, _: &Credential) -> Result<Vec<RemoteCalendar>, ApiError> {
+            use std::sync::atomic::Ordering::SeqCst;
+            let now = self.running.fetch_add(1, SeqCst) + 1;
+            self.peak.fetch_max(now, SeqCst);
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            self.running.fetch_sub(1, SeqCst);
+            if acc.email == "b" && self.b_refused.swap(false, SeqCst) {
+                return Err(ApiError::Unauthorized);
+            }
+            if acc.email == "c" {
+                return Err(ApiError::Network("offline".into()));
+            }
+            Ok(vec![])
+        }
+        async fn fetch_events(&self, _: &Account, _: &Credential, _: &str, _: &EventsRequest) -> Result<EventsResult, ApiError> {
+            Ok(EventsResult::default())
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl Provider for Accounts {
+        fn kind(&self) -> ProviderKind {
+            ProviderKind::Ics
+        }
+        async fn connect(&self, _: crate::provider::ConnectInput, _: Option<&str>) -> Result<Connected, String> {
+            Err("not used".into())
+        }
+        async fn authorize(&self, _: &Account) -> Result<Credential, ApiError> {
+            self.authorized.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Ok(Credential::None)
+        }
+        fn forget(&self, _: &Account) {}
+    }
+
+    #[test]
+    fn accounts_sync_together_each_with_its_own_result() {
+        use std::sync::atomic::Ordering::SeqCst;
+        let fake = Arc::new(Accounts { running: Default::default(), peak: Default::default(), authorized: Default::default(), b_refused: true.into() });
+        let (utx, _urx) = mpsc::unbounded_channel();
+        let http = reqwest::Client::new();
+        let store = Arc::new(Mutex::new(Store::open_memory().unwrap()));
+        let mut worker = Worker { store, notify: Arc::new(|_| {}), tx: utx, registry: Registry::with(vec![fake.clone()]), http, peek: None, creds: HashMap::new(), login: None, only: None, fails: FailTracker::default() };
+        let account = |id: i64, email: &str| Account { id, provider: "ics".into(), email: email.into(), status: STATUS_OK.into(), last_sync: None, last_error: None, label: None };
+        let accounts = [account(1, "a"), account(2, "b"), account(3, "c")];
+        let results = block(worker.sync_accounts(&accounts));
+        assert_eq!(fake.peak.load(SeqCst), 3, "side by side");
+        assert_eq!(results.iter().map(|(a, _)| a.email.as_str()).collect::<Vec<_>>(), ["a", "b", "c"], "in the order given");
+        assert!(results[0].1.is_ok());
+        assert!(results[1].1.is_ok(), "a refused token is renewed and tried again: {:?}", results[1].1);
+        assert!(matches!(results[2].1, Err(ApiError::Network(_))), "one failing account does not touch the others");
+        assert_eq!(fake.authorized.load(SeqCst), 4, "three credentials, one renewed");
     }
 
     #[test]
