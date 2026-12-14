@@ -125,10 +125,19 @@ pub fn run(cli: &Cli) -> Exit {
             }
         })
     };
-    let clock = slint::Timer::default();
+    // A hidden popover is not redrawn: it catches up when it is about to be shown.
     {
         let refresh = refresh_popover.clone();
-        clock.start(slint::TimerMode::Repeated, Duration::from_secs(30), move || refresh());
+        platform::on_popover_shown(move || refresh());
+    }
+    let clock = slint::Timer::default();
+    {
+        let (refresh, weak) = (refresh_popover.clone(), popover.as_weak());
+        clock.start(slint::TimerMode::Repeated, Duration::from_secs(30), move || {
+            if weak.upgrade().is_some_and(|p| p.window().is_visible()) {
+                refresh();
+            }
+        });
     }
     refresh_popover();
 

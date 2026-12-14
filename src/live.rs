@@ -443,7 +443,12 @@ pub fn notifier(settings: slint::Weak<SettingsWindow>, popover: slint::Weak<Tray
                 }
             }
         });
-        let _ = popover.upgrade_in_event_loop(move |p| render_popover(&p, source.as_ref()));
+        // A hidden popover catches up when it is shown.
+        let _ = popover.upgrade_in_event_loop(move |p| {
+            if p.window().is_visible() {
+                render_popover(&p, source.as_ref());
+            }
+        });
     })
 }
 
