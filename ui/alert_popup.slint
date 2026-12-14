@@ -6,7 +6,9 @@ export component AlertPopup inherits Window {
     no-frame: true;
     background: transparent;
     width: 470px * Zoom.factor;
-    height: 336px * Zoom.factor;
+    // The buttons go on two rows when they don't fit on one (see `tight`).
+    height: (root.tight ? 376px : 336px) * Zoom.factor;
+    out property <bool> two-rows: root.tight;
 
     in property <string> event-title: "Product sync";
     in property <string> time-range: "2:45 - 4:30 PM  ·  1h 45m";
@@ -38,8 +40,6 @@ export component AlertPopup inherits Window {
     // The global shortcuts (they work whichever window has the focus): modifiers and one key per button.
     // The line at the bottom about the shortcuts ("" for none).
     in property <string> key-hint: "Hold Alt and press the key shown on a button";
-    // The same, listing every combination (used when the keys don't fit on the buttons).
-    in property <string> key-list: "Snooze: Alt + S   ·   Close: Alt + C";
     in property <string> key-join: "Enter";
     in property <string> key-snooze: "S";
     in property <string> key-close: "C";
@@ -105,7 +105,11 @@ export component AlertPopup inherits Window {
         + (root.can-snooze ? m-snooze.preferred-width + 34px * Zoom.factor + 8px * Zoom.factor : 0px)
         + (root.can-postpone ? m-post.preferred-width + 34px * Zoom.factor + 8px * Zoom.factor : 0px)
         + (root.key-snooze != "" ? 24px * Zoom.factor : 0px) + (root.key-close != "" ? 24px * Zoom.factor : 0px));
-    property <bool> tight: root.keys-need > row.width + 14px * Zoom.factor;
+    // 470 wide, minus the padding on both sides (the border is drawn inside it).
+    property <bool> tight: root.keys-need > (470px - 2 * 24px + 14px) * Zoom.factor;
+    // One button of the two in a row, when there are two rows.
+    property <length> half: (422px - 8px) / 2 * Zoom.factor;
+    property <int> first-col: root.can-snooze ? 1 : 0;
 
     // Milliseconds left of the Dismiss confirmation, drawn as a bar on the button.
     property <int> confirm-left: 4000;
@@ -258,17 +262,22 @@ export component AlertPopup inherits Window {
                 clicked => { root.join(); }
             }
 
-            row := HorizontalLayout {
+            row := GridLayout {
                 spacing: 8px * Zoom.factor;
                 if root.can-snooze : GhostButton {
+                    row: 0;
+                    col: 0;
+                    fixed-width: root.tight ? root.half : 0px;
                     icon: "snooze";
-                    keycap: root.tight ? "" : root.key-snooze;
+                    keycap: root.key-snooze;
                     text: root.snooze-label;
                     clicked => { root.snooze(); }
                 }
                 pp := Rectangle {
+                    row: 0;
+                    col: root.first-col;
                     visible: root.can-postpone;
-                    width: root.can-postpone ? btn.preferred-width : 0px * Zoom.factor;
+                    width: root.can-postpone ? (root.tight ? root.half : btn.preferred-width) : 0px * Zoom.factor;
                     btn := GhostButton {
                         icon: "postpone";
                         text: @tr("Postpone");
@@ -322,9 +331,12 @@ export component AlertPopup inherits Window {
                         }
                     }
                 }
-                GhostButton { icon: "close"; keycap: root.tight ? "" : root.key-close; text: @tr("Close"); clicked => { root.close-alert(); } }
+                GhostButton { row: root.tight ? 1 : 0; col: root.tight ? 0 : root.first-col + (root.can-postpone ? 1 : 0); fixed-width: root.tight ? root.half : 0px; icon: "close"; keycap: root.key-close; text: @tr("Close"); clicked => { root.close-alert(); } }
                 // Two clicks: the first one asks for confirmation (and goes back after a few seconds).
                 GhostButton {
+                    row: root.tight ? 1 : 0;
+                    col: root.tight ? 1 : root.first-col + (root.can-postpone ? 1 : 0) + 1;
+                    fixed-width: root.tight ? root.half : 0px;
                     icon: root.confirm-dismiss ? "check" : "dismiss";
                     text: root.confirm-dismiss ? @tr("Confirm") : @tr("Dismiss");
                     tone: root.confirm-dismiss ? Theme.on-accent : Theme.accent-text;
@@ -343,7 +355,7 @@ export component AlertPopup inherits Window {
                 }
             }
             if root.key-hint != "" : Text {
-                text: root.tight ? root.key-list : root.key-hint;
+                text: root.key-hint;
                 color: Theme.text-muted;
                 font-size: 11px * Zoom.factor;
                 horizontal-alignment: center;

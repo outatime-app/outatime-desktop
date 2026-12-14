@@ -386,8 +386,6 @@ impl Alerts {
             shortcut::Captions::Shared { keys, modifiers } => (keys, crate::t!("Hold {} and press the key shown on a button", modifiers)),
             shortcut::Captions::Listed([join, snooze, close]) => (Default::default(), format!("{}: {}   ·   {}: {}   ·   {}: {}", crate::t!("Join"), join, crate::t!("Snooze"), snooze, crate::t!("Close"), close)),
         };
-        let list = |i: usize, saved: &str| shortcut::Combo::parse(saved).map(|c| c.shown()).filter(|_| i < 3).unwrap_or_default();
-        p.set_key_list(format!("{}: {}   ·   {}: {}", crate::t!("Snooze"), list(0, &c.alert_snooze_key), crate::t!("Close"), list(1, &c.alert_close_key)).into());
         p.set_key_hint(hint.into());
         p.set_key_join(keys[0].clone().into());
         p.set_key_snooze(keys[1].clone().into());
@@ -444,12 +442,12 @@ impl Alerts {
             }
             platform::show_alert(p);
             if !was {
-                platform::place_on(p.window(), &monitors[targets[k + 1]], position, zoom);
+                platform::place_on(p.window(), &monitors[targets[k + 1]], position, zoom, p.get_two_rows());
             }
         }
         if !was_visible {
             if let Some(&t) = targets.first() {
-                platform::place_on(self.popup.window(), &monitors[t], position, zoom);
+                platform::place_on(self.popup.window(), &monitors[t], position, zoom, self.popup.get_two_rows());
             }
         }
         *self.current.borrow_mut() = Some(e);

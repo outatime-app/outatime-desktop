@@ -260,11 +260,14 @@ pub fn position_in(m: &MonitorInfo, pos: AlertPosition, width: u32, height: u32,
 /// Size of the alert popup at scale `zoom`, in logical pixels.
 pub const POPUP_SIZE: (f32, f32) = (470.0, 336.0);
 
+/// How much taller it is with the buttons on two rows.
+const POPUP_EXTRA: f32 = 40.0;
+
 /// Move the alert popup to `pos` on `m`, sized for `zoom`. The size is computed rather than read
 /// from the window, which keeps its old size until Windows applies the new monitor's scale.
-pub fn place_on(window: &slint::Window, m: &MonitorInfo, pos: AlertPosition, zoom: f32) {
+pub fn place_on(window: &slint::Window, m: &MonitorInfo, pos: AlertPosition, zoom: f32, two_rows: bool) {
     let scale = f64::from(m.scale_pct) / 100.0;
-    let (w, h) = ((f64::from(POPUP_SIZE.0 * zoom) * scale).round() as u32, (f64::from(POPUP_SIZE.1 * zoom) * scale).round() as u32);
+    let (w, h) = ((f64::from(POPUP_SIZE.0 * zoom) * scale).round() as u32, (f64::from((POPUP_SIZE.1 + if two_rows { POPUP_EXTRA } else { 0.0 }) * zoom) * scale).round() as u32);
     let (x, y) = position_in(m, pos, w, h, scale);
     window.set_position(slint::PhysicalPosition::new(x, y));
 }
