@@ -1000,3 +1000,6 @@ msgstr "Modifica"
 
 msgid "Reminders: {}"
 msgstr "Promemoria: {}"
+
+msgid "Changes are saved as you make them."
+msgstr "Le modifiche si salvano man mano che le fai."

@@ -422,6 +422,26 @@ component HexBox inherits Rectangle {
     }
 }
 
+// A small text button, for a secondary action next to a section title.
+component TextLink inherits Rectangle {
+    in property <string> text;
+    callback clicked();
+    preferred-width: lt.preferred-width + 20px;
+    height: 26px;
+    border-radius: 6px;
+    background: lta.has-hover ? Theme.surface-2 : transparent;
+    lt := Text {
+        width: parent.width;
+        height: parent.height;
+        text: root.text;
+        color: lta.has-hover ? Theme.text : Theme.text-muted;
+        font-size: 12px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    lta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
 // Saturation/value square and a hue strip. `picked` fires when the mouse is let go.
 component ColorPicker inherits VerticalLayout {
     in property <color> current;
@@ -578,7 +598,7 @@ component CalendarsPage inherits VerticalLayout {
     callback set-color(int, color);
     callback custom-color(int, string);
     callback reset-color(int);
-    property <[color]> palette: [#5b6bb5, #3f8a8a, #7d8a3c, #c08a2c, #b5527a, #8a5bb5, #6b7785, #8a6a4a, #3f78b0, #4f955a, #7a4a6e, #3b3f45];
+    property <[color]> palette: [#4f6bed, #0ea5e9, #14b8a6, #22c55e, #84cc16, #f59e0b, #f97316, #ef4444, #ec4899, #a855f7, #64748b, #a16207];
     callback toggled(int, bool);
     callback ics-url-edited(string);
     callback add();
@@ -890,19 +910,19 @@ component CalendarsPage inherits VerticalLayout {
                                         border-radius: 6px;
                                         background: edit-ta.has-hover || root.open-row == i ? Theme.surface-2 : transparent;
                                         accessible-role: button;
-                                        accessible-label: root.open-row == i ? @tr("Done") : @tr("Edit");
+                                        accessible-label: root.open-row == i ? @tr("Close") : @tr("Edit");
                                         // Drawn to the left of the button without taking room in the row.
                                         if edit-ta.has-hover : Text {
                                             x: -self.width - 8px;
                                             y: (parent.height - self.height) / 2;
-                                            text: root.open-row == i ? @tr("Done") : @tr("Edit");
+                                            text: root.open-row == i ? @tr("Close") : @tr("Edit");
                                             color: Theme.text-muted;
                                             font-size: 12px;
                                         }
                                         ButtonIcon {
                                             x: (parent.width - self.width) / 2;
                                             y: (parent.height - self.height) / 2;
-                                            name: root.open-row == i ? "check" : "edit";
+                                            name: root.open-row == i ? "close" : "edit";
                                             tone: edit-ta.has-hover || root.open-row == i ? Theme.text : Theme.text-dim;
                                         }
                                         edit-ta := TouchArea {
@@ -921,91 +941,106 @@ component CalendarsPage inherits VerticalLayout {
                             }
                         }
                     }
-                    if root.open-row == i : VerticalLayout {
+                    if root.open-row == i : HorizontalLayout {
+                        padding-left: 32px;
                         padding-bottom: 14px;
-                        spacing: 12px;
-                        HorizontalLayout {
-                            padding-left: 32px;
-                            Text { text: @tr("Color"); color: Theme.text-dim; font-size: 13px; }
-                        }
-                        HorizontalLayout {
-                            spacing: 8px;
-                            padding-left: 32px;
-                            for color in root.palette : Rectangle {
-                                width: 24px;
-                                height: 24px;
-                                border-radius: 12px;
-                                background: color;
-                                border-width: c.tone == color ? 3px : 1px;
-                                border-color: c.tone == color ? Theme.text : Theme.border-strong;
-                                TouchArea {
-                                    mouse-cursor: pointer;
-                                    clicked => { root.set-color(i, color); }
-                                }
-                            }
-                            Rectangle { horizontal-stretch: 1; }
-                        }
-                        HorizontalLayout {
-                            spacing: 10px;
-                            padding-left: 32px;
-                            Text { text: @tr("Custom"); color: Theme.text-dim; font-size: 13px; vertical-alignment: center; }
-                            HexBox { value: c.hex; accepted(t) => { root.custom-color(i, t); } }
-                            // The swatch opens the picker; a click anywhere else closes it.
-                            Rectangle {
-                                width: 30px;
-                                height: 30px;
-                                border-radius: 6px;
-                                // A rainbow, not the current color: it is a button, the color is shown elsewhere.
-                                background: @linear-gradient(135deg, #ff5a5a 0%, #ffd23f 25%, #4fd16a 50%, #3fa7ff 75%, #b46bff 100%);
-                                border-width: 1px;
-                                border-color: swatch-ta.has-hover ? Theme.text : Theme.border-strong;
-                                accessible-role: button;
-                                accessible-label: @tr("Pick a color");
-                                swatch-ta := TouchArea {
-                                    mouse-cursor: pointer;
-                                    clicked => { pick-pop.show(); }
-                                }
-                                pick-pop := PopupWindow {
-                                    x: 0px;
-                                    y: parent.height + 6px;
-                                    width: 264px;
-                                    close-policy: close-on-click-outside;
-                                    Rectangle {
-                                        background: Theme.bg;
-                                        border-radius: 8px;
-                                        border-width: 1px;
-                                        border-color: Theme.border-strong;
-                                        VerticalLayout {
-                                            padding: 12px;
-                                            ColorPicker { current: c.tone; picked(col) => { root.set-color(i, col); } }
+                        // The editor: one inset block, two sections with the same shape (title, link, controls).
+                        Rectangle {
+                            background: Theme.bg;
+                            border-radius: 8px;
+                            border-width: 1px;
+                            border-color: Theme.border;
+                            VerticalLayout {
+                                padding: 16px;
+                                spacing: 20px;
+                                VerticalLayout {
+                                    spacing: 10px;
+                                    HorizontalLayout {
+                                        Text { text: @tr("Color"); color: Theme.text; font-size: 13px; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; }
+                                        TextLink { text: @tr("Reset color"); clicked => { root.reset-color(i); } }
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        for color in root.palette : Rectangle {
+                                            width: 24px;
+                                            height: 24px;
+                                            border-radius: 12px;
+                                            background: color;
+                                            border-width: c.tone == color ? 3px : 1px;
+                                            border-color: c.tone == color ? Theme.text : Theme.border-strong;
+                                            TouchArea {
+                                                mouse-cursor: pointer;
+                                                clicked => { root.set-color(i, color); }
+                                            }
                                         }
+                                        Rectangle { horizontal-stretch: 1; }
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        VerticalLayout { alignment: center; Text { text: @tr("Custom"); color: Theme.text-muted; font-size: 12px; } }
+                                        HexBox { value: c.hex; accepted(t) => { root.custom-color(i, t); } }
+                                        // The round rainbow opens the picker; a click anywhere else closes it.
+                                        VerticalLayout {
+                                            alignment: center;
+                                            Rectangle {
+                                                width: 24px;
+                                                height: 24px;
+                                                border-radius: 12px;
+                                                background: @linear-gradient(135deg, #ff5a5a 0%, #ffd23f 25%, #4fd16a 50%, #3fa7ff 75%, #b46bff 100%);
+                                                border-width: 1px;
+                                                border-color: swatch-ta.has-hover ? Theme.text : Theme.border-strong;
+                                                accessible-role: button;
+                                                accessible-label: @tr("Pick a color");
+                                                swatch-ta := TouchArea {
+                                                    mouse-cursor: pointer;
+                                                    clicked => { pick-pop.show(); }
+                                                }
+                                                pick-pop := PopupWindow {
+                                                    x: 0px;
+                                                    y: parent.height + 6px;
+                                                    width: 264px;
+                                                    close-policy: close-on-click-outside;
+                                                    Rectangle {
+                                                        background: Theme.bg;
+                                                        border-radius: 8px;
+                                                        border-width: 1px;
+                                                        border-color: Theme.border-strong;
+                                                        VerticalLayout {
+                                                            padding: 12px;
+                                                            ColorPicker { current: c.tone; picked(col) => { root.set-color(i, col); } }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        Rectangle { horizontal-stretch: 1; }
                                     }
                                 }
-                            }
-                            Rectangle { horizontal-stretch: 1; }
-                            GhostButton { text: @tr("Reset color"); clicked => { root.reset-color(i); } }
-                        }
-                        VerticalLayout {
-                            alignment: start;
-                            spacing: 6px;
-                            padding-left: 32px;
-                            Text { text: @tr("Reminders for this calendar"); color: Theme.text-dim; font-size: 13px; }
-                            Text {
-                                text: c.custom-lead ? @tr("Custom times, only for this calendar.") : @tr("Using the global times from Alerts. Pick other times to override them for this calendar.");
-                                color: Theme.text-muted;
-                                font-size: 12px;
-                                wrap: word-wrap;
-                            }
-                            HorizontalLayout {
-                                spacing: 6px;
-                                for label[j] in [@tr("{}m", 1), @tr("{}m", 2), @tr("{}m", 5), @tr("{}m", 10), @tr("{}m", 30)] : Chip {
-                                    text: label;
-                                    controlled: true;
-                                    checked: c.custom-lead ? c.leads[j] : root.global-lead-on[j];
-                                    toggled(v) => { root.lead-toggled(i, j, v); }
+                                Divider { }
+                                VerticalLayout {
+                                    spacing: 10px;
+                                    HorizontalLayout {
+                                        Text { text: @tr("Reminders for this calendar"); color: Theme.text; font-size: 13px; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; }
+                                        if c.custom-lead : TextLink { text: @tr("Use global times"); clicked => { root.lead-reset(i); } }
+                                    }
+                                    Text {
+                                        text: c.custom-lead ? @tr("Custom times, only for this calendar.") : @tr("Using the global times from Alerts. Pick other times to override them for this calendar.");
+                                        color: Theme.text-muted;
+                                        font-size: 12px;
+                                        wrap: word-wrap;
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        for label[j] in [@tr("{}m", 1), @tr("{}m", 2), @tr("{}m", 5), @tr("{}m", 10), @tr("{}m", 30)] : Chip {
+                                            text: label;
+                                            controlled: true;
+                                            checked: c.custom-lead ? c.leads[j] : root.global-lead-on[j];
+                                            toggled(v) => { root.lead-toggled(i, j, v); }
+                                        }
+                                        Rectangle { horizontal-stretch: 1; }
+                                    }
                                 }
-                                Rectangle { horizontal-stretch: 1; }
-                                if c.custom-lead : GhostButton { text: @tr("Use global times"); clicked => { root.lead-reset(i); } }
+                                Text { text: @tr("Changes are saved as you make them."); color: Theme.text-muted; font-size: 12px; }
                             }
                         }
                     }
