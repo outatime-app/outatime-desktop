@@ -619,6 +619,7 @@ component CalendarsPage inherits VerticalLayout {
     property <[color]> palette: [#4f6bed, #0ea5e9, #14b8a6, #22c55e, #84cc16, #f59e0b, #f97316, #ef4444, #ec4899, #a855f7, #64748b, #a16207];
     callback toggled(int, bool);
     callback ics-url-edited(string);
+    callback open-link(string);
     callback add();
     callback add-ics(string, string);
     callback cancel-login();
@@ -666,6 +667,33 @@ component CalendarsPage inherits VerticalLayout {
                 font-size: 12px;
                 wrap: word-wrap;
             }
+            // What an ICS address cannot do, said before the user relies on it.
+            Rectangle {
+                background: Theme.surface-2;
+                border-radius: 6px;
+                preferred-height: note-lay.preferred-height;
+                note-lay := VerticalLayout {
+                    padding: 10px;
+                    spacing: 4px;
+                    Text { text: @tr("Good to know"); color: Theme.text; font-size: 12px; font-weight: 600; }
+                    Text {
+                        text: @tr("Calendar services refresh these addresses slowly, sometimes only every few hours, so a new or moved event can reach OUTATIME late. The address does not say how you replied, so declined events are not skipped. Each calendar needs its own address. Signing in to the account (where available) is faster and complete.");
+                        color: Theme.text-dim;
+                        font-size: 12px;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+            Text { text: @tr("Where do I find the address? Official guides:"); color: Theme.text-muted; font-size: 12px; wrap: word-wrap; }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                GhostButton { text: "Google"; clicked => { root.open-link("https://support.google.com/calendar/answer/37648"); } }
+                GhostButton { text: "Outlook"; clicked => { root.open-link("https://support.microsoft.com/en-us/outlook/share-your-calendar-in-outlook-on-the-web"); } }
+                GhostButton { text: "iCloud"; clicked => { root.open-link("https://support.apple.com/guide/icloud/share-a-calendar-mm6b1a9479/icloud"); } }
+                GhostButton { text: "Proton"; clicked => { root.open-link("https://proton.me/support/share-calendar-via-link"); } }
+                GhostButton { text: "Fastmail"; clicked => { root.open-link("https://www.fastmail.help/hc/en-us/articles/1500000279861-Public-calendars"); } }
+            }
             TextBox {
                 value <=> root.ics-url;
                 placeholder: @tr("Calendar address");
@@ -674,7 +702,7 @@ component CalendarsPage inherits VerticalLayout {
             }
             TextBox {
                 value <=> root.ics-name;
-                placeholder: @tr("Name (filled in from the calendar)");
+                placeholder: @tr("Name");
                 edited => { root.name-touched = true; }
                 accepted => { root.add-ics(root.ics-url, root.ics-name); }
             }
@@ -2098,6 +2126,7 @@ export component SettingsWindow inherits Window {
                     ics-url <=> root.ics-url;
                     ics-name <=> root.ics-name;
                     ics-url-edited(u) => { root.ics-url-edited(u); }
+                    open-link(u) => { root.open-link(u); }
                     add => { root.add-account(); }
                     add-ics(url, name) => { root.add-ics(url, name); }
                     cancel-login => { root.cancel-login(); }

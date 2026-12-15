@@ -985,7 +985,7 @@ export component AddMenuButton inherits Rectangle {
                     }
                     ics-item := TouchArea {
                         mouse-cursor: pointer;
-                        clicked => { root.ics(); }
+                        clicked => { menu.close(); root.ics(); }
                     }
                 }
                 Rectangle {
@@ -1000,7 +1000,7 @@ export component AddMenuButton inherits Rectangle {
                     }
                     item := TouchArea {
                         mouse-cursor: pointer;
-                        clicked => { root.google(); }
+                        clicked => { menu.close(); root.google(); }
                     }
                 }
             }

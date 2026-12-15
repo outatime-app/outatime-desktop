@@ -87,6 +87,8 @@ pub fn run(cli: &Cli) {
     if cli.tag.contains("tall") {
         settings.window().set_size(slint::LogicalSize::new(880.0, if cli.tag.contains("xtall") { 2600.0 } else { 1000.0 }));
     }
+    // Tag "icsform" opens the form for adding an ICS calendar.
+    settings.set_ics_open(cli.tag.contains("icsform"));
     // Tag "noaccounts" shows the empty Accounts page.
     if cli.tag.contains("noaccounts") {
         settings.set_accounts(slint::ModelRc::new(slint::VecModel::default()));

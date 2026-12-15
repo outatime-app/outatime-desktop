@@ -828,8 +828,8 @@ msgstr "Sí, quitar"
 msgid "The name needs at least 3 characters."
 msgstr "El nombre debe tener al menos 3 caracteres."
 
-msgid "Name (filled in from the calendar)"
-msgstr "Nombre (tomado del calendario)"
+msgid "Name"
+msgstr "Nombre"
 
 msgid "Next: {}"
 msgstr "Siguiente: {}"
@@ -1006,3 +1006,12 @@ msgstr "Los cambios se guardan al instante."
 
 msgid "Apply"
 msgstr "Aplicar"
+
+msgid "Good to know"
+msgstr "Conviene saber"
+
+msgid "Calendar services refresh these addresses slowly, sometimes only every few hours, so a new or moved event can reach OUTATIME late. The address does not say how you replied, so declined events are not skipped. Each calendar needs its own address. Signing in to the account (where available) is faster and complete."
+msgstr "Los servicios de calendario actualizan estas direcciones despacio, a veces solo cada pocas horas, así que un evento nuevo o movido puede llegar tarde a OUTATIME. La dirección no indica cómo has respondido, por lo que los eventos rechazados no se omiten. Cada calendario necesita su propia dirección. Iniciar sesión en la cuenta (cuando esté disponible) es más rápido y completo."
+
+msgid "Where do I find the address? Official guides:"
+msgstr "¿Dónde encuentro la dirección? Guías oficiales:"
