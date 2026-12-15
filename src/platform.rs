@@ -33,12 +33,23 @@ fn just_hidden_by_focus_loss() -> bool {
     last != 0 && now_ms().saturating_sub(last) < Duration::from_millis(500).as_millis() as u64
 }
 
+/// Bring the window to the front and give it the focus. Works when it is hidden, minimized or
+/// behind other windows: `show` alone does nothing for a window that is already visible.
 pub fn show_and_focus(window: &slint::Window) {
     if let Err(err) = window.show() {
         tracing::error!("cannot show window: {err}");
         return;
     }
-    window.with_winit_window(|w| w.focus_window());
+    window.with_winit_window(|w| {
+        if w.is_minimized() == Some(true) {
+            w.set_minimized(false);
+        }
+        // Windows may refuse to move a window to the front for a process that is not in the
+        // foreground; a short stay on top raises it anyway. `focus_window` then takes the focus.
+        w.set_window_level(WindowLevel::AlwaysOnTop);
+        w.set_window_level(WindowLevel::Normal);
+        w.focus_window();
+    });
 }
 
 /// Always on top, no taskbar button, hides when it loses focus.
