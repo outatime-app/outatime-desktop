@@ -952,10 +952,14 @@ export component AddMenuButton inherits Rectangle {
         mouse-cursor: pointer;
         clicked => { menu.show(); }
     }
+    // The menu is as wide as its longest label (translations differ), never narrower than 220px.
+    property <length> menu-width: max(220px, max(measure-ics.preferred-width, measure-google.preferred-width) + 78px);
+    measure-ics := Text { text: root.ics-label; font-size: 14px; visible: false; }
+    measure-google := Text { text: root.google-label; font-size: 14px; visible: false; }
     menu := PopupWindow {
-        x: root.width - 220px;
+        x: root.width - root.menu-width;
         y: root.height + 6px;
-        width: 220px;
+        width: root.menu-width;
         close-policy: close-on-click-outside;
         Rectangle {
             background: Theme.bg;
