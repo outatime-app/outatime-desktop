@@ -543,14 +543,16 @@ component ColorPicker inherits VerticalLayout {
             width: 32px;
             height: 32px;
             border-radius: 16px;
-            background: ok-ta.has-hover ? Theme.accent.brighter(0.15) : Theme.accent;
+            background: ok-ta.has-hover ? Theme.surface-2 : transparent;
+            border-width: 1px;
+            border-color: Theme.border-strong;
             accessible-role: button;
             accessible-label: @tr("Apply");
             ButtonIcon {
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2;
                 name: "check";
-                tone: Theme.on-accent;
+                tone: Theme.text;
             }
             ok-ta := TouchArea { mouse-cursor: pointer; clicked => { root.confirmed(root.shown); } }
         }

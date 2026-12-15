@@ -36,7 +36,7 @@ gives you a big **Join** button. Then it gets out of the way and lives in the tr
 - **Snooze, Postpone, Close, Dismiss** right from the popup, with global keyboard shortcuts you set by pressing the keys.
 - **Live tray icon** showing the time left to your next event (`2h`, `45m`, `<1m`).
 - **Day popover** on a click on the tray icon (or a shortcut): next event, the rest of the day, a month picker to jump to other days.
-- **Google Calendar** (multiple accounts) and **ICS calendars** by web address (iCloud, Outlook, Fastmail, Nextcloud and others), one expandable card per account with its calendars, colors and reminders, and a one-click **Sync now**.
+- **Google Calendar** (multiple accounts) and **ICS calendars** by web address (iCloud, Outlook, Fastmail, Nextcloud and others), one expandable card per account, an Edit button per calendar for its color (palette, hex or a color picker) and its own reminder times, and a one-click **Sync now**.
 - **Quiet hours and mute**: silent days, a nightly mute window, a quick "mute 1 h" from the tray menu.
 - **Privacy mode** to hide event titles while you share your screen.
 - **Filters**: only events with a meeting link, skip all-day, skip declined.
