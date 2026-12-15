@@ -113,43 +113,70 @@ pub fn show(s: &SettingsWindow, c: &Config) {
     show_quiet(s, c);
 }
 
-/// Alerts and quiet settings back to their defaults.
-pub fn reset_alerts(c: &mut Config) {
-    let d = Config::default();
-    c.lead_minutes = d.lead_minutes;
-    c.final_alert_secs = d.final_alert_secs;
-    c.snooze_minutes = d.snooze_minutes;
-    c.alert_screen = d.alert_screen;
-    c.alert_monitor = d.alert_monitor;
-    c.alert_position = d.alert_position;
-    c.alert_size = d.alert_size;
-    c.postpone_mins = d.postpone_mins;
-    c.sound = d.sound;
-    c.volume = d.volume;
-    c.fade_in = d.fade_in;
-    c.louder = d.louder;
-    c.louder_step = d.louder_step;
-    c.final_same = d.final_same;
-    c.final_volume = d.final_volume;
-    c.final_fade_in = d.final_fade_in;
-    c.final_louder = d.final_louder;
-    c.final_louder_step = d.final_louder_step;
-    c.only_with_link = d.only_with_link;
-    c.skip_all_day = d.skip_all_day;
-    c.skip_declined = d.skip_declined;
-    c.hold_in_fullscreen = d.hold_in_fullscreen;
-    c.alert_join_key = d.alert_join_key;
-    c.alert_snooze_key = d.alert_snooze_key;
-    c.alert_close_key = d.alert_close_key;
-    c.popover_key = d.popover_key;
+/// The sections of the Alerts page, in the order the window numbers them.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Section {
+    Timing,
+    Where,
+    Sound,
+    Events,
+    Shortcuts,
+    Quiet,
 }
 
-pub fn reset_quiet(c: &mut Config) {
+impl Section {
+    pub fn from_index(i: i32) -> Option<Section> {
+        [Section::Timing, Section::Where, Section::Sound, Section::Events, Section::Shortcuts, Section::Quiet].get(usize::try_from(i).ok()?).copied()
+    }
+}
+
+/// One section of the Alerts page back to its defaults; the others are left as they are.
+pub fn reset_section(c: &mut Config, section: Section) {
     let d = Config::default();
-    c.quiet_enabled = d.quiet_enabled;
-    c.quiet_from = d.quiet_from;
-    c.quiet_to = d.quiet_to;
-    c.quiet_days = d.quiet_days;
+    match section {
+        Section::Timing => {
+            c.lead_minutes = d.lead_minutes;
+            c.final_alert_secs = d.final_alert_secs;
+            c.snooze_minutes = d.snooze_minutes;
+            c.postpone_mins = d.postpone_mins;
+        }
+        Section::Where => {
+            c.alert_screen = d.alert_screen;
+            c.alert_monitor = d.alert_monitor;
+            c.alert_position = d.alert_position;
+            c.alert_size = d.alert_size;
+        }
+        Section::Sound => {
+            c.sound = d.sound;
+            c.volume = d.volume;
+            c.fade_in = d.fade_in;
+            c.louder = d.louder;
+            c.louder_step = d.louder_step;
+            c.final_same = d.final_same;
+            c.final_volume = d.final_volume;
+            c.final_fade_in = d.final_fade_in;
+            c.final_louder = d.final_louder;
+            c.final_louder_step = d.final_louder_step;
+        }
+        Section::Events => {
+            c.only_with_link = d.only_with_link;
+            c.skip_all_day = d.skip_all_day;
+            c.skip_declined = d.skip_declined;
+            c.hold_in_fullscreen = d.hold_in_fullscreen;
+        }
+        Section::Shortcuts => {
+            c.alert_join_key = d.alert_join_key;
+            c.alert_snooze_key = d.alert_snooze_key;
+            c.alert_close_key = d.alert_close_key;
+            c.popover_key = d.popover_key;
+        }
+        Section::Quiet => {
+            c.quiet_enabled = d.quiet_enabled;
+            c.quiet_from = d.quiet_from;
+            c.quiet_to = d.quiet_to;
+            c.quiet_days = d.quiet_days;
+        }
+    }
 }
 
 /// Fills the search results of the sidebar for `query`.
@@ -265,12 +292,12 @@ pub fn attach(s: &SettingsWindow, config: Rc<RefCell<Config>>) {
     }
     {
         let (weak, config, monitors) = (s.as_weak(), config.clone(), monitors);
-        s.on_restore_alerts(move || {
-            let Some(s) = weak.upgrade() else { return };
+        s.on_restore_alerts_section(move |i| {
+            let (Some(s), Some(section)) = (weak.upgrade(), Section::from_index(i)) else { return };
             let mut c = config.borrow_mut();
-            reset_alerts(&mut c);
+            reset_section(&mut c, section);
             c.save();
-            show_alerts(&s, &c);
+            show(&s, &c);
             show_monitors(&s, &c, &monitors.borrow());
         });
     }
@@ -296,16 +323,6 @@ pub fn attach(s: &SettingsWindow, config: Rc<RefCell<Config>>) {
             }
             let mut c = config.borrow_mut();
             set_member(&mut c.quiet_days, i as u8, on, false);
-            c.save();
-            show_quiet(&s, &c);
-        });
-    }
-    {
-        let (weak, config) = (s.as_weak(), config);
-        s.on_restore_quiet(move || {
-            let Some(s) = weak.upgrade() else { return };
-            let mut c = config.borrow_mut();
-            reset_quiet(&mut c);
             c.save();
             show_quiet(&s, &c);
         });
@@ -385,13 +402,23 @@ mod tests {
     fn restore_touches_only_its_own_section() {
         let mut c = Config { lead_minutes: vec![30], final_alert_secs: 0, snooze_minutes: 10, quiet_enabled: false, quiet_from: "22:00".into(), quiet_days: vec![5, 6], tray_countdown: false, ..Config::default() };
         c.alert_screen = AlertScreen::All;
-        reset_alerts(&mut c);
+        reset_section(&mut c, Section::Where);
         assert_eq!(c.alert_screen, AlertScreen::Primary);
+        assert_eq!((c.lead_minutes.clone(), c.final_alert_secs, c.snooze_minutes), (vec![30], 0, 10), "timing untouched by the Where restore");
+        reset_section(&mut c, Section::Timing);
         let d = Config::default();
         assert_eq!((c.lead_minutes.clone(), c.final_alert_secs, c.snooze_minutes), (d.lead_minutes.clone(), d.final_alert_secs, d.snooze_minutes));
-        assert!(!c.quiet_enabled, "quiet settings untouched by the alerts restore");
-        reset_quiet(&mut c);
+        assert!(!c.quiet_enabled, "quiet settings untouched by the timing restore");
+        reset_section(&mut c, Section::Quiet);
         assert_eq!((c.quiet_enabled, c.quiet_from.as_str(), c.quiet_days.len()), (true, "19:00", 2));
         assert!(!c.tray_countdown, "general settings untouched");
+    }
+
+    #[test]
+    fn sections_are_numbered_as_the_window_does() {
+        assert_eq!(Section::from_index(0), Some(Section::Timing));
+        assert_eq!(Section::from_index(5), Some(Section::Quiet));
+        assert_eq!(Section::from_index(6), None);
+        assert_eq!(Section::from_index(-1), None);
     }
 }

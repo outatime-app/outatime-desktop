@@ -159,6 +159,9 @@ component SearchBox inherits Rectangle {
 component SectionTitle inherits HorizontalLayout {
     in property <string> glyph;
     in property <string> text;
+    // A section that has defaults of its own shows a small "Restore defaults" at its right.
+    in property <bool> restorable: false;
+    callback restore();
     spacing: 10px;
     padding-top: 6px;
     padding-bottom: 2px;
@@ -185,6 +188,25 @@ component SectionTitle inherits HorizontalLayout {
         font-weight: 600;
         vertical-alignment: center;
         horizontal-stretch: 1;
+    }
+    if root.restorable : Rectangle {
+        preferred-width: reset-text.preferred-width + 20px;
+        height: 28px;
+        border-radius: 6px;
+        background: reset-ta.has-hover ? Theme.surface-2 : transparent;
+        reset-text := Text {
+            width: parent.width;
+            height: parent.height;
+            text: @tr("Restore defaults");
+            color: reset-ta.has-hover ? Theme.text : Theme.text-muted;
+            font-size: 12px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        reset-ta := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.restore(); }
+        }
     }
 }
 
@@ -945,7 +967,8 @@ component AlertsPage inherits VerticalLayout {
         root.monitors-requested();
         root.shortcuts-requested();
     }
-    callback restore();
+    // Put the defaults of one section back (the number of the section on this page).
+    callback restore-section(int);
     // Quiet hours: when popups and sounds stay away.
     in-out property <bool> quiet-enabled;
     in-out property <int> quiet-from;
@@ -960,7 +983,7 @@ component AlertsPage inherits VerticalLayout {
     }
     VerticalLayout {
       spacing: 10px;
-      SectionTitle { glyph: "\u{E121}"; text: @tr("Timing"); }
+      SectionTitle { glyph: "\u{E121}"; text: @tr("Timing"); restorable: true; restore => { root.restore-section(0); } }
       Card {
         SettingRow {
             label: @tr("Remind me before");
@@ -1013,7 +1036,7 @@ component AlertsPage inherits VerticalLayout {
     }
     VerticalLayout {
       spacing: 10px;
-      SectionTitle { glyph: "\u{E7F4}"; text: @tr("Where it appears"); }
+      SectionTitle { glyph: "\u{E7F4}"; text: @tr("Where it appears"); restorable: true; restore => { root.restore-section(1); } }
       Card {
         SettingRow {
             label: @tr("Show alert on");
@@ -1067,7 +1090,7 @@ component AlertsPage inherits VerticalLayout {
     }
     VerticalLayout {
       spacing: 10px;
-      SectionTitle { glyph: "\u{E767}"; text: @tr("Sound"); }
+      SectionTitle { glyph: "\u{E767}"; text: @tr("Sound"); restorable: true; restore => { root.restore-section(2); } }
       Card {
         StackedRow {
             label: @tr("Sound");
@@ -1109,7 +1132,7 @@ component AlertsPage inherits VerticalLayout {
     }
     VerticalLayout {
       spacing: 10px;
-      SectionTitle { glyph: "\u{E71C}"; text: @tr("Which events"); }
+      SectionTitle { glyph: "\u{E71C}"; text: @tr("Which events"); restorable: true; restore => { root.restore-section(3); } }
       Card {
         SettingRow {
             label: @tr("Only events with a meeting link");
@@ -1148,7 +1171,7 @@ component AlertsPage inherits VerticalLayout {
     }
     VerticalLayout {
       spacing: 10px;
-      SectionTitle { glyph: "\u{E765}"; text: @tr("Shortcuts"); }
+      SectionTitle { glyph: "\u{E765}"; text: @tr("Shortcuts"); restorable: true; restore => { root.restore-section(4); } }
       Card {
         VerticalLayout {
             padding-top: 12px;
@@ -1191,7 +1214,7 @@ component AlertsPage inherits VerticalLayout {
     }
     VerticalLayout {
       spacing: 10px;
-      SectionTitle { glyph: "\u{E708}"; text: @tr("Quiet hours"); }
+      SectionTitle { glyph: "\u{E708}"; text: @tr("Quiet hours"); restorable: true; restore => { root.restore-section(5); } }
       Card {
         SettingRow {
             label: @tr("Mute overnight");
@@ -1246,10 +1269,6 @@ component AlertsPage inherits VerticalLayout {
             }
         }
       }
-    }
-    HorizontalLayout {
-        GhostButton { text: @tr("Restore defaults"); clicked => { root.restore(); } }
-        Rectangle { horizontal-stretch: 1; }
     }
     Rectangle { vertical-stretch: 1; }
 }
@@ -1405,7 +1424,8 @@ component GeneralPage inherits VerticalLayout {
     in-out property <bool> graphics-restart;
     callback graphics-changed(bool);
     callback restart-app();
-    callback restore();
+    // Put the defaults of one section back (the number of the section on this page).
+    callback restore-section(int);
     spacing: 20px;
     PageTitle {
         title: @tr("General");
@@ -1413,7 +1433,7 @@ component GeneralPage inherits VerticalLayout {
     }
     VerticalLayout {
       spacing: 10px;
-      SectionTitle { glyph: "\u{E771}"; text: @tr("Appearance and startup"); }
+      SectionTitle { glyph: "\u{E771}"; text: @tr("Appearance and startup"); restorable: true; restore => { root.restore-section(0); } }
       Card {
         SettingRow {
             label: @tr("Theme");
@@ -1488,7 +1508,7 @@ component GeneralPage inherits VerticalLayout {
     }
     VerticalLayout {
       spacing: 10px;
-      SectionTitle { glyph: "\u{E713}"; text: @tr("Advanced"); }
+      SectionTitle { glyph: "\u{E713}"; text: @tr("Advanced"); restorable: true; restore => { root.restore-section(1); } }
       Card {
         SettingRow {
             label: @tr("Low-memory graphics");
@@ -1509,10 +1529,6 @@ component GeneralPage inherits VerticalLayout {
             }
         }
       }
-    }
-    HorizontalLayout {
-        GhostButton { text: @tr("Restore defaults"); clicked => { root.restore(); } }
-        Rectangle { horizontal-stretch: 1; }
     }
     Rectangle { vertical-stretch: 1; }
 }
@@ -1721,7 +1737,7 @@ export component SettingsWindow inherits Window {
     callback shortcut-reset(int);
     callback shortcuts-requested();
     callback alerts-changed();
-    callback restore-alerts();
+    callback restore-alerts-section(int);
     callback test-alert();
     in-out property <bool> quiet-enabled: true;
     in-out property <int> quiet-from: 19 * 60;
@@ -1729,8 +1745,7 @@ export component SettingsWindow inherits Window {
     in-out property <[bool]> quiet-days;
     callback quiet-changed();
     callback quiet-day-toggled(int, bool);
-    callback restore-quiet();
-    callback restore-general();
+    callback restore-general-section(int);
     in-out property <bool> privacy-mode;
     in-out property <bool> reduce-motion;
     in-out property <bool> start-with-windows;
@@ -1908,7 +1923,7 @@ export component SettingsWindow inherits Window {
                     quiet-days <=> root.quiet-days;
                     quiet-changed => { root.quiet-changed(); root.saved-shown = true; }
                     quiet-day-toggled(i, v) => { root.quiet-day-toggled(i, v); root.saved-shown = true; }
-                    restore => { root.restore-alerts(); root.restore-quiet(); root.shortcuts-requested(); }
+                    restore-section(i) => { root.restore-alerts-section(i); if (i == 4) { root.shortcuts-requested(); } root.saved-shown = true; }
                 }
                 if root.page == 2 : GeneralPage {
                     start-with-windows <=> root.start-with-windows;
@@ -1925,7 +1940,7 @@ export component SettingsWindow inherits Window {
                     restart-app => { root.restart-app(); }
                     theme-changed(i) => { root.theme-changed(i); root.saved-shown = true; }
                     changed => { root.general-changed(); root.saved-shown = true; }
-                    restore => { root.restore-general(); }
+                    restore-section(i) => { root.restore-general-section(i); root.saved-shown = true; }
                 }
                 if root.page == 3 : InfoPage {
                     auto-update <=> root.auto-update;
