@@ -91,6 +91,7 @@ pub fn run(cli: &Cli) -> Exit {
     settings.set_support_reminders(config.support_reminders);
     settings.set_sync_notice(config.sync_error_notice);
     settings.on_open_support(|| links::open(support::URL));
+    settings.on_open_link(|url| links::open(&url));
     settings.set_graphics_software(renderer::is_software());
     {
         let weak = settings.as_weak();
@@ -180,19 +181,26 @@ pub fn run(cli: &Cli) -> Exit {
     prefs::attach(&settings, config.clone());
     {
         let weak = settings.as_weak();
-        settings.on_restore_general(move || {
+        // Section 0: appearance and startup (the language stays as chosen); 1: advanced.
+        settings.on_restore_general_section(move |section| {
             let Some(s) = weak.upgrade() else { return };
             let d = Config::default();
-            s.set_start_with_windows(d.start_with_windows);
-            s.set_tray_countdown(d.tray_countdown);
-            s.set_privacy_mode(d.privacy_mode);
-            s.set_reduce_motion(d.reduce_motion);
-            s.set_auto_update(d.check_updates);
-            s.set_support_reminders(d.support_reminders);
-            s.set_sync_notice(d.sync_error_notice);
-            s.invoke_language_changed(i18n::index_of(&d.language));
-            s.invoke_theme_changed(d.appearance.to_mode());
-            s.invoke_general_changed();
+            match section {
+                0 => {
+                    s.set_start_with_windows(d.start_with_windows);
+                    s.set_tray_countdown(d.tray_countdown);
+                    s.set_privacy_mode(d.privacy_mode);
+                    s.set_reduce_motion(d.reduce_motion);
+                    s.set_sync_notice(d.sync_error_notice);
+                    s.invoke_theme_changed(d.appearance.to_mode());
+                    s.invoke_general_changed();
+                }
+                1 => {
+                    s.set_graphics_software(false);
+                    s.invoke_graphics_changed(false);
+                }
+                _ => {}
+            }
         });
     }
 
