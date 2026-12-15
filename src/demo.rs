@@ -161,6 +161,7 @@ pub fn calendars() -> Vec<CalendarItem> {
         name: name.into(),
         account: account.into(),
         tone: pal(tone),
+        hex: "".into(),
         enabled,
         lead: lead.into(),
         custom_lead: !lead.is_empty() && lead != "off",

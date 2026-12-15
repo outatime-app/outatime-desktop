@@ -54,6 +54,8 @@ export struct CalendarItem {
     name: string,
     account: string,
     tone: color,
+    // The color as #rrggbb, for the hex box.
+    hex: string,
     enabled: bool,
     lead: string,
     // The calendar has its own reminder times (`leads`, one flag per choice); otherwise the global ones apply.

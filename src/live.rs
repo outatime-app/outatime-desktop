@@ -383,6 +383,7 @@ pub fn refresh_settings(settings: &SettingsWindow, store: &Mutex<Store>) {
             name: c.name.clone().into(),
             account: c.account_email.clone().into(),
             tone: color_from_hex(c.color()),
+            hex: c.color().into(),
             enabled: c.enabled,
             lead: match &c.lead_minutes {
                 None => "".into(),
