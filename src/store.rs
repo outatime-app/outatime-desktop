@@ -383,7 +383,7 @@ impl Store {
              WHERE c.enabled = 1 AND e.status != 'cancelled' /* model::EVENT_CANCELLED */ AND e.start_ts < ?2 AND e.end_ts > ?1",
         )?;
         let rows = st.query_map(params![from, to], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
-        Ok(rows.collect::<rusqlite::Result<_>>()?)
+        rows.collect::<rusqlite::Result<_>>()
     }
 
     /// Events of enabled calendars overlapping [from, to), earliest first.
