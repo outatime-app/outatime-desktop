@@ -1006,3 +1006,12 @@ msgstr "Änderungen werden sofort gespeichert."
 
 msgid "Apply"
 msgstr "Übernehmen"
+
+msgid "Good to know"
+msgstr "Gut zu wissen"
+
+msgid "Calendar services refresh these addresses slowly, sometimes only every few hours, so a new or moved event can reach OUTATIME late. The address does not say how you replied, so declined events are not skipped. Each calendar needs its own address. Signing in to the account (where available) is faster and complete."
+msgstr "Kalenderdienste aktualisieren diese Adressen nur langsam, manchmal nur alle paar Stunden, sodass ein neuer oder verschobener Termin verspätet bei OUTATIME ankommen kann. Die Adresse enthält nicht, wie du geantwortet hast, abgelehnte Termine werden daher nicht übersprungen. Jeder Kalender braucht seine eigene Adresse. Die Anmeldung beim Konto (wo verfügbar) ist schneller und vollständig."
+
+msgid "Where do I find the address? Official guides:"
+msgstr "Wo finde ich die Adresse? Offizielle Anleitungen:"
