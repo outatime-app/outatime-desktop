@@ -883,10 +883,6 @@ component CalendarsPage inherits VerticalLayout {
                             // Icon only; the label shows while the mouse is on it (the tooltip).
                             HorizontalLayout {
                                 spacing: 6px;
-                                if edit-ta.has-hover : VerticalLayout {
-                                    alignment: center;
-                                    Text { text: root.open-row == i ? @tr("Done") : @tr("Edit"); color: Theme.text-muted; font-size: 12px; }
-                                }
                                 VerticalLayout {
                                     alignment: center;
                                     Rectangle {
@@ -896,6 +892,14 @@ component CalendarsPage inherits VerticalLayout {
                                         background: edit-ta.has-hover || root.open-row == i ? Theme.surface-2 : transparent;
                                         accessible-role: button;
                                         accessible-label: root.open-row == i ? @tr("Done") : @tr("Edit");
+                                        // Drawn to the left of the button without taking room in the row.
+                                        if edit-ta.has-hover : Text {
+                                            x: -self.width - 8px;
+                                            y: (parent.height - self.height) / 2;
+                                            text: root.open-row == i ? @tr("Done") : @tr("Edit");
+                                            color: Theme.text-muted;
+                                            font-size: 12px;
+                                        }
                                         ButtonIcon {
                                             x: (parent.width - self.width) / 2;
                                             y: (parent.height - self.height) / 2;
