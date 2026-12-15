@@ -828,8 +828,8 @@ msgstr "Ja, entfernen"
 msgid "The name needs at least 3 characters."
 msgstr "Der Name muss mindestens 3 Zeichen lang sein."
 
-msgid "Name (filled in from the calendar)"
-msgstr "Name (aus dem Kalender übernommen)"
+msgid "Name"
+msgstr "Name"
 
 msgid "Next: {}"
 msgstr "Nächster: {}"

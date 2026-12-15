@@ -702,7 +702,7 @@ component CalendarsPage inherits VerticalLayout {
             }
             TextBox {
                 value <=> root.ics-name;
-                placeholder: @tr("Name (filled in from the calendar)");
+                placeholder: @tr("Name");
                 edited => { root.name-touched = true; }
                 accepted => { root.add-ics(root.ics-url, root.ics-name); }
             }

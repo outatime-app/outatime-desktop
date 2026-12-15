@@ -828,8 +828,8 @@ msgstr "Sí, quitar"
 msgid "The name needs at least 3 characters."
 msgstr "El nombre debe tener al menos 3 caracteres."
 
-msgid "Name (filled in from the calendar)"
-msgstr "Nombre (tomado del calendario)"
+msgid "Name"
+msgstr "Nombre"
 
 msgid "Next: {}"
 msgstr "Siguiente: {}"
