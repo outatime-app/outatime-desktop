@@ -64,8 +64,8 @@ fn postpone_choices(c: &Config) -> Vec<i32> {
     v
 }
 
-/// An ignored alert repeats its sound this often, this many times.
-const SOUND_REPEAT_EVERY: Duration = Duration::from_secs(10);
+/// An ignored alert repeats its sound this long after the previous one ended, this many times.
+const SOUND_REPEAT_PAUSE: Duration = Duration::from_secs(1);
 const SOUND_REPEATS: u8 = 6;
 
 /// How far ahead to look for events that may be due. Calendars may have longer lead times than
@@ -106,8 +106,8 @@ fn next_in_queue(queue: &mut VecDeque<StoredEvent>, now: i64, dismissed: impl Fn
 }
 
 /// An alert nobody reacted to plays its sound again, up to `repeats_left` more times.
-fn sound_repeat_due(repeats_left: u8, on_screen: bool, since_last_sound: Option<Duration>) -> bool {
-    repeats_left > 0 && on_screen && since_last_sound.is_some_and(|t| t >= SOUND_REPEAT_EVERY)
+fn sound_repeat_due(repeats_left: u8, on_screen: bool, since_sound_ended: Option<Duration>) -> bool {
+    repeats_left > 0 && on_screen && since_sound_ended.is_some_and(|t| t >= SOUND_REPEAT_PAUSE)
 }
 
 pub struct Alerts {
@@ -129,7 +129,7 @@ pub struct Alerts {
     privacy: Cell<bool>,
     retry: Timer,
     /// When the alert sound last played, and how many repeats are left while nobody reacts.
-    last_sound: Cell<Option<std::time::Instant>>,
+    sound_ends: Cell<Option<std::time::Instant>>,
     repeats_left: Cell<u8>,
     /// When the alert on screen first played its sound, and whether it is the final alert.
     alert_started: Cell<Option<std::time::Instant>>,
@@ -157,7 +157,7 @@ impl Alerts {
             needs_placement: Cell::new(false),
             privacy: Cell::new(false),
             retry: Timer::default(),
-            last_sound: Cell::new(None),
+            sound_ends: Cell::new(None),
             repeats_left: Cell::new(0),
             alert_started: Cell::new(None),
             final_alert: Cell::new(false),
@@ -283,14 +283,14 @@ impl Alerts {
                 c.save();
             }
             let is_final = fire.trigger == scheduler::Trigger::Final;
-            {
+            let length = {
                 let c = self.config.borrow();
                 let loud = c.loudness(is_final);
-                crate::sound::play(c.sound, loud.percent, loud.fade_in);
-            }
+                crate::sound::play(c.sound, loud.percent, loud.fade_in)
+            };
             self.final_alert.set(is_final);
             self.alert_started.set(Some(std::time::Instant::now()));
-            self.last_sound.set(Some(std::time::Instant::now()));
+            self.sound_ends.set(Some(std::time::Instant::now() + length));
             self.repeats_left.set(SOUND_REPEATS);
             self.present(e, now);
         }
@@ -298,12 +298,12 @@ impl Alerts {
             self.place_again();
         }
         // The sound repeats while the alert stays on screen untouched (any button stops it).
-        if sound_repeat_due(self.repeats_left.get(), self.current.borrow().is_some(), self.last_sound.get().map(|t| t.elapsed())) {
+        if sound_repeat_due(self.repeats_left.get(), self.current.borrow().is_some(), self.sound_ends.get().map(|t| std::time::Instant::now().saturating_duration_since(t))) {
             self.repeats_left.set(self.repeats_left.get() - 1);
-            self.last_sound.set(Some(std::time::Instant::now()));
             let ignored = self.alert_started.get().map_or(0, |t| t.elapsed().as_secs());
             let c = self.config.borrow();
-            crate::sound::play(c.sound, c.loudness(self.final_alert.get()).repeat_percent(ignored), false);
+            let length = crate::sound::play(c.sound, c.loudness(self.final_alert.get()).repeat_percent(ignored), false);
+            self.sound_ends.set(Some(std::time::Instant::now() + length));
         }
         // Keep the countdown honest after sleep, and drop an alert once its event is over.
         let ended = self.current.borrow().as_ref().is_some_and(|e| e.event.end <= now);
@@ -333,14 +333,14 @@ impl Alerts {
         }
         // Behaves like a real reminder, fade in, repeats and louder repeats included, so the
         // volume settings can be tried by leaving the sample alone for a while.
-        {
+        let length = {
             let c = self.config.borrow();
             let loud = c.loudness(false);
-            crate::sound::play(c.sound, loud.percent, loud.fade_in);
-        }
+            crate::sound::play(c.sound, loud.percent, loud.fade_in)
+        };
         self.final_alert.set(false);
         self.alert_started.set(Some(std::time::Instant::now()));
-        self.last_sound.set(Some(std::time::Instant::now()));
+        self.sound_ends.set(Some(std::time::Instant::now() + length));
         self.repeats_left.set(SOUND_REPEATS);
         self.present(e, now);
     }
@@ -717,11 +717,11 @@ mod tests {
 
     #[test]
     fn the_sound_repeats_only_for_an_untouched_alert_on_screen() {
-        let ten = Some(SOUND_REPEAT_EVERY);
-        assert!(sound_repeat_due(3, true, ten));
-        assert!(!sound_repeat_due(0, true, ten), "no repeats left");
-        assert!(!sound_repeat_due(3, false, ten), "nothing on screen");
-        assert!(!sound_repeat_due(3, true, Some(Duration::from_secs(3))), "too soon");
+        let due = Some(SOUND_REPEAT_PAUSE);
+        assert!(sound_repeat_due(3, true, due));
+        assert!(!sound_repeat_due(0, true, due), "no repeats left");
+        assert!(!sound_repeat_due(3, false, due), "nothing on screen");
+        assert!(!sound_repeat_due(3, true, Some(Duration::from_millis(500))), "too soon");
         assert!(!sound_repeat_due(3, true, None), "never played");
     }
 

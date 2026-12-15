@@ -187,12 +187,14 @@ pub fn stop() {
 /// Keeps the buffer of the sound being played: PlaySound reads it while it plays.
 static PLAYING: Mutex<Vec<u8>> = Mutex::new(Vec::new());
 
-pub fn play(kind: Sound, percent: u32, fade_in: bool) {
+/// Starts a sound and says how long it lasts (zero for `Silent`).
+pub fn play(kind: Sound, percent: u32, fade_in: bool) -> std::time::Duration {
     use windows_sys::Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_MEMORY, SND_NODEFAULT};
     let Some(samples) = render(kind, percent, fade_in) else {
         stop();
-        return;
+        return std::time::Duration::ZERO;
     };
+    let length = std::time::Duration::from_secs_f32(samples.len() as f32 / RATE as f32);
     let bytes = wav(&samples);
     let mut playing = PLAYING.lock().unwrap_or_else(|e| e.into_inner());
     // The new sound replaces the old one inside PlaySound; only then is the old buffer freed.
@@ -202,6 +204,7 @@ pub fn play(kind: Sound, percent: u32, fade_in: bool) {
         tracing::warn!("cannot play sound {kind:?}");
     }
     *playing = bytes;
+    length
 }
 
 #[cfg(test)]
