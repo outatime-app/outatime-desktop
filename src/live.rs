@@ -383,10 +383,11 @@ pub fn refresh_settings(settings: &SettingsWindow, store: &Mutex<Store>) {
             name: c.name.clone().into(),
             account: c.account_email.clone().into(),
             tone: color_from_hex(c.color()),
+            hex: c.color().into(),
             enabled: c.enabled,
             lead: match &c.lead_minutes {
                 None => "".into(),
-                Some(l) if l.is_empty() => t!("no reminders").into(),
+                Some(l) if l.is_empty() => t!("none").into(),
                 Some(l) => {
                     let mut l = l.clone();
                     l.sort_unstable_by(|a, b| b.cmp(a));

@@ -979,3 +979,30 @@ msgstr "Quellcode"
 
 msgid "Privacy policy"
 msgstr "Datenschutzerklärung"
+
+msgid "Reminders: as set in Alerts"
+msgstr "Erinnerungen: wie unter Erinnerungen"
+
+msgid "Color"
+msgstr "Farbe"
+
+msgid "Done"
+msgstr "Fertig"
+
+msgid "Pick a color"
+msgstr "Farbe wählen"
+
+msgid "none"
+msgstr "keine"
+
+msgid "Edit"
+msgstr "Bearbeiten"
+
+msgid "Reminders: {}"
+msgstr "Erinnerungen: {}"
+
+msgid "Changes are saved as you make them."
+msgstr "Änderungen werden sofort gespeichert."
+
+msgid "Apply"
+msgstr "Übernehmen"

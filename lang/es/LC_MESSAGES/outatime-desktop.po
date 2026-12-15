@@ -979,3 +979,30 @@ msgstr "Código fuente"
 
 msgid "Privacy policy"
 msgstr "Política de privacidad"
+
+msgid "Reminders: as set in Alerts"
+msgstr "Recordatorios: según Alertas"
+
+msgid "Color"
+msgstr "Color"
+
+msgid "Done"
+msgstr "Listo"
+
+msgid "Pick a color"
+msgstr "Elegir un color"
+
+msgid "none"
+msgstr "ninguno"
+
+msgid "Edit"
+msgstr "Editar"
+
+msgid "Reminders: {}"
+msgstr "Recordatorios: {}"
+
+msgid "Changes are saved as you make them."
+msgstr "Los cambios se guardan al instante."
+
+msgid "Apply"
+msgstr "Aplicar"

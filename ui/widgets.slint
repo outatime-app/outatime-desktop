@@ -54,6 +54,8 @@ export struct CalendarItem {
     name: string,
     account: string,
     tone: color,
+    // The color as #rrggbb, for the hex box.
+    hex: string,
     enabled: bool,
     lead: string,
     // The calendar has its own reminder times (`leads`, one flag per choice); otherwise the global ones apply.
@@ -240,7 +242,7 @@ export component PrimaryButton inherits Rectangle {
     }
 }
 
-// Small line icon for buttons: "snooze", "postpone", "close", "dismiss", "check", "trash".
+// Small line icon for buttons: "snooze", "postpone", "close", "dismiss", "check", "trash", "edit".
 export component ButtonIcon inherits Rectangle {
     in property <string> name;
     in property <color> tone: Theme.text;
@@ -279,6 +281,9 @@ export component ButtonIcon inherits Rectangle {
     if root.name == "trash" : Path { width: parent.width; height: parent.height; viewbox-width: 24; viewbox-height: 24;
         stroke: root.tone; stroke-width: 1.7px * Zoom.factor; stroke-line-cap: round; stroke-line-join: round;
         commands: "M4 7h16 M10 11v6 M14 11v6 M6 7l1 13h10l1-13 M9 7V4h6v3"; }
+    if root.name == "edit" : Path { width: parent.width; height: parent.height; viewbox-width: 24; viewbox-height: 24;
+        stroke: root.tone; stroke-width: 1.7px * Zoom.factor; stroke-line-cap: round; stroke-line-join: round;
+        commands: "M4 20h4l10.5 -10.5a2.1 2.1 0 0 0 -4 -4l-10.5 10.5v4 M13.5 6.5l4 4"; }
 }
 
 export component GhostButton inherits Rectangle {
