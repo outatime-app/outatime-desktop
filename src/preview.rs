@@ -29,7 +29,8 @@ pub fn run(cli: &Cli) {
     let view = cli.view.clone().unwrap_or_else(|| "all".into());
 
     let settings = build_settings();
-    settings.set_open_calendar_row(if cli.tag.contains("picker") { 0 } else { -1 });
+    settings.set_open_calendar_row(if cli.tag.contains("picker") || cli.tag.contains("edit") { 0 } else { -1 });
+    settings.set_open_calendar_picker(if cli.tag.contains("picker") { 0 } else { -1 });
     settings.set_open_account_id(if cli.tag.contains("open") || cli.tag.contains("picker") { 1 } else { -1 });
     crate::demo::fill_settings(&settings);
     crate::prefs::show(&settings, &crate::config::Config::default());

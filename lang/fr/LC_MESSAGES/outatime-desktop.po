@@ -979,3 +979,24 @@ msgstr "Code source"
 
 msgid "Privacy policy"
 msgstr "Politique de confidentialité"
+
+msgid "Reminders: as set in Alerts"
+msgstr "Rappels : comme dans Alertes"
+
+msgid "Color"
+msgstr "Couleur"
+
+msgid "Done"
+msgstr "Terminé"
+
+msgid "Pick a color"
+msgstr "Choisir une couleur"
+
+msgid "none"
+msgstr "aucun"
+
+msgid "Edit"
+msgstr "Modifier"
+
+msgid "Reminders: {}"
+msgstr "Rappels : {}"
