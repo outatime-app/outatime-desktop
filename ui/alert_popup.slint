@@ -93,7 +93,9 @@ export component AlertPopup inherits Window {
     }
     // The buttons sit in two columns of equal width, whatever the language.
     property <length> half: (422px - 8px) / 2 * Zoom.factor;
+    // Without Snooze (the final alert), Postpone takes the whole row.
     property <int> postpone-col: root.can-snooze ? 1 : 0;
+    property <length> postpone-width: root.can-snooze ? root.half : root.half * 2 + 8px * Zoom.factor;
 
     // Milliseconds left of the Dismiss confirmation, drawn as a bar on the button.
     property <int> confirm-left: 4000;
@@ -260,8 +262,9 @@ export component AlertPopup inherits Window {
                 pp := Rectangle {
                     row: 0;
                     col: root.postpone-col;
+                    colspan: root.can-snooze ? 1 : 2;
                     visible: root.can-postpone;
-                    width: root.can-postpone ? root.half : 0px * Zoom.factor;
+                    width: root.can-postpone ? root.postpone-width : 0px * Zoom.factor;
                     btn := GhostButton {
                         icon: "postpone";
                         text: @tr("Postpone");
