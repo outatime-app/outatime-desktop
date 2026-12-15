@@ -696,10 +696,25 @@ component CalendarsPage inherits VerticalLayout {
                             background: sync-ta.has-hover && root.sync-state == 0 ? Theme.surface-2 : transparent;
                             accessible-role: button;
                             accessible-label: @tr("Sync now");
-                            Text {
+                            // Two circular arrows; they turn while a sync runs.
+                            if !(root.sync-id == a.id && (root.sync-state == 2 || root.sync-state == 3)) : Path {
+                                x: (parent.width - 16px) / 2;
+                                y: (parent.height - 16px) / 2;
+                                width: 16px;
+                                height: 16px;
+                                viewbox-width: 24;
+                                viewbox-height: 24;
+                                stroke: root.sync-id == a.id && root.sync-state == 1 ? Theme.accent : Theme.text-dim;
+                                stroke-width: 1.7px;
+                                stroke-line-cap: round;
+                                stroke-line-join: round;
+                                commands: "M20 11a8 8 0 0 0 -14.5 -4 M5.5 3v4h4 M4 13a8 8 0 0 0 14.5 4 M18.5 21v-4h-4";
+                                transform-rotation: root.sync-id == a.id && root.sync-state == 1 ? Math.mod(animation-tick() / 1s, 1) * 360deg : 0deg;
+                            }
+                            if root.sync-id == a.id && (root.sync-state == 2 || root.sync-state == 3) : Text {
                                 width: parent.width;
                                 height: parent.height;
-                                text: root.sync-id == a.id && root.sync-state == 2 ? "\u{E73E}" : root.sync-id == a.id && root.sync-state == 3 ? "\u{E783}" : "\u{E72C}";
+                                text: root.sync-state == 2 ? "\u{E73E}" : "\u{E783}";
                                 font-family: "Segoe MDL2 Assets";
                                 font-size: 14px;
                                 color: root.sync-id == a.id && root.sync-state == 2 ? Theme.success : root.sync-id == a.id && root.sync-state == 3 ? Theme.accent-text : root.sync-id == a.id && root.sync-state == 1 ? Theme.accent : Theme.text-dim;
