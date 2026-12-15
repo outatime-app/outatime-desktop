@@ -147,6 +147,10 @@ pub struct Connected {
 pub trait CalendarSource: Send + Sync {
     async fn list_calendars(&self, acc: &Account, cred: &Credential) -> Result<Vec<RemoteCalendar>, ApiError>;
     async fn fetch_events(&self, acc: &Account, cred: &Credential, calendar_id: &str, req: &EventsRequest) -> Result<EventsResult, ApiError>;
+    /// The result of `fetch_events` for `req` is now in the store. A source that hands out the
+    /// same data only once per day (`EventsResult::unchanged`) counts that day from here, so a
+    /// failed write is offered again at the next poll.
+    fn stored(&self, _acc: &Account, _req: &EventsRequest) {}
 }
 
 /// One kind of calendar service: how to connect an account, how to authorize requests, and (via
