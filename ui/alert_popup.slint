@@ -271,7 +271,8 @@ export component AlertPopup inherits Window {
                         }
                     }
                     if root.postpone-open && root.can-postpone : Rectangle {
-                        width: 210px * Zoom.factor;
+                        // As wide as its title needs (translations differ), never narrower than 210px.
+                        width: max(210px * Zoom.factor, menu-title.preferred-width + 16px * Zoom.factor);
                         height: menu.preferred-height;
                         x: Math.min(0px * Zoom.factor, 470px * Zoom.factor - 12px * Zoom.factor - self.width - (24px * Zoom.factor + pp.x));
                         y: -self.height - 8px * Zoom.factor;
@@ -285,7 +286,7 @@ export component AlertPopup inherits Window {
                         menu := VerticalLayout {
                             padding: 8px * Zoom.factor;
                             spacing: 2px * Zoom.factor;
-                            Text {
+                            menu-title := Text {
                                 text: @tr("Remind me again in");
                                 color: Theme.text-muted;
                                 font-size: 12px * Zoom.factor;
