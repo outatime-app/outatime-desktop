@@ -129,21 +129,27 @@ component DayCell inherits Rectangle {
             vertical-alignment: center;
         }
         // Dots under the number: one per calendar that has events (a single accent dot when the colors are unknown).
+        // On the selected day (the dark square) each dot keeps its calendar color and gets a thin ring in the
+        // square's text color, so any calendar color stays visible on it.
         if root.cell.busy && root.cell.tones.length == 0 : Rectangle {
             x: (parent.width - self.width) / 2;
-            y: parent.height - 7px;
-            width: 4px;
-            height: 4px;
-            border-radius: 2px;
-            background: root.cell.selected ? Theme.on-primary : Theme.accent;
+            y: parent.height - 7px - (root.cell.selected ? 1px : 0px);
+            width: root.cell.selected ? 6px : 4px;
+            height: root.cell.selected ? 6px : 4px;
+            border-radius: 3px;
+            border-width: root.cell.selected ? 1px : 0px;
+            border-color: Theme.on-primary;
+            background: Theme.accent;
         }
         for t[i] in root.cell.tones : Rectangle {
-            x: (parent.width - root.cell.tones.length * 4px - (root.cell.tones.length - 1) * 2px) / 2 + i * 6px;
-            y: parent.height - 7px;
-            width: 4px;
-            height: 4px;
-            border-radius: 2px;
-            background: root.cell.selected ? Theme.on-primary : t;
+            x: (parent.width - root.cell.tones.length * 4px - (root.cell.tones.length - 1) * 2px) / 2 + i * 6px - (root.cell.selected ? 1px : 0px);
+            y: parent.height - 7px - (root.cell.selected ? 1px : 0px);
+            width: root.cell.selected ? 6px : 4px;
+            height: root.cell.selected ? 6px : 4px;
+            border-radius: 3px;
+            border-width: root.cell.selected ? 1px : 0px;
+            border-color: Theme.on-primary;
+            background: t;
         }
     }
     ta := TouchArea {
