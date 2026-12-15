@@ -1003,3 +1003,6 @@ msgstr "Rappels : {}"
 
 msgid "Changes are saved as you make them."
 msgstr "Les modifications sont enregistrées au fur et à mesure."
+
+msgid "Apply"
+msgstr "Appliquer"

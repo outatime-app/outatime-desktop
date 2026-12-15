@@ -1003,3 +1003,6 @@ msgstr "Recordatorios: {}"
 
 msgid "Changes are saved as you make them."
 msgstr "Los cambios se guardan al instante."
+
+msgid "Apply"
+msgstr "Aplicar"

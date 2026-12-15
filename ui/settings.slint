@@ -442,10 +442,10 @@ component TextLink inherits Rectangle {
     lta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
-// Saturation/value square and a hue strip. `picked` fires when the mouse is let go.
+// Saturation/value square and a hue strip. Nothing is applied until the check button is pressed. `picked` fires when the mouse is let go.
 component ColorPicker inherits VerticalLayout {
     in property <color> current;
-    callback picked(color);
+    callback confirmed(color);
     property <float> hue;
     property <float> sat;
     property <float> val: 1;
@@ -492,7 +492,6 @@ component ColorPicker inherits VerticalLayout {
                         root.val = 1 - Math.min(1, Math.max(0, self.mouse-y / self.height));
                     } else if (e.kind == PointerEventKind.up) {
                         root.dragging = false;
-                        root.picked(root.shown);
                     }
                 }
             }
@@ -528,7 +527,6 @@ component ColorPicker inherits VerticalLayout {
                         root.hue = Math.min(1, Math.max(0, self.mouse-x / self.width)) * 360;
                     } else if (e.kind == PointerEventKind.up) {
                         root.dragging = false;
-                        root.picked(root.shown);
                     }
                 }
             }
@@ -537,6 +535,24 @@ component ColorPicker inherits VerticalLayout {
                     root.hue = Math.min(1, Math.max(0, self.mouse-x / self.width)) * 360;
                 }
             }
+        }
+    }
+    HorizontalLayout {
+        alignment: end;
+        Rectangle {
+            width: 32px;
+            height: 32px;
+            border-radius: 16px;
+            background: ok-ta.has-hover ? Theme.accent.brighter(0.15) : Theme.accent;
+            accessible-role: button;
+            accessible-label: @tr("Apply");
+            ButtonIcon {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                name: "check";
+                tone: Theme.on-accent;
+            }
+            ok-ta := TouchArea { mouse-cursor: pointer; clicked => { root.confirmed(root.shown); } }
         }
     }
 }
@@ -978,14 +994,14 @@ component CalendarsPage inherits VerticalLayout {
                                     HorizontalLayout {
                                         spacing: 8px;
                                         VerticalLayout { alignment: center; Text { text: @tr("Custom"); color: Theme.text-muted; font-size: 12px; } }
-                                        HexBox { value: c.hex; accepted(t) => { root.custom-color(i, t); } }
+                                        VerticalLayout { alignment: center; HexBox { value: c.hex; accepted(t) => { root.custom-color(i, t); } } }
                                         // The round rainbow opens the picker; a click anywhere else closes it.
                                         VerticalLayout {
                                             alignment: center;
                                             Rectangle {
-                                                width: 24px;
-                                                height: 24px;
-                                                border-radius: 12px;
+                                                width: 30px;
+                                                height: 30px;
+                                                border-radius: 15px;
                                                 background: @linear-gradient(135deg, #ff5a5a 0%, #ffd23f 25%, #4fd16a 50%, #3fa7ff 75%, #b46bff 100%);
                                                 border-width: 1px;
                                                 border-color: swatch-ta.has-hover ? Theme.text : Theme.border-strong;
@@ -1007,7 +1023,7 @@ component CalendarsPage inherits VerticalLayout {
                                                         border-color: Theme.border-strong;
                                                         VerticalLayout {
                                                             padding: 12px;
-                                                            ColorPicker { current: c.tone; picked(col) => { root.set-color(i, col); } }
+                                                            ColorPicker { current: c.tone; confirmed(col) => { pick-pop.close(); root.set-color(i, col); } }
                                                         }
                                                     }
                                                 }

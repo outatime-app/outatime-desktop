@@ -1003,3 +1003,6 @@ msgstr "Erinnerungen: {}"
 
 msgid "Changes are saved as you make them."
 msgstr "Änderungen werden sofort gespeichert."
+
+msgid "Apply"
+msgstr "Übernehmen"
