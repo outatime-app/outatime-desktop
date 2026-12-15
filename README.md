@@ -33,23 +33,26 @@ gives you a big **Join** button. Then it gets out of the way and lives in the tr
 - **Several reminders per event** (1, 2, 5, 10, 30 min; 10 and 2 by default), also per calendar.
 - **Final alert** a few seconds before the start, with a countdown that is hard to miss.
 - **Sound you control**: eight sounds or silence, a volume slider, an optional fade in, and repeats that get louder if you ignore the alert. The final alert can have its own volume.
-- **Snooze, Postpone, Close, Dismiss** right from the popup.
+- **Snooze, Postpone, Close, Dismiss** right from the popup, with global keyboard shortcuts you set by pressing the keys.
 - **Live tray icon** showing the time left to your next event (`2h`, `45m`, `<1m`).
-- **Day popover** on a click on the tray icon: next event, the rest of the day, arrows to browse other days.
-- **Google Calendar** (multiple accounts) and **ICS calendars** by web address (iCloud, Outlook, Fastmail, Nextcloud and others), with per-calendar colors.
+- **Day popover** on a click on the tray icon (or a shortcut): next event, the rest of the day, a month picker to jump to other days.
+- **Google Calendar** (multiple accounts) and **ICS calendars** by web address (iCloud, Outlook, Fastmail, Nextcloud and others), one expandable card per account with its calendars, colors and reminders, and a one-click **Sync now**.
 - **Quiet hours and mute**: silent days, a nightly mute window, a quick "mute 1 h" from the tray menu.
 - **Privacy mode** to hide event titles while you share your screen.
 - **Filters**: only events with a meeting link, skip all-day, skip declined.
 - **Multi-monitor**: show the alert on the primary screen, on all, or on one you choose.
 - **Multilingual**: English, Italiano, Español, Français and Deutsch, following your Windows language or your choice.
 - **Light, dark or system theme**.
+- **Settings you can search** (Ctrl+F), a "Restore defaults" for each section, and an Info page with version, updates and links.
+- **Sync problems you notice**: a note near the tray when an account keeps failing to sync.
 - **Starts with Windows**, minimized in the tray.
 - **Low memory use**: an optional low-memory graphics mode in Settings, General.
 - **Signed in-app updates**: a note in the tray popover when a new version is out, installed only when you click.
 
 | | |
 |---|---|
-| ![Day popover](docs/images/popover.png) | ![Settings](docs/images/settings-alerts.png) |
+| ![Day popover](docs/images/popover.png) | ![Calendars settings](docs/images/settings-calendars.png) |
+| ![Alerts settings](docs/images/settings-alerts.png) | |
 
 ## Privacy
 
@@ -94,8 +97,8 @@ cargo run -- --view all
 
 **Alpha.** Versions like `0.1.0-alpha.N` are pre-releases: they work, but expect rough edges.
 People running an alpha get the next alpha (and the stable release) as updates; people on a
-stable version only get stable releases. Google Calendar is the only provider for now; other
-calendars and meeting providers are on the roadmap.
+stable version only get stable releases. Google Calendar and ICS feeds are supported; other
+calendar and meeting providers are on the roadmap.
 
 ## License
 
