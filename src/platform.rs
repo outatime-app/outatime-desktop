@@ -348,6 +348,16 @@ pub fn cursor_over(window: &slint::Window) -> bool {
     p.x >= pos.x && p.x < pos.x + size.width as i32 && p.y >= pos.y && p.y < pos.y + size.height as i32
 }
 
+thread_local! {
+    /// Redraws the popover from the data; run just before it is shown.
+    static ON_POPOVER_SHOWN: std::cell::RefCell<Option<std::rc::Rc<dyn Fn()>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// While hidden the popover is not redrawn; `f` brings it up to date when it is about to appear.
+pub fn on_popover_shown(f: impl Fn() + 'static) {
+    ON_POPOVER_SHOWN.with(|h| *h.borrow_mut() = Some(std::rc::Rc::new(f)));
+}
+
 /// Show the popover next to the tray icon (above it for a bottom taskbar, below for a top one).
 pub fn toggle_popover(popover: &TrayPopover, icon: Option<(f64, f64, f64, f64)>) {
     let window = popover.window();
@@ -359,6 +369,10 @@ pub fn toggle_popover(popover: &TrayPopover, icon: Option<(f64, f64, f64, f64)>)
         return;
     }
     popover.set_revealed(false);
+    let refresh = ON_POPOVER_SHOWN.with(|h| h.borrow().clone());
+    if let Some(refresh) = refresh {
+        refresh();
+    }
     show_and_focus(window);
     window.with_winit_window(|w| {
         w.set_window_level(WindowLevel::AlwaysOnTop);

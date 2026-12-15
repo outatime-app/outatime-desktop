@@ -9,14 +9,14 @@ use jiff::tz::TimeZone;
 use jiff::{Span, Timestamp, ZonedDateTime};
 use slint::{Color, ComponentHandle, Model, ModelRc, VecModel};
 
-use crate::model::{ProviderKind, StoredEvent, STATUS_REAUTH};
+use crate::model::{Health, ProviderKind, StoredEvent};
 use crate::t;
 use crate::timeutil::overlaps;
 use crate::store::{LockExt, Store};
 use crate::provider::ConnectInput;
 use crate::sync::{Cmd, Note, Service};
 use crate::ui::{AccountItem, AttendeeItem, CalendarItem, EventItem, SettingsWindow, TrayPopover};
-use crate::ui_build::{render_popover, DaySource, DayView, Source, Urls};
+use crate::ui_build::{render_popover, DaySource, DayView, Source, Urls, MAX_MARKS};
 
 /// How many days ahead the popover can scroll (matches the sync window).
 const DAYS_AHEAD: usize = 60;
@@ -55,6 +55,16 @@ pub fn log_time_zone() {
 
 fn local(ts: i64) -> DateTime {
     Timestamp::from_second(ts).map(|t| t.to_zoned_datetime(TimeZone::system())).unwrap_or_else(|_| ZonedDateTime::now()).datetime()
+}
+
+/// When something happened: "14:05" for today, "12 Dec, 14:05" for another day.
+fn fmt_when(ts: i64, now: i64) -> String {
+    let (day, today) = (local(ts), local(now));
+    if day.date() == today.date() {
+        fmt_time(ts)
+    } else {
+        format!("{}, {}", day.strftime("%-d %b"), fmt_time(ts))
+    }
 }
 
 /// "2:45 PM"
@@ -106,7 +116,7 @@ pub fn sync_status(accounts: &[crate::model::Account], now: i64) -> (String, boo
     if accounts.is_empty() {
         return (String::new(), false);
     }
-    if accounts.iter().any(|a| a.status == STATUS_REAUTH || a.last_error.is_some()) {
+    if accounts.iter().any(|a| a.health() != Health::Ok) {
         return (t!("Sync problem, click to retry"), true);
     }
     match accounts.iter().map(|a| a.last_sync).min().flatten() {
@@ -302,16 +312,10 @@ impl DaySource for LiveSource {
         sync_status(&accounts, jiff::Timestamp::now().as_second())
     }
 
-    fn busy(&self) -> Vec<bool> {
-        let bounds: Vec<(i64, i64)> = (0..DAYS_AHEAD).map(day_bounds).collect();
-        let events = self.store.lock_recover().events_between(bounds[0].0, bounds[DAYS_AHEAD - 1].1).unwrap_or_default();
-        busy_days(&bounds, events.iter().map(|e| (e.event.start, e.event.end)))
-    }
-
     fn marks(&self) -> Vec<Vec<slint::Color>> {
         let bounds: Vec<(i64, i64)> = (0..DAYS_AHEAD).map(day_bounds).collect();
-        let events = self.store.lock_recover().events_between(bounds[0].0, bounds[DAYS_AHEAD - 1].1).unwrap_or_default();
-        day_marks(&bounds, events.iter().map(|e| (e.event.start, e.event.end, color_from_hex(&e.calendar_color))))
+        let spans = self.store.lock_recover().event_spans(bounds[0].0, bounds[DAYS_AHEAD - 1].1).unwrap_or_default();
+        day_marks(&bounds, spans.iter().map(|(start, end, color)| (*start, *end, color_from_hex(color))))
     }
 }
 
@@ -328,21 +332,6 @@ fn day_marks<T: Clone + PartialEq>(bounds: &[(i64, i64)], events: impl Iterator<
     marks
 }
 
-/// Dots drawn under a day number in the picker.
-const MAX_MARKS: usize = 3;
-
-/// Which of the days (`[start, end)` bounds) hold at least one of the events (`(start, end)`).
-fn busy_days(bounds: &[(i64, i64)], events: impl Iterator<Item = (i64, i64)>) -> Vec<bool> {
-    let mut busy = vec![false; bounds.len()];
-    for (start, end) in events {
-        for (i, (day_start, day_end)) in bounds.iter().enumerate() {
-            if overlaps(start, end, *day_start, *day_end) {
-                busy[i] = true;
-            }
-        }
-    }
-    busy
-}
 
 /// Rebuild the account and calendar lists from the cache.
 pub fn refresh_settings(settings: &SettingsWindow, store: &Mutex<Store>) {
@@ -353,10 +342,18 @@ pub fn refresh_settings(settings: &SettingsWindow, store: &Mutex<Store>) {
     let account_rows: Vec<AccountItem> = accounts
         .iter()
         .map(|a| {
-            let reauth = a.status == STATUS_REAUTH;
+            let health = a.health();
+            let now = jiff::Timestamp::now().as_second();
             let detail = match (&a.last_error, a.last_sync) {
-                (Some(err), _) => if err == "Sign-in expired" || err == crate::provider::REAUTH_CODE { t!("Sign-in expired") } else { crate::provider::describe_code(err) },
-                (None, Some(ts)) => t!("synced {}", local(ts).strftime("%H:%M")),
+                (Some(err), last) => {
+                    let why = if err == "Sign-in expired" || err == crate::provider::REAUTH_CODE { t!("Sign-in expired") } else { crate::provider::describe_code(err) };
+                    // The last good sync stays visible next to the problem.
+                    match last {
+                        Some(ts) => format!("{why}  ·  {}", t!("last sync {}", fmt_when(ts, now))),
+                        None => why,
+                    }
+                }
+                (None, Some(ts)) => t!("synced {}", fmt_when(ts, now)),
                 (None, None) => t!("not synced yet"),
             };
             AccountItem {
@@ -364,9 +361,14 @@ pub fn refresh_settings(settings: &SettingsWindow, store: &Mutex<Store>) {
                 email: a.title().into(),
                 kind: a.provider.clone().into(),
                 provider: format!("{}  ·  {detail}", a.kind().map_or_else(|| a.provider.clone(), |k| k.display_name().to_string())).into(),
-                status: if reauth { t!("Sign-in expired") } else if a.last_error.is_some() { t!("Sync error") } else { t!("Connected") }.into(),
-                needs_reauth: reauth,
-                failing: !reauth && a.last_error.is_some(),
+                status: match health {
+                    Health::Reauth => t!("Sign-in expired"),
+                    Health::Failing => t!("Sync error"),
+                    Health::Ok => t!("Connected"),
+                }
+                .into(),
+                needs_reauth: health == Health::Reauth,
+                failing: health == Health::Failing,
             }
         })
         .collect();
@@ -446,7 +448,12 @@ pub fn notifier(settings: slint::Weak<SettingsWindow>, popover: slint::Weak<Tray
                 }
             }
         });
-        let _ = popover.upgrade_in_event_loop(move |p| render_popover(&p, source.as_ref()));
+        // A hidden popover catches up when it is shown.
+        let _ = popover.upgrade_in_event_loop(move |p| {
+            if p.window().is_visible() {
+                render_popover(&p, source.as_ref());
+            }
+        });
     })
 }
 
@@ -585,6 +592,14 @@ mod tests {
     }
 
     #[test]
+    fn fmt_when_adds_the_date_for_other_days() {
+        let ts = 1_781_170_200;
+        assert_eq!(fmt_when(ts, ts + 60), fmt_time(ts), "same day: the time only");
+        let later = fmt_when(ts, ts + 3 * 86_400);
+        assert!(later.contains(", ") && later.ends_with(&fmt_time(ts)), "{later}");
+    }
+
+    #[test]
     fn day_marks_collect_distinct_colors_up_to_three() {
         let bounds = [(0, 100), (100, 200)];
         let events = [(10, 20, 'a'), (30, 40, 'a'), (50, 60, 'b'), (70, 80, 'c'), (90, 95, 'd'), (150, 160, 'b')];
@@ -592,12 +607,12 @@ mod tests {
     }
 
     #[test]
-    fn busy_days_mark_every_day_an_event_touches() {
+    fn day_marks_cover_every_day_an_event_touches() {
         let day = 86_400;
         let bounds: Vec<(i64, i64)> = (0..4).map(|i| (i * day, (i + 1) * day)).collect();
-        let busy = busy_days(&bounds, [(day + 10, day + 20), (2 * day - 5, 3 * day + 5)].into_iter());
-        assert_eq!(busy, [false, true, true, true]);
-        assert_eq!(busy_days(&bounds, [(0, 0)].into_iter()), [true, false, false, false], "zero length");
+        let busy = |events: &[(i64, i64)]| -> Vec<bool> { day_marks(&bounds, events.iter().map(|(s, e)| (*s, *e, 'x'))).iter().map(|m| !m.is_empty()).collect() };
+        assert_eq!(busy(&[(day + 10, day + 20), (2 * day - 5, 3 * day + 5)]), [false, true, true, true]);
+        assert_eq!(busy(&[(0, 0)]), [true, false, false, false], "zero length");
     }
 
     #[test]

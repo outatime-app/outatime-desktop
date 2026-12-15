@@ -1,9 +1,12 @@
 //! Global hotkeys: shortcuts that work whichever window has the focus.
 //!
 //! Windows delivers a hotkey to the thread that registered it, so a small thread of its own does
-//! the registering and listening; the app polls it from the main thread.
+//! the registering and listening; the app polls it from the main thread. The thread sleeps in the
+//! message loop and is woken by a thread message when it has a command, so it costs nothing idle.
 
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::Arc;
 
 use crate::shortcut::Action;
 
@@ -15,33 +18,46 @@ enum Cmd {
     Set(Vec<Binding>),
     /// Is this combination free? Answered by trying to register it, then letting go again.
     Probe(u32, u32, Sender<bool>),
+    /// Release everything and end the thread.
+    Stop,
 }
 
 pub struct Hotkeys {
     cmd: Sender<Cmd>,
     fired: Receiver<Action>,
+    /// Id of the listening thread (0 until it runs), so a command can wake it.
+    thread: Arc<AtomicU32>,
 }
 
 impl Hotkeys {
     pub fn start() -> Hotkeys {
         let (cmd, cmd_rx) = channel();
         let (fired_tx, fired) = channel();
-        if let Err(e) = std::thread::Builder::new().name("hotkeys".into()).spawn(move || listen(cmd_rx, fired_tx)) {
+        let thread = Arc::new(AtomicU32::new(0));
+        let id = thread.clone();
+        if let Err(e) = std::thread::Builder::new().name("hotkeys".into()).spawn(move || listen(cmd_rx, fired_tx, id)) {
             tracing::warn!("hotkey thread did not start: {e}");
         }
-        Hotkeys { cmd, fired }
+        Hotkeys { cmd, fired, thread }
+    }
+
+    /// Hands a command to the thread and wakes it.
+    fn send(&self, cmd: Cmd) -> bool {
+        let sent = self.cmd.send(cmd).is_ok();
+        wake(self.thread.load(Ordering::SeqCst));
+        sent
     }
 
     /// Register exactly these hotkeys (an empty list releases them all).
     pub fn set(&self, bindings: Vec<Binding>) {
-        let _ = self.cmd.send(Cmd::Set(bindings));
+        self.send(Cmd::Set(bindings));
     }
 
     /// Whether another app already holds a combination (flags and virtual-key code). When in
     /// doubt, say it is free.
     pub fn is_free(&self, flags: u32, vk: u32) -> bool {
         let (tx, rx) = channel();
-        if self.cmd.send(Cmd::Probe(flags, vk, tx)).is_err() {
+        if !self.send(Cmd::Probe(flags, vk, tx)) {
             return true;
         }
         rx.recv_timeout(std::time::Duration::from_millis(500)).unwrap_or(true)
@@ -52,6 +68,25 @@ impl Hotkeys {
         self.fired.try_iter().collect()
     }
 }
+
+impl Drop for Hotkeys {
+    fn drop(&mut self) {
+        self.send(Cmd::Stop);
+    }
+}
+
+/// Wakes the thread with this id out of its wait for messages.
+#[cfg(windows)]
+fn wake(thread: u32) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{PostThreadMessageW, WM_APP};
+    if thread != 0 {
+        // SAFETY: plain call; the message carries no pointers, and a thread that is gone just fails.
+        unsafe { PostThreadMessageW(thread, WM_APP, 0, 0) };
+    }
+}
+
+#[cfg(not(windows))]
+fn wake(_thread: u32) {}
 
 /// Hotkey id used only while testing a combination.
 #[cfg(windows)]
@@ -80,11 +115,11 @@ pub fn held_keys() -> crate::shortcut::Held {
 }
 
 #[cfg(windows)]
-fn listen(cmd: Receiver<Cmd>, fired: Sender<Action>) {
+fn listen(cmd: Receiver<Cmd>, fired: Sender<Action>, thread: Arc<AtomicU32>) {
     use std::sync::mpsc::TryRecvError;
-    use std::time::Duration;
+    use windows_sys::Win32::System::Threading::GetCurrentThreadId;
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, UnregisterHotKey, MOD_NOREPEAT};
-    use windows_sys::Win32::UI::WindowsAndMessaging::{PeekMessageW, MSG, PM_REMOVE, WM_HOTKEY};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetMessageW, PeekMessageW, MSG, PM_NOREMOVE, WM_HOTKEY, WM_USER};
 
     let mut registered: Vec<i32> = Vec::new();
     let release = |registered: &mut Vec<i32>| {
@@ -93,6 +128,13 @@ fn listen(cmd: Receiver<Cmd>, fired: Sender<Action>) {
             unsafe { UnregisterHotKey(std::ptr::null_mut(), id) };
         }
     };
+    // SAFETY: MSG is plain data, so all zeroes is a valid value.
+    let mut msg: MSG = unsafe { std::mem::zeroed() };
+    // Looking at the queue creates it; only then can other threads post to this one.
+    // SAFETY: `msg` is a valid, writable MSG; a null window reads this thread's own queue.
+    unsafe { PeekMessageW(&mut msg, std::ptr::null_mut(), WM_USER, WM_USER, PM_NOREMOVE) };
+    // SAFETY: plain call.
+    thread.store(unsafe { GetCurrentThreadId() }, Ordering::SeqCst);
     loop {
         loop {
             match cmd.try_recv() {
@@ -117,6 +159,10 @@ fn listen(cmd: Receiver<Cmd>, fired: Sender<Action>) {
                     }
                     let _ = reply.send(ok);
                 }
+                Ok(Cmd::Stop) => {
+                    release(&mut registered);
+                    return;
+                }
                 Err(TryRecvError::Empty) => break,
                 Err(TryRecvError::Disconnected) => {
                     release(&mut registered);
@@ -124,20 +170,23 @@ fn listen(cmd: Receiver<Cmd>, fired: Sender<Action>) {
                 }
             }
         }
-        // SAFETY: MSG is plain data, so all zeroes is a valid value.
-        let mut msg: MSG = unsafe { std::mem::zeroed() };
+        // Sleep until a hotkey is pressed or a command wakes the thread.
         // SAFETY: `msg` is a valid, writable MSG; a null window reads this thread's own queue.
-        while unsafe { PeekMessageW(&mut msg, std::ptr::null_mut(), WM_HOTKEY, WM_HOTKEY, PM_REMOVE) } != 0 {
+        let got = unsafe { GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) };
+        if got <= 0 {
+            release(&mut registered);
+            return;
+        }
+        if msg.message == WM_HOTKEY {
             if let Some(action) = Action::from_id(msg.wParam as i32) {
                 let _ = fired.send(action);
             }
         }
-        std::thread::sleep(Duration::from_millis(25));
     }
 }
 
 #[cfg(not(windows))]
-fn listen(_cmd: Receiver<Cmd>, _fired: Sender<Action>) {}
+fn listen(_cmd: Receiver<Cmd>, _fired: Sender<Action>, _thread: Arc<AtomicU32>) {}
 
 #[cfg(all(test, windows))]
 mod tests {

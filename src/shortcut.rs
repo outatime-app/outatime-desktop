@@ -160,6 +160,12 @@ pub fn bindings(saved: [&str; 3]) -> Vec<(Action, u32, u32)> {
     out
 }
 
+/// The hotkey that opens the popover, if its saved combination can be used.
+pub fn popover_binding(saved: &str) -> Option<(Action, u32, u32)> {
+    let c = Combo::parse(saved).filter(|c| c.check().is_ok())?;
+    Some((Action::Popover, c.flags(), c.vk()?))
+}
+
 /// What the alert shows about the shortcuts.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Captions {
@@ -310,6 +316,14 @@ mod tests {
         let b = bindings(["Ctrl+Alt+J", "ctrl+alt+j", "S"]);
         assert_eq!(b.len(), 1);
         assert_eq!(b[0].0, Action::Join);
+    }
+
+    #[test]
+    fn the_popover_binding_needs_a_usable_combination() {
+        assert_eq!(popover_binding("Ctrl+Alt+S"), Some((Action::Popover, 0x3, 0x53)));
+        assert_eq!(popover_binding("S"), None, "a bare key is refused");
+        assert_eq!(popover_binding(""), None);
+        assert_eq!(popover_binding("nonsense"), None);
     }
 
     #[test]

@@ -89,6 +89,9 @@ pub struct EventsResult {
     pub upserts: Vec<EventRec>,
     pub deleted: Vec<String>,
     pub next_sync_token: Option<String>,
+    /// The source is the same as at the last full download (and the same day's window): nothing
+    /// to store. Only honoured for a calendar that was stored in full before.
+    pub unchanged: bool,
 }
 
 /// What a provider needs to authenticate one request.
@@ -144,6 +147,10 @@ pub struct Connected {
 pub trait CalendarSource: Send + Sync {
     async fn list_calendars(&self, acc: &Account, cred: &Credential) -> Result<Vec<RemoteCalendar>, ApiError>;
     async fn fetch_events(&self, acc: &Account, cred: &Credential, calendar_id: &str, req: &EventsRequest) -> Result<EventsResult, ApiError>;
+    /// The result of `fetch_events` for `req` is now in the store. A source that hands out the
+    /// same data only once per day (`EventsResult::unchanged`) counts that day from here, so a
+    /// failed write is offered again at the next poll.
+    fn stored(&self, _acc: &Account, _req: &EventsRequest) {}
 }
 
 /// One kind of calendar service: how to connect an account, how to authorize requests, and (via

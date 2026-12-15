@@ -20,6 +20,8 @@ const CALENDAR_ID: &str = "feed";
 const DEFAULT_COLOR: &str = "#5b6bb5";
 /// Feeds larger than this are refused.
 const MAX_BYTES: usize = 10 * 1024 * 1024;
+/// How much of a feed is read to find its name.
+const PEEK_BYTES: usize = 64 * 1024;
 /// A feed fetched this recently is reused instead of asked for again (list and events in one sync).
 const REUSE: Duration = Duration::from_secs(30);
 
@@ -27,6 +29,8 @@ struct Cached {
     etag: Option<String>,
     feed: Arc<Feed>,
     at: Instant,
+    /// The day (since 1970) whose window the events of this download were last handed out for.
+    applied_day: Option<i64>,
 }
 
 pub struct IcsProvider {
@@ -62,8 +66,8 @@ impl IcsProvider {
                 }
             }
             Fetched::Body { text, etag } => {
-                let feed = Arc::new(ical::parse(&text));
-                self.cache.lock_recover().insert(acc.email.clone(), Cached { etag, feed: feed.clone(), at: Instant::now() });
+                let feed = Arc::new(parse_off_thread(text).await);
+                self.cache.lock_recover().insert(acc.email.clone(), Cached { etag, feed: feed.clone(), at: Instant::now(), applied_day: None });
                 Ok(feed)
             }
         }
@@ -102,6 +106,11 @@ fn identity_of(url: &str) -> String {
 }
 
 async fn fetch(http: &reqwest::Client, url: &str, etag: Option<&str>) -> Result<Fetched, ApiError> {
+    fetch_up_to(http, url, etag, MAX_BYTES, false).await
+}
+
+/// Download at most `max` bytes: more is an error, or with `head` just the first `max` bytes.
+async fn fetch_up_to(http: &reqwest::Client, url: &str, etag: Option<&str>, max: usize, head: bool) -> Result<Fetched, ApiError> {
     let mut req = http.get(url).header(reqwest::header::ACCEPT, "text/calendar, text/plain;q=0.5, */*;q=0.1");
     if let Some(e) = etag {
         req = req.header(reqwest::header::IF_NONE_MATCH, e);
@@ -113,18 +122,28 @@ async fn fetch(http: &reqwest::Client, url: &str, etag: Option<&str>) -> Result<
         200 => {}
         code => return Err(ApiError::Http(code, String::new())),
     }
-    if resp.content_length().is_some_and(|n| n > MAX_BYTES as u64) {
+    if !head && resp.content_length().is_some_and(|n| n > max as u64) {
         return Err(ApiError::Other(crate::t!("The calendar is too large.")));
     }
     let etag = resp.headers().get(reqwest::header::ETAG).and_then(|v| v.to_str().ok()).map(str::to_owned);
     let mut body: Vec<u8> = Vec::new();
     while let Some(chunk) = resp.chunk().await.map_err(|e| ApiError::Network(e.without_url().to_string()))? {
-        if body.len() + chunk.len() > MAX_BYTES {
+        if body.len() + chunk.len() > max {
+            if head {
+                body.extend_from_slice(&chunk[..max - body.len()]);
+                break;
+            }
             return Err(ApiError::Other(crate::t!("The calendar is too large.")));
         }
         body.extend_from_slice(&chunk);
     }
     Ok(Fetched::Body { text: String::from_utf8_lossy(&body).into_owned(), etag })
+}
+
+/// Parses a feed on a thread meant for blocking work (up to 10 MB of text), so the async workers
+/// keep serving the other downloads meanwhile.
+async fn parse_off_thread(text: String) -> Feed {
+    tokio::task::spawn_blocking(move || ical::parse(&text)).await.unwrap_or_default()
 }
 
 fn looks_like_calendar(text: &str) -> bool {
@@ -135,8 +154,9 @@ fn looks_like_calendar(text: &str) -> bool {
 /// None when the address or the file is not usable, or the feed has no name.
 pub async fn peek_name(http: &reqwest::Client, input: &str) -> Option<String> {
     let url = normalize_url(input).ok()?;
-    match fetch(http, &url, None).await.ok()? {
-        Fetched::Body { text, .. } if looks_like_calendar(&text) => ical::parse(&text).name,
+    // The name is in the first lines: no need to download (and parse) a big feed at every pause.
+    match fetch_up_to(http, &url, None, PEEK_BYTES, true).await.ok()? {
+        Fetched::Body { text, .. } if looks_like_calendar(&text) => parse_off_thread(text).await.name,
         _ => None,
     }
 }
@@ -174,11 +194,11 @@ impl Provider for IcsProvider {
         if !looks_like_calendar(&text) {
             return Err(crate::t!("The address does not point to a calendar file (.ics)."));
         }
-        let feed = Arc::new(ical::parse(&text));
+        let feed = Arc::new(parse_off_thread(text).await);
         let identity = identity_of(&url);
         secrets::save(ProviderKind::Ics, &identity, &url).map_err(|e| crate::t!("Cannot store the sign-in securely: {}", e))?;
         let label = name.map(|n| n.trim().to_string()).filter(|n| !n.is_empty()).or_else(|| feed.name.clone()).or_else(|| Some(host_of(&url)).filter(|h| !h.is_empty()));
-        self.cache.lock_recover().insert(identity.clone(), Cached { etag, feed, at: Instant::now() });
+        self.cache.lock_recover().insert(identity.clone(), Cached { etag, feed, at: Instant::now(), applied_day: None });
         Ok(Connected { identity, label, credential: Credential::None })
     }
 
@@ -213,7 +233,26 @@ impl CalendarSource for IcsProvider {
             return Err(ApiError::Gone);
         };
         let feed = self.load(acc).await?;
-        Ok(EventsResult { upserts: feed.events(*from, *to), deleted: vec![], next_sync_token: None })
+        // The window slides by the day: the same download needs handing out once a day, not at
+        // every poll.
+        let day = *to / 86_400;
+        let seen = self.cache.lock_recover().get(&acc.email).is_some_and(|c| c.applied_day == Some(day));
+        if seen {
+            return Ok(EventsResult { unchanged: true, ..Default::default() });
+        }
+        let (from, to) = (*from, *to);
+        let expand = feed.clone();
+        // Expanding a big feed's recurrences is real work: not on an async worker.
+        let upserts = tokio::task::spawn_blocking(move || expand.events(from, to)).await.map_err(|e| ApiError::Other(e.to_string()))?;
+        Ok(EventsResult { upserts, ..Default::default() })
+    }
+
+    fn stored(&self, acc: &Account, req: &EventsRequest) {
+        if let EventsRequest::Window { to, .. } = req {
+            if let Some(c) = self.cache.lock_recover().get_mut(&acc.email) {
+                c.applied_day = Some(*to / 86_400);
+            }
+        }
     }
 }
 
@@ -254,6 +293,37 @@ mod tests {
             assert_eq!(peek_name(&http, "not a url").await, None);
             let (url, _) = serve(vec![http_response("200 OK", "", "<html>login</html>")]).await;
             assert_eq!(peek_name(&http, &url).await, None);
+        });
+    }
+
+    #[test]
+    fn peek_name_reads_only_the_start_of_a_big_feed() {
+        block(async {
+            let mut body = String::from("BEGIN:VCALENDAR\r\nX-WR-CALNAME:Big one\r\n");
+            while body.len() < 3 * PEEK_BYTES {
+                body.push_str("BEGIN:VEVENT\r\nUID:x\r\nSUMMARY:filler filler filler\r\nEND:VEVENT\r\n");
+            }
+            let (url, _) = serve(vec![http_response("200 OK", "", &body)]).await;
+            assert_eq!(peek_name(&reqwest::Client::new(), &url).await.as_deref(), Some("Big one"));
+        });
+    }
+
+    fn acc() -> Account {
+        Account { id: 1, provider: "ics".into(), email: "ics-test".into(), status: "ok".into(), last_sync: None, last_error: None, label: None }
+    }
+
+    #[test]
+    fn a_day_is_counted_only_once_the_events_are_stored() {
+        block(async {
+            let p = IcsProvider::new(reqwest::Client::new());
+            p.cache.lock_recover().insert("ics-test".into(), Cached { etag: None, feed: Arc::new(Feed::default()), at: Instant::now(), applied_day: None });
+            let day = |d: i64| EventsRequest::Window { from: d * 86_400 - 86_400, to: d * 86_400 };
+            let (a, c) = (acc(), Credential::None);
+            assert!(!p.fetch_events(&a, &c, CALENDAR_ID, &day(20_000)).await.unwrap().unchanged);
+            assert!(!p.fetch_events(&a, &c, CALENDAR_ID, &day(20_000)).await.unwrap().unchanged, "not stored yet: offered again");
+            p.stored(&a, &day(20_000));
+            assert!(p.fetch_events(&a, &c, CALENDAR_ID, &day(20_000)).await.unwrap().unchanged);
+            assert!(!p.fetch_events(&a, &c, CALENDAR_ID, &day(20_001)).await.unwrap().unchanged, "a new day hands the events out again");
         });
     }
 

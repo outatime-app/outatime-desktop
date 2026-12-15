@@ -286,7 +286,7 @@ pub fn sync_hint(accounts: &[crate::model::Account], now: i64) -> Option<String>
     if accounts.is_empty() {
         return Some(t!("No account connected"));
     }
-    if accounts.iter().any(|a| a.status == crate::model::STATUS_REAUTH) {
+    if accounts.iter().any(|a| a.health() == crate::model::Health::Reauth) {
         return Some(t!("Sign-in needed: open Settings"));
     }
     let oldest = accounts.iter().filter_map(|a| a.last_sync).min()?;

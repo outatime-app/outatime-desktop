@@ -412,7 +412,10 @@ msgid "started {} ago"
 msgstr "vor {} gestartet"
 
 msgid "synced {}"
-msgstr "synchronisiert um {}"
+msgstr "synchronisiert: {}"
+
+msgid "last sync {}"
+msgstr "letzte Synchronisierung: {}"
 
 msgid "to {}"
 msgstr "bis {}"

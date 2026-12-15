@@ -8,7 +8,7 @@ use slint::{ComponentHandle, Model, ModelRc, Timer, TimerMode, VecModel};
 
 use crate::alerts::Alerts;
 use crate::config::Config;
-use crate::hotkeys::{self, Hotkeys};
+use crate::hotkeys;
 use crate::shortcut::{Action, Capture, Combo, Problem, Step};
 use crate::t;
 use crate::ui::{SettingsWindow, ShortcutItem, TrayPopover};
@@ -78,10 +78,6 @@ struct Shortcuts {
     /// The field that is listening, and what it has seen so far.
     listening: RefCell<Option<(usize, Capture)>>,
     timer: Timer,
-    timer_keys: Timer,
-    /// Always on: opens the popover from anywhere.
-    popover_keys: Hotkeys,
-    popover: slint::Weak<TrayPopover>,
 }
 
 impl Shortcuts {
@@ -155,12 +151,6 @@ impl Shortcuts {
         (!free).then(|| t!("Taken by another app"))
     }
 
-    /// Register the popover shortcut as the configuration has it.
-    fn rearm(&self) {
-        let saved = saved(&self.config.borrow(), 3).to_string();
-        self.popover_keys.set(Combo::parse(&saved).filter(|c| c.check().is_ok()).and_then(|c| c.vk().map(|vk| (Action::Popover, c.flags(), vk))).into_iter().collect());
-    }
-
     fn apply(&self, i: usize, combo: &Combo) {
         // Putting back the combination it already has is always fine.
         let same = Combo::parse(saved(&self.config.borrow(), i)).as_ref() == Some(combo);
@@ -175,9 +165,6 @@ impl Shortcuts {
             let mut c = self.config.borrow_mut();
             set_saved(&mut c, i, combo);
             c.save();
-        }
-        if i == 3 {
-            self.rearm();
         }
         self.edit(i, |it| {
             it.combo = combo.shown().into();
@@ -205,22 +192,17 @@ impl Shortcuts {
 pub fn attach(s: &SettingsWindow, popover: &TrayPopover, config: Rc<RefCell<Config>>, alerts: Rc<Alerts>) {
     let model = Rc::new(VecModel::from(items(&config.borrow())));
     s.set_shortcuts(ModelRc::from(model.clone()));
-    let ui = Rc::new(Shortcuts { config, alerts, model, listening: RefCell::new(None), timer: Timer::default(), timer_keys: Timer::default(), popover_keys: Hotkeys::start(), popover: popover.as_weak() });
-    ui.rearm();
+    let ui = Rc::new(Shortcuts { config, alerts, model, listening: RefCell::new(None), timer: Timer::default() });
     let weak = Rc::downgrade(&ui);
     ui.timer.start(TimerMode::Repeated, POLL, move || {
         if let Some(ui) = weak.upgrade() {
             ui.tick();
         }
     });
-    // The popover shortcut works from any window, so look for it all the time.
-    let weak = Rc::downgrade(&ui);
-    ui.timer_keys.start(TimerMode::Repeated, Duration::from_millis(100), move || {
-        let Some(ui) = weak.upgrade() else { return };
-        if ui.popover_keys.pressed().is_empty() {
-            return;
-        }
-        if let Some(p) = ui.popover.upgrade() {
+    // The popover shortcut works from any window; the alerts' listener watches for it.
+    let popover = popover.as_weak();
+    ui.alerts.on_popover_shortcut(move || {
+        if let Some(p) = popover.upgrade() {
             crate::platform::toggle_popover(&p, crate::tray::last_rect());
         }
     });
@@ -238,7 +220,6 @@ pub fn attach(s: &SettingsWindow, popover: &TrayPopover, config: Rc<RefCell<Conf
     s.on_shortcuts_requested(move || {
         me.stop();
         me.model.set_vec(items(&me.config.borrow()));
-        me.rearm();
         me.check_taken();
     });
 }
