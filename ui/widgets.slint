@@ -240,7 +240,7 @@ export component PrimaryButton inherits Rectangle {
     }
 }
 
-// Small line icon for buttons: "snooze", "postpone", "close", "dismiss", "check".
+// Small line icon for buttons: "snooze", "postpone", "close", "dismiss", "check", "trash".
 export component ButtonIcon inherits Rectangle {
     in property <string> name;
     in property <color> tone: Theme.text;
@@ -276,6 +276,9 @@ export component ButtonIcon inherits Rectangle {
     if root.name == "check" : Path { width: parent.width; height: parent.height; viewbox-width: 24; viewbox-height: 24;
         stroke: root.tone; stroke-width: 1.7px * Zoom.factor; stroke-line-cap: round; stroke-line-join: round;
         commands: "M5 12l5 5l10 -10"; }
+    if root.name == "trash" : Path { width: parent.width; height: parent.height; viewbox-width: 24; viewbox-height: 24;
+        stroke: root.tone; stroke-width: 1.7px * Zoom.factor; stroke-line-cap: round; stroke-line-join: round;
+        commands: "M4 7h16 M10 11v6 M14 11v6 M6 7l1 13h10l1-13 M9 7V4h6v3"; }
 }
 
 export component GhostButton inherits Rectangle {

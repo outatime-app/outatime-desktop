@@ -677,10 +677,12 @@ component CalendarsPage inherits VerticalLayout {
                 if !a.needs-reauth : HorizontalLayout {
                     spacing: 6px;
                     property <bool> mine: root.sync-id == a.id && root.sync-state != 0;
-                    if self.mine : VerticalLayout {
+                    // The label doubles as the tooltip: "Sync now" while the mouse is on the icon, else the result.
+                    if self.mine || (sync-ta.has-hover && root.sync-state == 0) : VerticalLayout {
                         alignment: center;
                         Text {
-                            text: root.sync-state == 1 ? @tr("Syncing…") : root.sync-state == 2 ? @tr("Updated") : @tr("Failed");
+                            text: !self.mine-text ? @tr("Sync now") : root.sync-state == 1 ? @tr("Syncing…") : root.sync-state == 2 ? @tr("Updated") : @tr("Failed");
+                            property <bool> mine-text: root.sync-id == a.id && root.sync-state != 0;
                             color: root.sync-state == 2 ? Theme.success : root.sync-state == 3 ? Theme.accent-text : Theme.text-muted;
                             font-size: 12px;
                         }
@@ -850,6 +852,7 @@ component CalendarsPage inherits VerticalLayout {
                         alignment: center;
                         GhostButton {
                             text: root.confirm-id == a.id ? @tr("Yes, remove") : @tr("Remove");
+                            icon: root.confirm-id == a.id ? "" : "trash";
                             height: 32px;
                             tone: Theme.accent-text;
                             clicked => {
