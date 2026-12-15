@@ -952,3 +952,30 @@ msgstr "Collega i tuoi account e scegli quali dei loro calendari ti avvisano."
 
 msgid "{} of {} calendars on"
 msgstr "{} di {} calendari attivi"
+
+msgid "Info"
+msgstr "Info"
+
+msgid "About OUTATIME, updates and support."
+msgstr "Informazioni su OUTATIME, aggiornamenti e supporto."
+
+msgid "Support"
+msgstr "Supporto"
+
+msgid "Links"
+msgstr "Link"
+
+msgid "Open"
+msgstr "Apri"
+
+msgid "Report a problem"
+msgstr "Segnala un problema"
+
+msgid "Opens the issues page on GitHub."
+msgstr "Apre la pagina delle segnalazioni su GitHub."
+
+msgid "Source code"
+msgstr "Codice sorgente"
+
+msgid "Privacy policy"
+msgstr "Informativa sulla privacy"

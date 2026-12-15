@@ -1227,6 +1227,142 @@ component AlertsPage inherits VerticalLayout {
     Rectangle { vertical-stretch: 1; }
 }
 
+component InfoPage inherits VerticalLayout {
+    callback changed();
+    in-out property <bool> auto-update;
+    in-out property <bool> support-reminders;
+    callback support();
+    callback open-link(string);
+    in property <string> app-version;
+    in property <string> update-status;
+    in property <bool> update-available;
+    in property <bool> update-busy;
+    in property <string> update-notes;
+    // 1: up to date (green), 2: a new version is out (red), 0: anything else.
+    in property <int> update-tone;
+    // Shown after an update: "Updated to version ...".
+    in property <string> update-notice;
+    callback check-now();
+    callback install-update();
+    spacing: 20px;
+    PageTitle {
+        title: @tr("Info");
+        subtitle: @tr("About OUTATIME, updates and support.");
+    }
+    Card {
+        HorizontalLayout {
+            padding-top: 18px;
+            padding-bottom: 18px;
+            spacing: 18px;
+            Image {
+                source: @image-url("../assets/icon/icon-128.png");
+                width: 64px;
+                height: 64px;
+                image-fit: contain;
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 4px;
+                HorizontalLayout {
+                    spacing: 7px;
+                    alignment: start;
+                    Text { text: "<"; color: Theme.accent; font-family: "Racing Sans One"; font-size: 22px; vertical-alignment: center; }
+                    Text { text: "OUTATIME"; color: Theme.text; font-family: "Racing Sans One"; font-size: 22px; vertical-alignment: center; }
+                    Text { text: ">"; color: Theme.accent; font-family: "Racing Sans One"; font-size: 22px; vertical-alignment: center; }
+                }
+                Text { text: root.app-version; color: Theme.text-muted; font-size: 13px; }
+            }
+        }
+    }
+    VerticalLayout {
+      spacing: 10px;
+      SectionTitle { glyph: "\u{E895}"; text: @tr("Updates"); }
+      Card {
+        if root.update-notice != "" : VerticalLayout {
+            padding: 14px;
+            Text { text: root.update-notice; color: Theme.success; font-size: 13px; font-weight: 600; wrap: word-wrap; }
+        }
+        if root.update-notice != "" : Divider { }
+        SettingRow {
+            label: "OUTATIME \{root.app-version}";
+            glow: @tr("Check for updates");
+            hint: root.update-status;
+            hint-color: root.update-tone == 1 ? Theme.success : root.update-tone == 2 ? Theme.danger : Theme.text-muted;
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                if !root.update-busy : GhostButton { text: @tr("Check for updates"); clicked => { root.check-now(); } }
+                if root.update-available && !root.update-busy : PrimaryButton { text: @tr("Install and restart"); compact: true; clicked => { root.install-update(); } }
+            }
+        }
+
+        Divider { }
+        SettingRow {
+            label: @tr("Check for updates automatically");
+            hint: @tr("Looks on GitHub at start and once a day. Nothing installs without your click.");
+            Toggle {
+                checked <=> root.auto-update;
+                toggled(v) => { root.changed(); }
+            }
+        }
+        if root.update-notes != "" : Divider { }
+        if root.update-notes != "" : VerticalLayout {
+            padding: 16px;
+            spacing: 8px;
+            Text { text: @tr("What's new"); color: Theme.text; font-size: 14px; font-weight: 600; }
+            Text { text: root.update-notes; color: Theme.text-dim; font-size: 13px; wrap: word-wrap; }
+        }
+      }
+    }
+    VerticalLayout {
+      spacing: 10px;
+      SectionTitle { glyph: "\u{E8F2}"; text: @tr("Support"); }
+      Card {
+          SettingRow {
+              label: @tr("Support Outatime");
+              hint: @tr("Free and open source. If it keeps you on time, you can buy me a coffee.");
+              HorizontalLayout {
+                  alignment: end;
+                  CoffeeButton { text: @tr("Buy me a coffee"); clicked => { root.support(); } }
+              }
+          }
+          Divider { }
+          SettingRow {
+              label: @tr("Remind me now and then");
+              hint: @tr("A small note near the tray after many alerts. It closes by itself after 15 seconds.");
+              Toggle {
+                  checked <=> root.support-reminders;
+                  toggled(v) => { root.changed(); }
+              }
+          }
+      }
+    }
+    VerticalLayout {
+      spacing: 10px;
+      SectionTitle { glyph: "\u{E71B}"; text: @tr("Links"); }
+      Card {
+        SettingRow {
+            label: @tr("Report a problem");
+            hint: @tr("Opens the issues page on GitHub.");
+            GhostButton { text: @tr("Open"); clicked => { root.open-link("https://github.com/outatime-app/outatime-desktop/issues"); } }
+        }
+        Divider { }
+        SettingRow {
+            label: @tr("Source code");
+            hint: "";
+            GhostButton { text: @tr("Open"); clicked => { root.open-link("https://github.com/outatime-app/outatime-desktop"); } }
+        }
+        Divider { }
+        SettingRow {
+            label: @tr("Privacy policy");
+            hint: "";
+            GhostButton { text: @tr("Open"); clicked => { root.open-link("https://github.com/outatime-app/outatime-desktop/blob/main/PRIVACY.md"); } }
+        }
+      }
+    }
+    Rectangle { vertical-stretch: 1; }
+}
+
 component GeneralPage inherits VerticalLayout {
     callback theme-changed(int);
     callback changed();
@@ -1234,28 +1370,14 @@ component GeneralPage inherits VerticalLayout {
     in-out property <bool> tray-countdown;
     in-out property <bool> privacy-mode;
     in-out property <bool> reduce-motion;
-    in-out property <bool> auto-update;
-    in-out property <bool> support-reminders;
     in-out property <bool> sync-notice;
-    callback support();
     in property <[string]> language-options;
     in-out property <int> language-index;
     callback language-changed(int);
-    in property <string> app-version;
-    in property <string> update-status;
-    in property <bool> update-available;
-    in property <bool> update-busy;
-    in property <string> update-notes;
     in-out property <bool> graphics-software;
     in-out property <bool> graphics-restart;
     callback graphics-changed(bool);
     callback restart-app();
-    // 1: up to date (green), 2: a new version is out (red), 0: anything else.
-    in property <int> update-tone;
-    // Shown after an update: "Updated to version ...".
-    in property <string> update-notice;
-    callback check-now();
-    callback install-update();
     callback restore();
     spacing: 20px;
     PageTitle {
@@ -1339,46 +1461,6 @@ component GeneralPage inherits VerticalLayout {
     }
     VerticalLayout {
       spacing: 10px;
-      SectionTitle { glyph: "\u{E895}"; text: @tr("Updates"); }
-      Card {
-        if root.update-notice != "" : VerticalLayout {
-            padding: 14px;
-            Text { text: root.update-notice; color: Theme.success; font-size: 13px; font-weight: 600; wrap: word-wrap; }
-        }
-        if root.update-notice != "" : Divider { }
-        SettingRow {
-            label: "OUTATIME \{root.app-version}";
-            glow: @tr("Check for updates");
-            hint: root.update-status;
-            hint-color: root.update-tone == 1 ? Theme.success : root.update-tone == 2 ? Theme.danger : Theme.text-muted;
-            HorizontalLayout {
-                spacing: 8px;
-                alignment: end;
-                if !root.update-busy : GhostButton { text: @tr("Check for updates"); clicked => { root.check-now(); } }
-                if root.update-available && !root.update-busy : PrimaryButton { text: @tr("Install and restart"); compact: true; clicked => { root.install-update(); } }
-            }
-        }
-
-        Divider { }
-        SettingRow {
-            label: @tr("Check for updates automatically");
-            hint: @tr("Looks on GitHub at start and once a day. Nothing installs without your click.");
-            Toggle {
-                checked <=> root.auto-update;
-                toggled(v) => { root.changed(); }
-            }
-        }
-        if root.update-notes != "" : Divider { }
-        if root.update-notes != "" : VerticalLayout {
-            padding: 16px;
-            spacing: 8px;
-            Text { text: @tr("What's new"); color: Theme.text; font-size: 14px; font-weight: 600; }
-            Text { text: root.update-notes; color: Theme.text-dim; font-size: 13px; wrap: word-wrap; }
-        }
-      }
-    }
-    VerticalLayout {
-      spacing: 10px;
       SectionTitle { glyph: "\u{E713}"; text: @tr("Advanced"); }
       Card {
         SettingRow {
@@ -1400,25 +1482,6 @@ component GeneralPage inherits VerticalLayout {
             }
         }
       }
-    }
-    Card {
-        SettingRow {
-            label: @tr("Support Outatime");
-            hint: @tr("Free and open source. If it keeps you on time, you can buy me a coffee.");
-            HorizontalLayout {
-                alignment: end;
-                CoffeeButton { text: @tr("Buy me a coffee"); clicked => { root.support(); } }
-            }
-        }
-        Divider { }
-        SettingRow {
-            label: @tr("Remind me now and then");
-            hint: @tr("A small note near the tray after many alerts. It closes by itself after 15 seconds.");
-            Toggle {
-                checked <=> root.support-reminders;
-                toggled(v) => { root.changed(); }
-            }
-        }
     }
     HorizontalLayout {
         GhostButton { text: @tr("Restore defaults"); clicked => { root.restore(); } }
@@ -1517,9 +1580,9 @@ export component SettingsWindow inherits Window {
         { label: @tr("Reduce animations"), page: 2, place: @tr("General"), hint: @tr("Fewer fades and transitions, for a calmer, more responsive interface."), glow: "" },
         { label: @tr("Language"), page: 2, place: @tr("General"), hint: "", glow: "" },
         { label: @tr("Join the meeting"), page: 1, place: @tr("Alerts"), hint: @tr("Shortcuts that work from any window while an alert is on screen."), glow: "" },
-        { label: @tr("Check for updates"), page: 2, place: @tr("General"), hint: @tr("Looks on GitHub at start and once a day. Nothing installs without your click."), glow: "" },
+        { label: @tr("Check for updates"), page: 3, place: @tr("Info"), hint: @tr("Looks on GitHub at start and once a day. Nothing installs without your click."), glow: "" },
         { label: @tr("Low-memory graphics"), page: 2, place: @tr("General"), hint: "", glow: "" },
-        { label: @tr("Support Outatime"), page: 2, place: @tr("General"), hint: @tr("Free and open source. If it keeps you on time, you can buy me a coffee."), glow: "" }
+        { label: @tr("Support Outatime"), page: 3, place: @tr("Info"), hint: @tr("Free and open source. If it keeps you on time, you can buy me a coffee."), glow: "" }
     ];
     in-out property <string> search-text;
     in-out property <[SearchEntry]> search-hits;
@@ -1551,7 +1614,7 @@ export component SettingsWindow inherits Window {
         Highlight.peak = false;
         Highlight.label = @tr("Check for updates");
         root.hl-tick = 1;
-        root.page = 2;
+        root.page = 3;
     }
     // Sequence after a result is clicked, in 100 ms steps: glow in, scroll to the row, glow out.
     in-out property <int> hl-tick: 0;
@@ -1649,6 +1712,7 @@ export component SettingsWindow inherits Window {
     in-out property <bool> support-reminders: true;
     in-out property <bool> sync-notice: true;
     callback open-support();
+    callback open-link(string);
     in property <[string]> language-options;
     in-out property <int> language-index;
     callback language-changed(int);
@@ -1700,8 +1764,9 @@ export component SettingsWindow inherits Window {
                 Rectangle { height: 22px; }
                 NavItem { label: @tr("Calendars"); active: root.page == 0; clicked => { root.page = 0; } }
                 NavItem { label: @tr("Alerts"); active: root.page == 1; clicked => { root.page = 1; } }
-                NavItem { label: root.update-available ? @tr("General") + "  \u{2022}" : @tr("General"); active: root.page == 2; clicked => { root.page = 2; } }
+                NavItem { label: @tr("General"); active: root.page == 2; clicked => { root.page = 2; } }
                 Rectangle { vertical-stretch: 1; }
+                NavItem { label: root.update-available ? @tr("Info") + "  \u{2022}" : @tr("Info"); active: root.page == 3; clicked => { root.page = 3; } }
             }
         }
         Rectangle { width: 1px; background: Theme.border; }
@@ -1823,13 +1888,23 @@ export component SettingsWindow inherits Window {
                     tray-countdown <=> root.tray-countdown;
                     privacy-mode <=> root.privacy-mode;
                     reduce-motion <=> root.reduce-motion;
-                    auto-update <=> root.auto-update;
-                    support-reminders <=> root.support-reminders;
                     sync-notice <=> root.sync-notice;
-                    support => { root.open-support(); }
                     language-options: root.language-options;
                     language-index <=> root.language-index;
                     language-changed(i) => { root.language-changed(i); root.saved-shown = true; }
+                    graphics-software <=> root.graphics-software;
+                    graphics-restart <=> root.graphics-restart;
+                    graphics-changed(v) => { root.graphics-changed(v); }
+                    restart-app => { root.restart-app(); }
+                    theme-changed(i) => { root.theme-changed(i); root.saved-shown = true; }
+                    changed => { root.general-changed(); root.saved-shown = true; }
+                    restore => { root.restore-general(); }
+                }
+                if root.page == 3 : InfoPage {
+                    auto-update <=> root.auto-update;
+                    support-reminders <=> root.support-reminders;
+                    support => { root.open-support(); }
+                    open-link(u) => { root.open-link(u); }
                     app-version: root.app-version;
                     update-status: root.update-status;
                     update-available: root.update-available;
@@ -1837,15 +1912,9 @@ export component SettingsWindow inherits Window {
                     update-notes: root.update-notes;
                     update-tone: root.update-tone;
                     update-notice: root.update-notice;
-                    graphics-software <=> root.graphics-software;
-                    graphics-restart <=> root.graphics-restart;
-                    graphics-changed(v) => { root.graphics-changed(v); }
-                    restart-app => { root.restart-app(); }
                     check-now => { root.check-updates-now(); }
                     install-update => { root.install-update(); }
-                    theme-changed(i) => { root.theme-changed(i); root.saved-shown = true; }
                     changed => { root.general-changed(); root.saved-shown = true; }
-                    restore => { root.restore-general(); }
                 }
                 }
             }

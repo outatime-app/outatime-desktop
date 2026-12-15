@@ -91,6 +91,7 @@ pub fn run(cli: &Cli) -> Exit {
     settings.set_support_reminders(config.support_reminders);
     settings.set_sync_notice(config.sync_error_notice);
     settings.on_open_support(|| links::open(support::URL));
+    settings.on_open_link(|url| links::open(&url));
     settings.set_graphics_software(renderer::is_software());
     {
         let weak = settings.as_weak();

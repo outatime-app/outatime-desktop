@@ -952,3 +952,30 @@ msgstr "Connectez vos comptes et choisissez ceux de leurs agendas qui vous alert
 
 msgid "{} of {} calendars on"
 msgstr "{} agendas actifs sur {}"
+
+msgid "Info"
+msgstr "Infos"
+
+msgid "About OUTATIME, updates and support."
+msgstr "À propos d’OUTATIME, mises à jour et soutien."
+
+msgid "Support"
+msgstr "Soutien"
+
+msgid "Links"
+msgstr "Liens"
+
+msgid "Open"
+msgstr "Ouvrir"
+
+msgid "Report a problem"
+msgstr "Signaler un problème"
+
+msgid "Opens the issues page on GitHub."
+msgstr "Ouvre la page des tickets sur GitHub."
+
+msgid "Source code"
+msgstr "Code source"
+
+msgid "Privacy policy"
+msgstr "Politique de confidentialité"
