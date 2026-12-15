@@ -103,8 +103,8 @@ pub fn events_for(day: usize) -> Vec<EventItem> {
 }
 
 pub fn accounts() -> Vec<AccountItem> {
-    let acc = |id: i32, email: &str| AccountItem { id, email: email.into(), provider: "Google".into(), kind: "google".into(), status: "Connected".into(), needs_reauth: false, failing: false };
-    let ics = AccountItem { id: 3, email: "Team Rome".into(), provider: "ICS".into(), kind: "ics".into(), status: "Connected".into(), needs_reauth: false, failing: false };
+    let acc = |id: i32, email: &str| AccountItem { id, email: email.into(), provider: "Google".into(), kind: "google".into(), status: "Connected".into(), needs_reauth: false, failing: false, calendars: "2 of 3 calendars on".into() };
+    let ics = AccountItem { id: 3, email: "Team Rome".into(), provider: "ICS".into(), kind: "ics".into(), status: "Connected".into(), needs_reauth: false, failing: false, calendars: "1 of 1 calendars on".into() };
     vec![acc(1, "matteo@example.com"), acc(2, "team@example.org"), ics]
 }
 
@@ -145,7 +145,6 @@ impl DaySource for DemoSource {
 /// Fill the settings window with fake accounts and calendars; a click on a swatch opens the color picker.
 pub fn fill_settings(settings: &SettingsWindow) {
     let rows = calendars();
-    settings.set_calendar_groups(crate::live::account_groups(&rows));
     let calendars = Rc::new(VecModel::from(rows));
     settings.set_accounts(ModelRc::new(VecModel::from(accounts())));
     settings.set_calendars(ModelRc::from(calendars.clone()));

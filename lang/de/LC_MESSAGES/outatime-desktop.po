@@ -946,3 +946,9 @@ msgstr "Bei Synchronisierungsproblemen warnen"
 
 msgid "A note near the tray when an account keeps failing to sync."
 msgstr "Ein Hinweis am Infobereich, wenn ein Konto wiederholt nicht synchronisiert werden kann."
+
+msgid "Connect your accounts and choose which of their calendars alert you."
+msgstr "Verbinde deine Konten und wähle, welche ihrer Kalender dich erinnern."
+
+msgid "{} of {} calendars on"
+msgstr "{} von {} Kalendern aktiv"

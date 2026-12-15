@@ -435,188 +435,8 @@ component TextBox inherits Rectangle {
 }
 
 component CalendarsPage inherits VerticalLayout {
-    in property <[CalendarItem]> calendars;
-    // One entry per account: each gets a card of its own.
-    in property <[string]> groups;
-    in-out property <int> open-row: -1;
-    in property <[bool]> global-lead-on;
-    callback lead-toggled(int, int, bool);
-    callback lead-reset(int);
-    callback set-color(int, color);
-    callback custom-color(int, string);
-    callback reset-color(int);
-    property <[color]> palette: [#5b6bb5, #3f8a8a, #7d8a3c, #c08a2c, #b5527a, #8a5bb5, #6b7785, #8a6a4a, #3f78b0, #4f955a, #7a4a6e, #3b3f45];
-    callback toggled(int, bool);
-    callback open-accounts();
-    spacing: 20px;
-    PageTitle {
-        title: @tr("Calendars");
-        subtitle: @tr("Choose which calendars alert you, and pick a color for each so you can tell them apart at a glance.");
-    }
-    if root.calendars.length == 0 : Card {
-        VerticalLayout {
-            alignment: center;
-            spacing: 14px;
-            padding-top: 36px;
-            padding-bottom: 36px;
-            padding-left: 32px;
-            padding-right: 32px;
-            Rectangle {
-                height: 60px;
-                Rectangle {
-                    x: (parent.width - self.width) / 2;
-                    width: 60px;
-                    height: 60px;
-                    border-radius: 30px;
-                    background: Theme.bg;
-                    border-width: 1px;
-                    border-color: Theme.border;
-                    CalendarLogo { size: 28px; x: 16px; y: 16px; }
-                }
-            }
-            Text {
-                text: @tr("No calendars yet");
-                color: Theme.text;
-                font-size: 16px;
-                font-weight: 500;
-                horizontal-alignment: center;
-            }
-            Text {
-                text: @tr("Connect an account in Accounts and its calendars will show up here, ready to be switched on or off.");
-                color: Theme.text-muted;
-                font-size: 13px;
-                horizontal-alignment: center;
-                wrap: word-wrap;
-            }
-            Rectangle {
-                height: 36px;
-                GhostButton {
-                    x: (parent.width - self.width) / 2;
-                    width: self.preferred-width;
-                    text: @tr("Go to Accounts");
-                    clicked => { root.open-accounts(); }
-                }
-            }
-        }
-    }
-    for g in root.groups : Card {
-        // The list is sorted by account, so a group's rows are consecutive.
-        Rectangle {
-            height: 44px;
-            HorizontalLayout {
-                Text {
-                    text: g;
-                    color: Theme.text;
-                    font-size: 16px;
-                    font-weight: 600;
-                    horizontal-alignment: left;
-                    vertical-alignment: center;
-                    overflow: elide;
-                }
-            }
-        }
-        for c[i] in root.calendars : VerticalLayout {
-            if c.account == g : VerticalLayout {
-            if i > 0 && root.calendars[i - 1].account == c.account : Divider { }
-            Rectangle {
-                height: 56px;
-                HorizontalLayout {
-                    spacing: 12px;
-                    VerticalLayout {
-                        alignment: center;
-                        Rectangle {
-                            width: 20px;
-                            height: 20px;
-                            border-radius: 10px;
-                            background: c.tone;
-                            border-width: 1px;
-                            border-color: Theme.border-strong;
-                            TouchArea {
-                                mouse-cursor: pointer;
-                                clicked => { root.open-row = root.open-row == i ? -1 : i; }
-                            }
-                        }
-                    }
-                    VerticalLayout {
-                        horizontal-stretch: 1;
-                        alignment: center;
-                        Text { text: c.name; color: Theme.text; font-size: 14px; }
-                    }
-                    Text {
-                        text: c.lead;
-                        color: Theme.text-dim;
-                        font-size: 13px;
-                        vertical-alignment: center;
-                    }
-                    VerticalLayout {
-                        alignment: center;
-                        Toggle {
-                            checked: c.enabled;
-                            toggled(v) => { root.toggled(i, v); }
-                        }
-                    }
-                }
-            }
-            if root.open-row == i : VerticalLayout {
-                padding-bottom: 14px;
-                spacing: 12px;
-                HorizontalLayout {
-                    spacing: 8px;
-                    padding-left: 32px;
-                    for color in root.palette : Rectangle {
-                        width: 24px;
-                        height: 24px;
-                        border-radius: 12px;
-                        background: color;
-                        border-width: c.tone == color ? 3px : 1px;
-                        border-color: c.tone == color ? Theme.text : Theme.border-strong;
-                        TouchArea {
-                            mouse-cursor: pointer;
-                            clicked => { root.set-color(i, color); }
-                        }
-                    }
-                    Rectangle { horizontal-stretch: 1; }
-                }
-                HorizontalLayout {
-                    spacing: 10px;
-                    padding-left: 32px;
-                    Text { text: @tr("Custom"); color: Theme.text-dim; font-size: 13px; vertical-alignment: center; }
-                    HexBox { accepted(t) => { root.custom-color(i, t); } }
-                    Rectangle { horizontal-stretch: 1; }
-                    GhostButton { text: @tr("Reset color"); clicked => { root.reset-color(i); } }
-                }
-                VerticalLayout {
-                    alignment: start;
-                    spacing: 6px;
-                    padding-left: 32px;
-                    Text { text: @tr("Reminders for this calendar"); color: Theme.text-dim; font-size: 13px; }
-                    Text {
-                        text: c.custom-lead ? @tr("Custom times, only for this calendar.") : @tr("Using the global times from Alerts. Pick other times to override them for this calendar.");
-                        color: Theme.text-muted;
-                        font-size: 12px;
-                        wrap: word-wrap;
-                    }
-                    HorizontalLayout {
-                        spacing: 6px;
-                        for label[j] in [@tr("{}m", 1), @tr("{}m", 2), @tr("{}m", 5), @tr("{}m", 10), @tr("{}m", 30)] : Chip {
-                            text: label;
-                            controlled: true;
-                            checked: c.custom-lead ? c.leads[j] : root.global-lead-on[j];
-                            toggled(v) => { root.lead-toggled(i, j, v); }
-                        }
-                        Rectangle { horizontal-stretch: 1; }
-                        if c.custom-lead : GhostButton { text: @tr("Use global times"); clicked => { root.lead-reset(i); } }
-                    }
-                }
-            }
-            }
-        }
-    }
-    Rectangle { vertical-stretch: 1; }
-}
-
-component AccountsPage inherits VerticalLayout {
     in property <[AccountItem]> accounts;
+    in property <[CalendarItem]> calendars;
     in property <bool> login-pending;
     in property <string> note;
     // The form for adding an ICS calendar by its web address.
@@ -627,6 +447,18 @@ component AccountsPage inherits VerticalLayout {
     property <bool> name-touched;
     // Account being asked "remove it?"; -1 when none.
     property <int> confirm-id: -1;
+    // The account whose calendars are showing (an accordion: one at a time); -1 when none.
+    in-out property <int> open-id: -1;
+    // The calendar whose color and reminders are showing; -1 when none.
+    in-out property <int> open-row: -1;
+    in property <[bool]> global-lead-on;
+    callback lead-toggled(int, int, bool);
+    callback lead-reset(int);
+    callback set-color(int, color);
+    callback custom-color(int, string);
+    callback reset-color(int);
+    property <[color]> palette: [#5b6bb5, #3f8a8a, #7d8a3c, #c08a2c, #b5527a, #8a5bb5, #6b7785, #8a6a4a, #3f78b0, #4f955a, #7a4a6e, #3b3f45];
+    callback toggled(int, bool);
     callback ics-url-edited(string);
     callback add();
     callback add-ics(string, string);
@@ -638,8 +470,8 @@ component AccountsPage inherits VerticalLayout {
     in property <int> sync-state;
     spacing: 20px;
     PageTitle {
-        title: @tr("Accounts");
-        subtitle: @tr("Connect the accounts that hold your calendars. Read-only access.");
+        title: @tr("Calendars");
+        subtitle: @tr("Connect your accounts and choose which of their calendars alert you.");
     }
     HorizontalLayout {
         spacing: 12px;
@@ -775,75 +607,209 @@ component AccountsPage inherits VerticalLayout {
             }
         }
     }
-    if root.accounts.length > 0 : Card {
-        for a[i] in root.accounts : VerticalLayout {
-            if i > 0 : Divider { }
-            Rectangle {
-                height: 68px;
-                HorizontalLayout {
-                    spacing: 14px;
-                    VerticalLayout {
-                        alignment: center;
-                        Rectangle {
-                            width: 38px;
-                            height: 38px;
-                            border-radius: 19px;
-                            background: Theme.bg;
-                            border-width: 1px;
-                            border-color: Theme.border;
-                            if a.kind != "ics" : GoogleLogo { size: 20px; x: 9px; y: 9px; }
-                            if a.kind == "ics" : CalendarLogo { size: 20px; x: 9px; y: 9px; }
-                        }
+    for a[ai] in root.accounts : Card {
+        // Header: tap it to show or hide the account's calendars.
+        Rectangle {
+            height: 68px;
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.open-id = root.open-id == a.id ? -1 : a.id; root.open-row = -1; root.confirm-id = -1; }
+            }
+            HorizontalLayout {
+                spacing: 14px;
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 38px;
+                        height: 38px;
+                        border-radius: 19px;
+                        background: Theme.bg;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        if a.kind != "ics" : GoogleLogo { size: 20px; x: 9px; y: 9px; }
+                        if a.kind == "ics" : CalendarLogo { size: 20px; x: 9px; y: 9px; }
                     }
-                    VerticalLayout {
-                        horizontal-stretch: 1;
-                        alignment: center;
-                        spacing: 2px;
-                        Text { text: a.email; color: Theme.text; font-size: 14px; overflow: elide; }
-                        if root.confirm-id == a.id : Text { text: @tr("Remove this account and its calendars?"); color: Theme.accent-text; font-size: 12px; overflow: elide; }
-                        if root.confirm-id != a.id : HorizontalLayout {
-                            spacing: 6px;
-                            alignment: start;
-                            VerticalLayout { alignment: center; Dot { tone: a.failing ? Theme.danger : a.needs-reauth ? Theme.accent : Theme.success; } }
-                            Text { text: a.status; color: a.failing ? Theme.danger : a.needs-reauth ? Theme.accent-text : Theme.text-dim; font-size: 12px; vertical-alignment: center; }
-                        }
-                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 2px;
+                    Text { text: a.email; color: Theme.text; font-size: 14px; overflow: elide; }
                     HorizontalLayout {
-                        spacing: 8px;
-                        if root.confirm-id == a.id : VerticalLayout {
-                            alignment: center;
-                            GhostButton { text: @tr("Cancel"); height: 32px; clicked => { root.confirm-id = -1; } }
+                        spacing: 6px;
+                        alignment: start;
+                        VerticalLayout { alignment: center; Dot { tone: a.failing ? Theme.danger : a.needs-reauth ? Theme.accent : Theme.success; } }
+                        Text { text: a.status; color: a.failing ? Theme.danger : a.needs-reauth ? Theme.accent-text : Theme.text-dim; font-size: 12px; vertical-alignment: center; }
+                        Text { text: "·  " + a.calendars; color: Theme.text-muted; font-size: 12px; vertical-alignment: center; overflow: elide; }
+                    }
+                }
+                if a.needs-reauth : VerticalLayout {
+                    alignment: center;
+                    PrimaryButton {
+                        text: @tr("Reconnect");
+                        height: 32px;
+                        width: 110px;
+                        clicked => { root.reconnect(ai); }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Text {
+                        width: 20px;
+                        text: root.open-id == a.id ? "\u{E70E}" : "\u{E70D}";
+                        font-family: "Segoe MDL2 Assets";
+                        font-size: 12px;
+                        color: Theme.text-dim;
+                        horizontal-alignment: center;
+                    }
+                }
+            }
+        }
+        if root.open-id == a.id : VerticalLayout {
+            Divider { }
+            Rectangle { height: 10px; }
+            Text {
+                text: a.provider;
+                color: Theme.text-muted;
+                font-size: 12px;
+                wrap: word-wrap;
+            }
+            for c[i] in root.calendars : VerticalLayout {
+                if c.account == a.email : VerticalLayout {
+                    if i > 0 && root.calendars[i - 1].account == c.account : Divider { }
+                    Rectangle {
+                        height: 56px;
+                        HorizontalLayout {
+                            spacing: 12px;
+                            VerticalLayout {
+                                alignment: center;
+                                Rectangle {
+                                    width: 20px;
+                                    height: 20px;
+                                    border-radius: 10px;
+                                    background: c.tone;
+                                    border-width: 1px;
+                                    border-color: Theme.border-strong;
+                                    TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => { root.open-row = root.open-row == i ? -1 : i; }
+                                    }
+                                }
+                            }
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                Text { text: c.name; color: Theme.text; font-size: 14px; }
+                            }
+                            Text {
+                                text: c.lead;
+                                color: Theme.text-dim;
+                                font-size: 13px;
+                                vertical-alignment: center;
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                Toggle {
+                                    checked: c.enabled;
+                                    toggled(v) => { root.toggled(i, v); }
+                                }
+                            }
                         }
-                        if root.confirm-id != a.id : VerticalLayout {
-                            alignment: center;
-                            if a.needs-reauth : PrimaryButton {
-                                text: @tr("Reconnect");
-                                height: 32px;
-                                width: 110px;
-                                clicked => { root.reconnect(i); }
+                    }
+                    if root.open-row == i : VerticalLayout {
+                        padding-bottom: 14px;
+                        spacing: 12px;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            padding-left: 32px;
+                            for color in root.palette : Rectangle {
+                                width: 24px;
+                                height: 24px;
+                                border-radius: 12px;
+                                background: color;
+                                border-width: c.tone == color ? 3px : 1px;
+                                border-color: c.tone == color ? Theme.text : Theme.border-strong;
+                                TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => { root.set-color(i, color); }
+                                }
                             }
-                            if !a.needs-reauth : GhostButton {
-                                text: !(root.sync-id == a.id && root.sync-state != 0) ? @tr("Sync now") : root.sync-state == 1 ? @tr("Syncing…") : root.sync-state == 2 ? @tr("Updated") : @tr("Failed");
-                                tone: root.sync-id == a.id && root.sync-state == 2 ? Theme.success : root.sync-id == a.id && root.sync-state == 3 ? Theme.accent-text : Theme.text;
-                                enabled: root.sync-state == 0;
-                                width: 130px;
-                                height: 32px;
-                                clicked => { root.sync-account(i); }
-                            }
+                            Rectangle { horizontal-stretch: 1; }
+                        }
+                        HorizontalLayout {
+                            spacing: 10px;
+                            padding-left: 32px;
+                            Text { text: @tr("Custom"); color: Theme.text-dim; font-size: 13px; vertical-alignment: center; }
+                            HexBox { accepted(t) => { root.custom-color(i, t); } }
+                            Rectangle { horizontal-stretch: 1; }
+                            GhostButton { text: @tr("Reset color"); clicked => { root.reset-color(i); } }
                         }
                         VerticalLayout {
-                            alignment: center;
-                            GhostButton {
-                                text: root.confirm-id == a.id ? @tr("Yes, remove") : @tr("Remove");
-                                height: 32px;
-                                tone: Theme.accent-text;
-                                clicked => {
-                                    if (root.confirm-id == a.id) {
-                                        root.confirm-id = -1;
-                                        root.remove(i);
-                                    } else {
-                                        root.confirm-id = a.id;
-                                    }
+                            alignment: start;
+                            spacing: 6px;
+                            padding-left: 32px;
+                            Text { text: @tr("Reminders for this calendar"); color: Theme.text-dim; font-size: 13px; }
+                            Text {
+                                text: c.custom-lead ? @tr("Custom times, only for this calendar.") : @tr("Using the global times from Alerts. Pick other times to override them for this calendar.");
+                                color: Theme.text-muted;
+                                font-size: 12px;
+                                wrap: word-wrap;
+                            }
+                            HorizontalLayout {
+                                spacing: 6px;
+                                for label[j] in [@tr("{}m", 1), @tr("{}m", 2), @tr("{}m", 5), @tr("{}m", 10), @tr("{}m", 30)] : Chip {
+                                    text: label;
+                                    controlled: true;
+                                    checked: c.custom-lead ? c.leads[j] : root.global-lead-on[j];
+                                    toggled(v) => { root.lead-toggled(i, j, v); }
+                                }
+                                Rectangle { horizontal-stretch: 1; }
+                                if c.custom-lead : GhostButton { text: @tr("Use global times"); clicked => { root.lead-reset(i); } }
+                            }
+                        }
+                    }
+                }
+            }
+            Divider { }
+            // What can be done with the account itself.
+            Rectangle {
+                height: 52px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: end;
+                    if root.confirm-id == a.id : VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        Text { text: @tr("Remove this account and its calendars?"); color: Theme.accent-text; font-size: 12px; overflow: elide; }
+                    }
+                    if root.confirm-id == a.id : VerticalLayout {
+                        alignment: center;
+                        GhostButton { text: @tr("Cancel"); height: 32px; clicked => { root.confirm-id = -1; } }
+                    }
+                    if root.confirm-id != a.id && !a.needs-reauth : VerticalLayout {
+                        alignment: center;
+                        GhostButton {
+                            text: !(root.sync-id == a.id && root.sync-state != 0) ? @tr("Sync now") : root.sync-state == 1 ? @tr("Syncing…") : root.sync-state == 2 ? @tr("Updated") : @tr("Failed");
+                            tone: root.sync-id == a.id && root.sync-state == 2 ? Theme.success : root.sync-id == a.id && root.sync-state == 3 ? Theme.accent-text : Theme.text;
+                            enabled: root.sync-state == 0;
+                            width: 130px;
+                            height: 32px;
+                            clicked => { root.sync-account(ai); }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        GhostButton {
+                            text: root.confirm-id == a.id ? @tr("Yes, remove") : @tr("Remove");
+                            height: 32px;
+                            tone: Theme.accent-text;
+                            clicked => {
+                                if (root.confirm-id == a.id) {
+                                    root.confirm-id = -1;
+                                    root.open-id = -1;
+                                    root.remove(ai);
+                                } else {
+                                    root.confirm-id = a.id;
                                 }
                             }
                         }
@@ -953,6 +919,13 @@ component AlertsPage inherits VerticalLayout {
         root.shortcuts-requested();
     }
     callback restore();
+    // Quiet hours: when popups and sounds stay away.
+    in-out property <bool> quiet-enabled;
+    in-out property <int> quiet-from;
+    in-out property <int> quiet-to;
+    in-out property <[bool]> quiet-days;
+    callback quiet-changed();
+    callback quiet-day-toggled(int, bool);
     spacing: 20px;
     PageTitle {
         title: @tr("Alerts");
@@ -1189,53 +1162,36 @@ component AlertsPage inherits VerticalLayout {
         }
       }
     }
-    HorizontalLayout {
-        GhostButton { text: @tr("Restore defaults"); clicked => { root.restore(); } }
-        Rectangle { horizontal-stretch: 1; }
-    }
-    Rectangle { vertical-stretch: 1; }
-}
-
-component QuietPage inherits VerticalLayout {
-    in-out property <bool> enabled;
-    in-out property <int> from-min;
-    in-out property <int> to-min;
-    in-out property <[bool]> days;
-    callback changed();
-    callback day-toggled(int, bool);
-    callback restore();
-    spacing: 20px;
-    PageTitle {
-        title: @tr("Quiet hours");
-        subtitle: @tr("No popups or sounds during quiet hours or on quiet days. The tray icon keeps updating.");
-    }
-    Card {
+    VerticalLayout {
+      spacing: 10px;
+      SectionTitle { glyph: "\u{E708}"; text: @tr("Quiet hours"); }
+      Card {
         SettingRow {
             label: @tr("Mute overnight");
             hint: @tr("Applies every day, across midnight.");
             Toggle {
-                checked <=> root.enabled;
-                toggled(v) => { root.changed(); }
+                checked <=> root.quiet-enabled;
+                toggled(v) => { root.quiet-changed(); }
             }
         }
         Divider { }
         SettingRow {
             label: @tr("From");
             TimeBox {
-                minutes <=> root.from-min;
-                edited => { root.changed(); }
+                minutes <=> root.quiet-from;
+                edited => { root.quiet-changed(); }
             }
         }
         Divider { }
         SettingRow {
             label: @tr("Until");
             TimeBox {
-                minutes <=> root.to-min;
-                edited => { root.changed(); }
+                minutes <=> root.quiet-to;
+                edited => { root.quiet-changed(); }
             }
         }
-    }
-    Card {
+      }
+      Card {
         VerticalLayout {
             padding-top: 14px;
             padding-bottom: 14px;
@@ -1244,7 +1200,7 @@ component QuietPage inherits VerticalLayout {
                 spacing: 2px;
                 Text { text: @tr("Quiet days"); color: Theme.text; font-size: 14px; }
                 Text { text: @tr("No notifications at all on the selected days."); color: Theme.text-muted; font-size: 12px; }
-                if root.days[5] && root.days[6] && root.enabled : Text {
+                if root.quiet-days[5] && root.quiet-days[6] && root.quiet-enabled : Text {
                     text: @tr("Together with the overnight quiet hours, Saturday and Sunday make one continuous silence: from Friday evening to Monday morning.");
                     color: Theme.text-muted;
                     font-size: 12px;
@@ -1257,11 +1213,12 @@ component QuietPage inherits VerticalLayout {
                 for label[i] in [@tr("Mon"), @tr("Tue"), @tr("Wed"), @tr("Thu"), @tr("Fri"), @tr("Sat"), @tr("Sun")] : Chip {
                     text: label;
                     controlled: true;
-                    checked: root.days[i];
-                    toggled(v) => { root.day-toggled(i, v); }
+                    checked: root.quiet-days[i];
+                    toggled(v) => { root.quiet-day-toggled(i, v); }
                 }
             }
         }
+      }
     }
     HorizontalLayout {
         GhostButton { text: @tr("Restore defaults"); clicked => { root.restore(); } }
@@ -1504,12 +1461,13 @@ export component SettingsWindow inherits Window {
 
     in property <[AccountItem]> accounts;
     in property <[CalendarItem]> calendars;
-    in property <[string]> calendar-groups;
     in property <bool> login-pending;
     in property <string> note;
     in-out property <int> page: 0;
     callback theme-changed(int);
     in-out property <int> open-calendar-row: -1;
+    // The account whose calendars are showing on the Calendars page; -1 when none.
+    in-out property <int> open-account-id: -1;
     callback set-calendar-color(int, color);
     callback custom-calendar-color(int, string);
     callback reset-calendar-color(int);
@@ -1528,40 +1486,40 @@ export component SettingsWindow inherits Window {
     // Search: the index of settings (names are translated), what the box holds, and the matches
     // (filled by Rust on every edit).
     in property <[SearchEntry]> search-index: [
-        { label: @tr("Accounts"), page: 0, place: @tr("Accounts"), hint: "", glow: "" },
-        { label: @tr("Add calendar"), page: 0, place: @tr("Accounts"), hint: "", glow: @tr("Accounts") },
-        { label: @tr("Calendars"), page: 1, place: @tr("Calendars"), hint: "", glow: "" },
-        { label: @tr("Reminders for this calendar"), page: 1, place: @tr("Calendars"), hint: "", glow: @tr("Calendars") },
-        { label: @tr("Remind me before"), page: 2, place: @tr("Alerts"), hint: @tr("Pick several to get more than one reminder."), glow: "" },
-        { label: @tr("Snooze for"), page: 2, place: @tr("Alerts"), hint: @tr("Never goes past the final alert."), glow: "" },
-        { label: @tr("Final alert"), page: 2, place: @tr("Alerts"), hint: @tr("Reopens before the start unless you dismiss the event."), glow: "" },
-        { label: @tr("Postpone choices"), page: 2, place: @tr("Alerts"), hint: @tr("Minutes from the click. Choices that end after the event disappear."), glow: "" },
-        { label: @tr("Show alert on"), page: 2, place: @tr("Alerts"), hint: "", glow: "" },
-        { label: @tr("Screen"), page: 2, place: @tr("Alerts"), hint: "", glow: "" },
-        { label: @tr("Popup position"), page: 2, place: @tr("Alerts"), hint: "", glow: "" },
-        { label: @tr("Popup size"), page: 2, place: @tr("Alerts"), hint: "", glow: "" },
-        { label: @tr("Test alert"), page: 2, place: @tr("Alerts"), hint: "", glow: "" },
-        { label: @tr("Sound"), page: 2, place: @tr("Alerts"), hint: @tr("Click a sound to hear it."), glow: "" },
-        { label: @tr("Volume"), page: 2, place: @tr("Alerts"), hint: "", glow: "" },
-        { label: @tr("Fade in"), page: 2, place: @tr("Alerts"), hint: @tr("The sound rises over the first 5 seconds."), glow: "" },
-        { label: @tr("Louder if ignored"), page: 2, place: @tr("Alerts"), hint: @tr("Volume is already at maximum."), glow: "" },
-        { label: @tr("Only events with a meeting link"), page: 2, place: @tr("Alerts"), hint: @tr("Meet, Zoom, Teams and Webex links are detected."), glow: "" },
-        { label: @tr("Skip all-day events"), page: 2, place: @tr("Alerts"), hint: "", glow: "" },
-        { label: @tr("Skip declined events"), page: 2, place: @tr("Alerts"), hint: "", glow: "" },
-        { label: @tr("Hold reminders in full screen"), page: 2, place: @tr("Alerts"), hint: @tr("While a full-screen app or presentation is active. The final alert still shows."), glow: "" },
-        { label: @tr("Mute overnight"), page: 3, place: @tr("Quiet hours"), hint: @tr("Applies every day, across midnight."), glow: "" },
-        { label: @tr("Quiet days"), page: 3, place: @tr("Quiet hours"), hint: "", glow: "" },
-        { label: @tr("Theme"), page: 4, place: @tr("General"), hint: @tr("System follows the Windows light or dark setting."), glow: "" },
-        { label: @tr("Start with Windows"), page: 4, place: @tr("General"), hint: "", glow: "" },
-        { label: @tr("Show time remaining on tray icon"), page: 4, place: @tr("General"), hint: @tr("Hours when far away, minutes when close."), glow: "" },
-        { label: @tr("Warn me about sync problems"), page: 4, place: @tr("General"), hint: @tr("A note near the tray when an account keeps failing to sync."), glow: "" },
-        { label: @tr("Privacy mode"), page: 4, place: @tr("General"), hint: @tr("Hides event titles and details in popups until you click the eye."), glow: "" },
-        { label: @tr("Reduce animations"), page: 4, place: @tr("General"), hint: @tr("Fewer fades and transitions, for a calmer, more responsive interface."), glow: "" },
-        { label: @tr("Language"), page: 4, place: @tr("General"), hint: "", glow: "" },
-        { label: @tr("Join the meeting"), page: 2, place: @tr("Alerts"), hint: @tr("Shortcuts that work from any window while an alert is on screen."), glow: "" },
-        { label: @tr("Check for updates"), page: 4, place: @tr("General"), hint: @tr("Looks on GitHub at start and once a day. Nothing installs without your click."), glow: "" },
-        { label: @tr("Low-memory graphics"), page: 4, place: @tr("General"), hint: "", glow: "" },
-        { label: @tr("Support Outatime"), page: 4, place: @tr("General"), hint: @tr("Free and open source. If it keeps you on time, you can buy me a coffee."), glow: "" }
+        { label: @tr("Accounts"), page: 0, place: @tr("Calendars"), hint: "", glow: @tr("Calendars") },
+        { label: @tr("Add calendar"), page: 0, place: @tr("Calendars"), hint: "", glow: @tr("Calendars") },
+        { label: @tr("Calendars"), page: 0, place: @tr("Calendars"), hint: "", glow: "" },
+        { label: @tr("Reminders for this calendar"), page: 0, place: @tr("Calendars"), hint: "", glow: @tr("Calendars") },
+        { label: @tr("Remind me before"), page: 1, place: @tr("Alerts"), hint: @tr("Pick several to get more than one reminder."), glow: "" },
+        { label: @tr("Snooze for"), page: 1, place: @tr("Alerts"), hint: @tr("Never goes past the final alert."), glow: "" },
+        { label: @tr("Final alert"), page: 1, place: @tr("Alerts"), hint: @tr("Reopens before the start unless you dismiss the event."), glow: "" },
+        { label: @tr("Postpone choices"), page: 1, place: @tr("Alerts"), hint: @tr("Minutes from the click. Choices that end after the event disappear."), glow: "" },
+        { label: @tr("Show alert on"), page: 1, place: @tr("Alerts"), hint: "", glow: "" },
+        { label: @tr("Screen"), page: 1, place: @tr("Alerts"), hint: "", glow: "" },
+        { label: @tr("Popup position"), page: 1, place: @tr("Alerts"), hint: "", glow: "" },
+        { label: @tr("Popup size"), page: 1, place: @tr("Alerts"), hint: "", glow: "" },
+        { label: @tr("Test alert"), page: 1, place: @tr("Alerts"), hint: "", glow: "" },
+        { label: @tr("Sound"), page: 1, place: @tr("Alerts"), hint: @tr("Click a sound to hear it."), glow: "" },
+        { label: @tr("Volume"), page: 1, place: @tr("Alerts"), hint: "", glow: "" },
+        { label: @tr("Fade in"), page: 1, place: @tr("Alerts"), hint: @tr("The sound rises over the first 5 seconds."), glow: "" },
+        { label: @tr("Louder if ignored"), page: 1, place: @tr("Alerts"), hint: @tr("Volume is already at maximum."), glow: "" },
+        { label: @tr("Only events with a meeting link"), page: 1, place: @tr("Alerts"), hint: @tr("Meet, Zoom, Teams and Webex links are detected."), glow: "" },
+        { label: @tr("Skip all-day events"), page: 1, place: @tr("Alerts"), hint: "", glow: "" },
+        { label: @tr("Skip declined events"), page: 1, place: @tr("Alerts"), hint: "", glow: "" },
+        { label: @tr("Hold reminders in full screen"), page: 1, place: @tr("Alerts"), hint: @tr("While a full-screen app or presentation is active. The final alert still shows."), glow: "" },
+        { label: @tr("Mute overnight"), page: 1, place: @tr("Quiet hours"), hint: @tr("Applies every day, across midnight."), glow: "" },
+        { label: @tr("Quiet days"), page: 1, place: @tr("Quiet hours"), hint: "", glow: "" },
+        { label: @tr("Theme"), page: 2, place: @tr("General"), hint: @tr("System follows the Windows light or dark setting."), glow: "" },
+        { label: @tr("Start with Windows"), page: 2, place: @tr("General"), hint: "", glow: "" },
+        { label: @tr("Show time remaining on tray icon"), page: 2, place: @tr("General"), hint: @tr("Hours when far away, minutes when close."), glow: "" },
+        { label: @tr("Warn me about sync problems"), page: 2, place: @tr("General"), hint: @tr("A note near the tray when an account keeps failing to sync."), glow: "" },
+        { label: @tr("Privacy mode"), page: 2, place: @tr("General"), hint: @tr("Hides event titles and details in popups until you click the eye."), glow: "" },
+        { label: @tr("Reduce animations"), page: 2, place: @tr("General"), hint: @tr("Fewer fades and transitions, for a calmer, more responsive interface."), glow: "" },
+        { label: @tr("Language"), page: 2, place: @tr("General"), hint: "", glow: "" },
+        { label: @tr("Join the meeting"), page: 1, place: @tr("Alerts"), hint: @tr("Shortcuts that work from any window while an alert is on screen."), glow: "" },
+        { label: @tr("Check for updates"), page: 2, place: @tr("General"), hint: @tr("Looks on GitHub at start and once a day. Nothing installs without your click."), glow: "" },
+        { label: @tr("Low-memory graphics"), page: 2, place: @tr("General"), hint: "", glow: "" },
+        { label: @tr("Support Outatime"), page: 2, place: @tr("General"), hint: @tr("Free and open source. If it keeps you on time, you can buy me a coffee."), glow: "" }
     ];
     in-out property <string> search-text;
     in-out property <[SearchEntry]> search-hits;
@@ -1593,7 +1551,7 @@ export component SettingsWindow inherits Window {
         Highlight.peak = false;
         Highlight.label = @tr("Check for updates");
         root.hl-tick = 1;
-        root.page = 4;
+        root.page = 2;
     }
     // Sequence after a result is clicked, in 100 ms steps: glow in, scroll to the row, glow out.
     in-out property <int> hl-tick: 0;
@@ -1740,11 +1698,9 @@ export component SettingsWindow inherits Window {
                     Text { text: ">"; color: Theme.accent; font-family: "Racing Sans One"; font-size: 20px; vertical-alignment: center; }
                 }
                 Rectangle { height: 22px; }
-                NavItem { label: @tr("Accounts"); active: root.page == 0; clicked => { root.page = 0; } }
-                NavItem { label: @tr("Calendars"); active: root.page == 1; clicked => { root.page = 1; } }
-                NavItem { label: @tr("Alerts"); active: root.page == 2; clicked => { root.page = 2; } }
-                NavItem { label: @tr("Quiet hours"); active: root.page == 3; clicked => { root.page = 3; } }
-                NavItem { label: root.update-available ? @tr("General") + "  \u{2022}" : @tr("General"); active: root.page == 4; clicked => { root.page = 4; } }
+                NavItem { label: @tr("Calendars"); active: root.page == 0; clicked => { root.page = 0; } }
+                NavItem { label: @tr("Alerts"); active: root.page == 1; clicked => { root.page = 1; } }
+                NavItem { label: root.update-available ? @tr("General") + "  \u{2022}" : @tr("General"); active: root.page == 2; clicked => { root.page = 2; } }
                 Rectangle { vertical-stretch: 1; }
             }
         }
@@ -1787,8 +1743,11 @@ export component SettingsWindow inherits Window {
                 content := VerticalLayout {
                 width: parent.width;
                 padding: 32px;
-                if root.page == 0 : AccountsPage {
+                if root.page == 0 : CalendarsPage {
                     accounts: root.accounts;
+                    calendars: root.calendars;
+                    open-row <=> root.open-calendar-row;
+                    open-id <=> root.open-account-id;
                     sync-id: root.sync-id;
                     sync-state: root.sync-state;
                     login-pending: root.login-pending;
@@ -1808,12 +1767,6 @@ export component SettingsWindow inherits Window {
                         root.sync-state = 1;
                         root.sync-account(i);
                     }
-                }
-                if root.page == 1 : CalendarsPage {
-                    open-row <=> root.open-calendar-row;
-                    calendars: root.calendars;
-                    groups: root.calendar-groups;
-                    open-accounts => { root.page = 0; }
                     global-lead-on: root.lead-on;
                     lead-toggled(i, j, v) => { root.calendar-lead-toggled(i, j, v); root.saved-shown = true; }
                     lead-reset(i) => { root.calendar-lead-reset(i); root.saved-shown = true; }
@@ -1822,7 +1775,7 @@ export component SettingsWindow inherits Window {
                     reset-color(i) => { root.reset-calendar-color(i); }
                     toggled(i, v) => { root.calendar-toggled(i, v); root.saved-shown = true; }
                 }
-                if root.page == 2 : AlertsPage {
+                if root.page == 1 : AlertsPage {
                     lead-on <=> root.lead-on;
                     snooze-index <=> root.snooze-index;
                     final-index <=> root.final-index;
@@ -1857,18 +1810,15 @@ export component SettingsWindow inherits Window {
                     monitors-requested => { root.monitors-requested(); }
                     lead-toggled(i, v) => { root.lead-toggled(i, v); root.saved-shown = true; }
                     changed => { root.alerts-changed(); root.saved-shown = true; }
-                    restore => { root.restore-alerts(); root.shortcuts-requested(); }
+                    quiet-enabled <=> root.quiet-enabled;
+                    quiet-from <=> root.quiet-from;
+                    quiet-to <=> root.quiet-to;
+                    quiet-days <=> root.quiet-days;
+                    quiet-changed => { root.quiet-changed(); root.saved-shown = true; }
+                    quiet-day-toggled(i, v) => { root.quiet-day-toggled(i, v); root.saved-shown = true; }
+                    restore => { root.restore-alerts(); root.restore-quiet(); root.shortcuts-requested(); }
                 }
-                if root.page == 3 : QuietPage {
-                    enabled <=> root.quiet-enabled;
-                    from-min <=> root.quiet-from;
-                    to-min <=> root.quiet-to;
-                    days <=> root.quiet-days;
-                    changed => { root.quiet-changed(); root.saved-shown = true; }
-                    day-toggled(i, v) => { root.quiet-day-toggled(i, v); root.saved-shown = true; }
-                    restore => { root.restore-quiet(); }
-                }
-                if root.page == 4 : GeneralPage {
+                if root.page == 2 : GeneralPage {
                     start-with-windows <=> root.start-with-windows;
                     tray-countdown <=> root.tray-countdown;
                     privacy-mode <=> root.privacy-mode;

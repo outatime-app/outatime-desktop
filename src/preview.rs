@@ -30,6 +30,7 @@ pub fn run(cli: &Cli) {
 
     let settings = build_settings();
     settings.set_open_calendar_row(if cli.tag.contains("picker") { 0 } else { -1 });
+    settings.set_open_account_id(if cli.tag.contains("open") || cli.tag.contains("picker") { 1 } else { -1 });
     crate::demo::fill_settings(&settings);
     crate::prefs::show(&settings, &crate::config::Config::default());
     if cli.tag.contains("choose") {

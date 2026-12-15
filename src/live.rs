@@ -369,6 +369,10 @@ pub fn refresh_settings(settings: &SettingsWindow, store: &Mutex<Store>) {
                 .into(),
                 needs_reauth: health == Health::Reauth,
                 failing: health == Health::Failing,
+                calendars: {
+                    let mine: Vec<_> = calendars.iter().filter(|c| c.account_email == a.title()).collect();
+                    t!("{} of {} calendars on", mine.iter().filter(|c| c.enabled).count(), mine.len()).into()
+                },
             }
         })
         .collect();
@@ -394,19 +398,7 @@ pub fn refresh_settings(settings: &SettingsWindow, store: &Mutex<Store>) {
         })
         .collect();
     settings.set_accounts(ModelRc::new(VecModel::from(account_rows)));
-    settings.set_calendar_groups(account_groups(&calendar_rows));
     settings.set_calendars(ModelRc::new(VecModel::from(calendar_rows)));
-}
-
-/// The accounts the calendars belong to, each once, in order: the Calendars page draws one card per account.
-pub fn account_groups(rows: &[CalendarItem]) -> ModelRc<slint::SharedString> {
-    let mut groups: Vec<slint::SharedString> = Vec::new();
-    for r in rows {
-        if !groups.contains(&r.account) {
-            groups.push(r.account.clone());
-        }
-    }
-    ModelRc::new(VecModel::from(groups))
 }
 
 /// Callback for the sync service: applies its notes on the UI thread.

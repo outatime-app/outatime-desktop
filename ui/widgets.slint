@@ -84,6 +84,8 @@ export struct AccountItem {
     needs-reauth: bool,
     // The last sync failed (red dot); needs-reauth is the orange one.
     failing: bool,
+    // "3 of 5 calendars on".
+    calendars: string,
 }
 
 export component Dot inherits Rectangle {
