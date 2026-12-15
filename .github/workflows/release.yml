@@ -32,16 +32,18 @@ jobs:
           if ($cargo -ne $v) { throw "Cargo.toml version $cargo does not match tag $v" }
           "version=$v" >> $env:GITHUB_OUTPUT
 
+      # Clippy and tests run in CI on every pull request and on main. A release only goes out for a
+      # commit where all three CI jobs have finished and passed, so they are not repeated here.
+      - name: CI must be green on this commit
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $r = gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/check-runs" --jq '[.check_runs[] | select(.name == "check" or .name == "coverage" or .name == "audit") | "\(.name)=\(.conclusion)"] | sort | join(",")'
+          if ($r -ne "audit=success,check=success,coverage=success") { throw "CI is not green on this commit yet: $r" }
+
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy
       - uses: Swatinem/rust-cache@v2
-
-      - name: Clippy
-        run: cargo clippy --all-targets -- -D warnings
-
-      - name: Test
-        run: cargo test --release
 
       - name: Build
         run: cargo build --release
