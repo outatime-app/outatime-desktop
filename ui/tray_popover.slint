@@ -168,6 +168,8 @@ component Caption inherits Text {
 // What the calendar knows about an event beyond its time: place, organizer, notes, guests.
 component EventDetails inherits Rectangle {
     in property <EventItem> ev;
+    // False on the "Next" card, which has its own Join button right below.
+    in property <bool> show-join: true;
     callback open-calendar();
     callback join();
     background: Theme.surface;
@@ -225,7 +227,7 @@ component EventDetails inherits Rectangle {
                 clicked => { root.open-calendar(); }
             }
         }
-        if root.ev.link != "" : Rectangle {
+        if root.show-join && root.ev.link != "" : Rectangle {
             height: 32px;
             border-radius: 6px;
             border-width: 1px;
@@ -749,6 +751,7 @@ export component TrayPopover inherits Window {
                     }
                     if root.next-expanded && !root.masked : EventDetails {
                         ev: root.next;
+                        show-join: false;
                         open-calendar => { root.open-next(); }
                         join => { root.join(); }
                     }
