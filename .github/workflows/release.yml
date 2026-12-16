@@ -44,6 +44,10 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+        with:
+          # Filled by the release-cache job in ci.yml on main; a tag cannot share its own cache forward.
+          shared-key: release
+          save-if: false
 
       - name: Build
         run: cargo build --release

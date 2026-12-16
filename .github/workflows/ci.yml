@@ -49,3 +49,18 @@ jobs:
       - uses: EmbarkStudios/cargo-deny-action@v2
         with:
           command: check advisories bans sources
+
+  # Warms the release-profile cache on main. Caches are scoped per ref and a release tag can read
+  # only its own cache plus the default branch's, so without this every release compiles all the
+  # dependencies from scratch. release.yml restores this one (same shared-key) and never saves.
+  release-cache:
+    if: github.event_name == 'push'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release
+      - name: Build (release profile, to fill the cache)
+        run: cargo build --release --locked
