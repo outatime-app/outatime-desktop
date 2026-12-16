@@ -202,8 +202,8 @@ pub struct Config {
     pub popover_height: u32,
 }
 
-/// Default size of the tray popover (logical pixels).
-pub const POPOVER_DEFAULT: (u32, u32) = (380, 600);
+/// Default size of the tray popover (logical pixels). Keep in sync with `preferred-width`/`preferred-height` in `ui/tray_popover.slint`.
+pub const POPOVER_DEFAULT: (u32, u32) = (410, 600);
 
 impl Default for Config {
     fn default() -> Self {
