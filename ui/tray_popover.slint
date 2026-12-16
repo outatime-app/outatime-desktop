@@ -186,7 +186,7 @@ component EventDetails inherits Rectangle {
         if root.ev.location != "" : VerticalLayout {
             spacing: 2px;
             Caption { text: @tr("Where"); }
-            Text { text: root.ev.location; color: Theme.text; font-size: 13px; wrap: word-wrap; }
+            Text { text: root.ev.location; color: Theme.text; font-size: 13px; wrap: char-wrap; }
         }
         if root.ev.organizer != "" : VerticalLayout {
             spacing: 2px;
@@ -196,7 +196,7 @@ component EventDetails inherits Rectangle {
         if root.ev.description != "" : VerticalLayout {
             spacing: 2px;
             Caption { text: @tr("Notes"); }
-            Text { text: root.ev.description; color: Theme.text-dim; font-size: 13px; wrap: word-wrap; }
+            Text { text: root.ev.description; color: Theme.text-dim; font-size: 13px; wrap: char-wrap; }
         }
         if root.ev.attendees.length > 0 : VerticalLayout {
             spacing: 4px;
@@ -591,8 +591,10 @@ export component TrayPopover inherits Window {
                 width: parent.width;
                 height: parent.height;
                 content-height: max(body.preferred-height, self.height);
+                // Fixed to the window: a long unbreakable word must never make the content wider and draggable sideways.
+                content-width: self.width;
                 body := VerticalLayout {
-                    width: parent.width - 10px;
+                    width: parent.width - 16px;
                     alignment: start;
                     spacing: 14px;
             if root.picker-open : Rectangle {
