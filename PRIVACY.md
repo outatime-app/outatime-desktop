@@ -27,6 +27,22 @@ All data stays on your computer.
   check sends no personal data and can be turned off in Settings, General.
 - A link to a donation page can open in your browser, only when you click it.
 
+## Security
+
+- All communication with Google's APIs and with the update server uses HTTPS (TLS), so data is
+  encrypted in transit.
+- Sign-in tokens and the addresses of ICS feeds are kept in the Windows Credential Manager,
+  which protects them with your Windows account. They are never written to the database or the logs.
+- The local database and its cache live in your user profile (`%APPDATA%\Outatime`), so they are
+  accessible only to your Windows account and to administrators of the computer.
+
+## How long data is kept
+
+Outatime keeps Google Calendar data on your computer only as long as the account is connected.
+The cache is refreshed at each sync, and events that are no longer returned by Google are dropped
+from it, as are events that ended a while ago. When you remove an account, its token and cached data are deleted at once. Nothing is kept
+anywhere else, because the developer receives no data.
+
 ## Google API Services User Data Policy
 
 Outatime's use and transfer of information received from Google APIs adheres to the
@@ -44,4 +60,4 @@ including the Limited Use requirements.
 
 Questions about this policy: open an issue in the project's GitHub repository.
 
-_Last updated: 10 December 2026._
+_Last updated: 18 December 2026._
