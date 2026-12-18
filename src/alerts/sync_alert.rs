@@ -11,10 +11,10 @@ use std::time::Duration;
 use slint::ComponentHandle;
 
 use crate::config::Config;
-use crate::sync::{Cmd, Service};
-use crate::toast::Countdown;
+use crate::providers::sync::{Cmd, Service};
+use crate::alerts::toast::Countdown;
 use crate::ui::{SettingsWindow, SyncToast, Theme};
-use crate::{platform, t, tray};
+use crate::{platform, t, ui::tray};
 
 const SHOW_FOR: Duration = Duration::from_secs(30);
 

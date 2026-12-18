@@ -1,12 +1,21 @@
 //! The providers this build knows, by kind.
 
+pub mod provider;
+pub mod google;
+pub mod ics;
+pub mod ical;
+pub mod oauth;
+pub mod secrets;
+pub mod http;
+pub mod sync;
+
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use crate::google::GoogleProvider;
-use crate::ics::IcsProvider;
+use crate::providers::google::GoogleProvider;
+use crate::providers::ics::IcsProvider;
 use crate::model::ProviderKind;
-use crate::provider::Provider;
+use crate::providers::provider::Provider;
 
 pub struct Registry(HashMap<ProviderKind, Arc<dyn Provider>>);
 

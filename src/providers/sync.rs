@@ -10,7 +10,7 @@ use tokio::task::AbortHandle;
 
 use crate::t;
 use crate::model::{Account, Calendar, Health, ProviderKind, STATUS_OK, STATUS_REAUTH};
-use crate::provider::{ApiError, CalendarSource, ConnectInput, Connected, Credential, EventsRequest, Provider};
+use crate::providers::provider::{ApiError, CalendarSource, ConnectInput, Connected, Credential, EventsRequest, Provider};
 use crate::providers::Registry;
 use crate::store::{LockExt, Store};
 
@@ -241,7 +241,7 @@ impl Worker {
                     tokio::spawn(async move {
                         // Wait for the typing to stop, so half-typed addresses are not requested.
                         tokio::time::sleep(Duration::from_millis(700)).await;
-                        if let Some(name) = crate::ics::peek_name(&http, &url).await {
+                        if let Some(name) = crate::providers::ics::peek_name(&http, &url).await {
                             notify(Note::SuggestedName { url, name });
                         }
                     })
@@ -503,7 +503,7 @@ mod tests {
 
     use super::*;
     use crate::model::{EventRec, RemoteCalendar};
-    use crate::provider::EventsResult;
+    use crate::providers::provider::EventsResult;
 
     /// Scripted provider: returns the queued results in order and records the requests.
     struct Fake {
@@ -699,7 +699,7 @@ mod tests {
         fn kind(&self) -> ProviderKind {
             ProviderKind::Ics
         }
-        async fn connect(&self, _: crate::provider::ConnectInput, _: Option<&str>) -> Result<Connected, String> {
+        async fn connect(&self, _: crate::providers::provider::ConnectInput, _: Option<&str>) -> Result<Connected, String> {
             Err("not used".into())
         }
         async fn authorize(&self, _: &Account) -> Result<Credential, ApiError> {

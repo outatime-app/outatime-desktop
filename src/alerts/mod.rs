@@ -1,5 +1,12 @@
 //! Shows the alert popup when the scheduler says an alert is due, and applies the user's choice.
 
+pub mod scheduler;
+pub mod quiet;
+pub mod sound;
+pub mod toast;
+pub mod sync_alert;
+pub mod support;
+
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::rc::{Rc, Weak};
@@ -9,12 +16,12 @@ use std::time::Duration;
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
 
 use crate::config::Config;
-use crate::hotkeys::{Binding, Hotkeys};
-use crate::live::{fmt_span, fmt_time};
+use crate::shortcut::hotkeys::{Binding, Hotkeys};
+use crate::ui::live::{fmt_span, fmt_time};
 use crate::model::{AlertState, EventRec, MeetingLink, StoredEvent};
 use crate::platform;
-use crate::quiet::Quiet;
-use crate::scheduler::{self, Params};
+use quiet::Quiet;
+use scheduler::Params;
 use crate::shortcut::{self, Action};
 use crate::store::{LockExt, Store};
 use crate::ui::{AlertPopup, Motion, Theme, Zoom};
@@ -223,7 +230,7 @@ impl Alerts {
 
     pub fn set_muted_until(&self, ts: i64) {
         self.muted_until.set(ts);
-        crate::tray::request_refresh();
+        crate::ui::tray::request_refresh();
     }
 
     /// Hide event details in the popups until the eye is clicked.
@@ -279,14 +286,14 @@ impl Alerts {
             let _ = self.store.lock_recover().save_alert_state(e.calendar_id, &e.event.remote_id, &state);
             if fire.trigger != scheduler::Trigger::Final {
                 let mut c = self.config.borrow_mut();
-                crate::support::count_alert(&mut c);
+                crate::alerts::support::count_alert(&mut c);
                 c.save();
             }
             let is_final = fire.trigger == scheduler::Trigger::Final;
             let length = {
                 let c = self.config.borrow();
                 let loud = c.loudness(is_final);
-                crate::sound::play(c.sound, loud.percent, loud.fade_in)
+                crate::alerts::sound::play(c.sound, loud.percent, loud.fade_in)
             };
             self.final_alert.set(is_final);
             self.alert_started.set(Some(std::time::Instant::now()));
@@ -302,7 +309,7 @@ impl Alerts {
             self.repeats_left.set(self.repeats_left.get() - 1);
             let ignored = self.alert_started.get().map_or(0, |t| t.elapsed().as_secs());
             let c = self.config.borrow();
-            let length = crate::sound::play(c.sound, c.loudness(self.final_alert.get()).repeat_percent(ignored), false);
+            let length = crate::alerts::sound::play(c.sound, c.loudness(self.final_alert.get()).repeat_percent(ignored), false);
             self.sound_ends.set(Some(std::time::Instant::now() + length));
         }
         // Keep the countdown honest after sleep, and drop an alert once its event is over.
@@ -336,7 +343,7 @@ impl Alerts {
         let length = {
             let c = self.config.borrow();
             let loud = c.loudness(false);
-            crate::sound::play(c.sound, loud.percent, loud.fade_in)
+            crate::alerts::sound::play(c.sound, loud.percent, loud.fade_in)
         };
         self.final_alert.set(false);
         self.alert_started.set(Some(std::time::Instant::now()));
@@ -370,12 +377,12 @@ impl Alerts {
         let c = self.config.borrow();
         p.set_event_title(e.event.title.clone().into());
         p.set_time_range(format!("{} – {}  ·  {}", fmt_time(e.event.start), fmt_time(e.event.end), fmt_span(e.event.end - e.event.start)).into());
-        p.set_calendar_tone(crate::live::color_from_hex(&e.calendar_color));
+        p.set_calendar_tone(crate::ui::live::color_from_hex(&e.calendar_color));
         p.set_calendar(e.calendar_name.clone().into());
         p.set_account(e.account_email.clone().into());
         p.set_has_link(!e.event.links.is_empty());
         p.set_link_kind(e.event.links.first().map(|l| l.kind.clone()).unwrap_or_default().into());
-        p.set_link_label(e.event.links.first().map(|l| crate::links::button_label(&l.kind)).unwrap_or_default().into());
+        p.set_link_label(e.event.links.first().map(|l| crate::platform::links::button_label(&l.kind)).unwrap_or_default().into());
         p.set_final_seconds(c.final_alert_secs as i32);
         p.set_snooze_minutes(c.snooze_minutes as i32);
         p.set_secs((e.event.start - now) as i32);
@@ -520,7 +527,7 @@ impl Alerts {
     fn advance(&self) {
         *self.current.borrow_mut() = None;
         self.repeats_left.set(0);
-        crate::sound::stop();
+        crate::alerts::sound::stop();
         self.each(|p| {
             p.window().hide().ok();
         });
@@ -555,7 +562,7 @@ impl Alerts {
     fn join(&self) {
         if let Some(e) = self.current() {
             if let Some(l) = e.event.links.first().filter(|_| e.calendar_id != TEST_CALENDAR) {
-                crate::links::open(&l.url);
+                crate::platform::links::open(&l.url);
             }
             self.with_state(&e, |s| s.dismissed = true);
         }

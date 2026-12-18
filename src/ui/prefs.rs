@@ -7,7 +7,7 @@ use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use crate::config::{AlertPosition, AlertScreen, AlertSize, Config, Sound, LOUDER_STEPS, VOLUME_MAX, VOLUME_MIN};
 use crate::platform::{self, MonitorInfo};
-use crate::quiet::parse_hm;
+use crate::alerts::quiet::parse_hm;
 use crate::ui::SettingsWindow;
 
 /// Indices of the settings (`(name, page, description)`) that match every word of `query`, case
@@ -273,7 +273,7 @@ pub fn attach(s: &SettingsWindow, config: Rc<RefCell<Config>>) {
             if let Some(sound) = Sound::from_index(s.get_sound_index()) {
                 if c.sound != sound {
                     c.sound = sound;
-                    crate::sound::play(sound, c.volume, false); // preview
+                    crate::alerts::sound::play(sound, c.volume, false); // preview
                 }
             }
             if let Some(m) = monitors.borrow().get(s.get_monitor_index() as usize) {
@@ -287,7 +287,7 @@ pub fn attach(s: &SettingsWindow, config: Rc<RefCell<Config>>) {
         // Slider released: play the chosen sound at the volume just set (the settings were saved by `changed`).
         s.on_volume_released(move |final_alert| {
             let c = config.borrow();
-            crate::sound::play(c.sound, c.loudness(final_alert).percent, false);
+            crate::alerts::sound::play(c.sound, c.loudness(final_alert).percent, false);
         });
     }
     {

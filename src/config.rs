@@ -217,7 +217,7 @@ impl Default for Config {
             support_reminders: true,
             sync_error_notice: true,
             alerts_total: 0,
-            support_at: crate::support::FIRST_AT,
+            support_at: crate::alerts::support::FIRST_AT,
             language: "system".into(),
             lead_minutes: vec![10, 2],
             final_alert_secs: 30,
@@ -384,7 +384,7 @@ impl Config {
             tracing::error!("cannot save config {}: {err}", path.display());
         }
         // Anything the tray icon shows (privacy, quiet hours, countdown) may have changed.
-        crate::tray::request_refresh();
+        crate::ui::tray::request_refresh();
     }
 }
 

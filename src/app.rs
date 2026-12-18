@@ -13,7 +13,7 @@ use crate::config::{self, Appearance, Config};
 use crate::store::{LockExt, Store};
 use crate::alerts::Alerts;
 use crate::ui::{AlertPopup, Motion, SettingsWindow, Theme, TrayPopover};
-use crate::{autostart, i18n, links, live, logging, platform, prefs, renderer, shortcut_ui, support, sync, sync_alert, tray, ui_build, update_ui};
+use crate::{i18n, platform::{self, autostart, links, logging}, ui::{self, live, prefs, renderer, tray}, alerts::{support, sync_alert}, providers::sync, shortcut, update};
 
 fn apply_theme(settings: &SettingsWindow, popover: &TrayPopover, mode: i32) {
     settings.global::<Theme>().set_mode(mode);
@@ -31,7 +31,7 @@ pub enum Exit {
 pub fn run(cli: &Cli) -> Exit {
     let _log_guard = logging::init();
     tracing::info!("starting Outatime {}", env!("CARGO_PKG_VERSION"));
-    crate::live::log_time_zone();
+    crate::ui::live::log_time_zone();
 
     let instance = match SingleInstance::new("Outatime.App.SingleInstance") {
         Ok(i) => i,
@@ -68,9 +68,9 @@ pub fn run(cli: &Cli) -> Exit {
             return Exit::Normal;
         }
     };
-    let source: ui_build::Source = Arc::new(live::LiveSource { store: store.clone() });
-    let settings = ui_build::build_settings();
-    let popover = ui_build::build_popover(&settings, 0, source.clone());
+    let source: ui::build::Source = Arc::new(live::LiveSource { store: store.clone() });
+    let settings = ui::build::build_settings();
+    let popover = ui::build::build_popover(&settings, 0, source.clone());
     platform::setup_popover(&popover);
 
     let service = Rc::new(sync::start(store.clone(), live::notifier(settings.as_weak(), popover.as_weak(), store.clone(), source.clone())));
@@ -121,7 +121,7 @@ pub fn run(cli: &Cli) -> Exit {
         let (weak, source, config) = (popover.as_weak(), source.clone(), config.clone());
         Rc::new(move || {
             if let Some(p) = weak.upgrade() {
-                ui_build::render_popover(&p, source.as_ref());
+                ui::build::render_popover(&p, source.as_ref());
                 p.set_quiet_text(config.borrow().quiet_summary().into());
             }
         })
@@ -204,10 +204,10 @@ pub fn run(cli: &Cli) -> Exit {
         });
     }
 
-    let _updates = update_ui::attach(&settings, &popover, config.clone(), cli.updated);
+    let _updates = update::ui::attach(&settings, &popover, config.clone(), cli.updated);
 
     let alerts = Alerts::new(AlertPopup::new().expect("create alert popup"), store.clone(), config.clone());
-    shortcut_ui::attach(&settings, &popover, config.clone(), alerts.clone());
+    shortcut::ui::attach(&settings, &popover, config.clone(), alerts.clone());
     alerts.set_privacy(config.borrow().privacy_mode);
     let support = support::Support::new(config.clone(), alerts.clone());
     sync_alert::attach(&settings, service.clone(), config.clone());
@@ -311,7 +311,7 @@ pub fn run(cli: &Cli) -> Exit {
     let mut exit = Exit::Normal;
     if let Err(err) = slint::run_event_loop_until_quit() {
         tracing::error!("event loop failed: {err}");
-        if crate::renderer::should_fall_back(&err.to_string()) {
+        if crate::ui::renderer::should_fall_back(&err.to_string()) {
             exit = Exit::NeedsSoftwareRenderer;
         }
     }

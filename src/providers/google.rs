@@ -5,12 +5,12 @@ use jiff::civil::Date;
 use jiff::Timestamp;
 use serde_json::Value;
 
-use crate::links::{self, EntryPoint};
+use crate::platform::links::{self, EntryPoint};
 use crate::model::{Account, Attendee, EventRec, ProviderKind, RemoteCalendar};
-use crate::oauth::{self, OAuthConfig};
-use crate::provider::{self, ApiError, CalendarSource, ConnectInput, Connected, Credential, EventsRequest, EventsResult, Provider};
+use crate::providers::oauth::{self, OAuthConfig};
+use crate::providers::provider::{self, ApiError, CalendarSource, ConnectInput, Connected, Credential, EventsRequest, EventsResult, Provider};
 use crate::timeutil::{local_day_start, rfc3339};
-use crate::{http, secrets};
+use crate::{providers::http, providers::secrets};
 
 const API: &str = "https://www.googleapis.com/calendar/v3";
 

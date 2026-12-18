@@ -2,7 +2,7 @@
 //! their data removed: sign-in tokens, the start-with-Windows entry, settings, database and logs.
 
 use crate::model::ProviderKind;
-use crate::{autostart, config, secrets};
+use crate::{platform::autostart, config, providers::secrets};
 
 pub fn run() {
     let dir = config::app_dir();

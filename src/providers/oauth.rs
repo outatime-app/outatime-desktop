@@ -11,7 +11,7 @@ use sha2::{Digest, Sha256};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
-use crate::provider::ApiError;
+use crate::providers::provider::ApiError;
 
 const LOGIN_TIMEOUT: Duration = Duration::from_secs(300);
 
@@ -80,7 +80,7 @@ fn parse_callback(request: &str) -> Vec<(String, String)> {
 /// The page the browser lands on after sign-in: logo and Paper colors like the app, light or dark
 /// with the system. Placeholders in braces are filled in by `page`.
 const PAGE: &str = include_str!("auth_page.html");
-const PAGE_ICON: &[u8] = include_bytes!("../assets/icon/icon-128.png");
+const PAGE_ICON: &[u8] = include_bytes!("../../assets/icon/icon-128.png");
 
 fn page(ok: bool) -> String {
     let (kind, mark, title) = if ok { ("ok", "&#10003;", crate::t!("Signed in to OUTATIME")) } else { ("fail", "!", crate::t!("Sign-in failed")) };

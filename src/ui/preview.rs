@@ -8,7 +8,7 @@ use slint::{ComponentHandle, PhysicalPosition, Timer};
 
 use crate::cli::Cli;
 use crate::ui::{Theme, Zoom};
-use crate::ui_build::{build_popover, build_popup, build_settings};
+use crate::ui::build::{build_popover, build_popup, build_settings};
 
 /// Save a window snapshot to `dir/name.png`.
 fn snapshot(window: &slint::Window, dir: &str, name: &str) {
@@ -31,15 +31,15 @@ pub fn run(cli: &Cli) {
     let settings = build_settings();
     settings.set_open_calendar_row(if cli.tag.contains("picker") || cli.tag.contains("edit") { 0 } else { -1 });
     settings.set_open_account_id(if cli.tag.contains("open") || cli.tag.contains("picker") { 1 } else { -1 });
-    crate::demo::fill_settings(&settings);
-    crate::prefs::show(&settings, &crate::config::Config::default());
+    crate::ui::demo::fill_settings(&settings);
+    crate::ui::prefs::show(&settings, &crate::config::Config::default());
     if cli.tag.contains("choose") {
         settings.set_show_index(2);
     }
     settings.set_page(cli.page);
     // The Shortcuts fields; tag "listen" has the first one waiting for keys, "clash" shows problems.
     {
-        let mut items = crate::shortcut_ui::items(&crate::config::Config::default());
+        let mut items = crate::shortcut::ui::items(&crate::config::Config::default());
         if cli.tag.contains("listen") {
             items[0].capturing = true;
             items[0].live = "Ctrl + Alt + …".into();
@@ -76,7 +76,7 @@ pub fn run(cli: &Cli) {
         slint::Timer::single_shot(std::time::Duration::from_millis(150), move || {
             if let Some(s) = weak.upgrade() {
                 s.set_search_text(text.as_str().into());
-                crate::prefs::run_search(&s, &text);
+                crate::ui::prefs::run_search(&s, &text);
                 for _ in 0..downs {
                     s.invoke_step(1);
                 }
@@ -117,7 +117,7 @@ pub fn run(cli: &Cli) {
         settings.set_update_tone(2);
         settings.set_update_notes("v0.2.0\nFixed\n\u{2022} Popup no longer covers full-screen apps\n\u{2022} Faster sync after wake from sleep\n\nv0.1.1\n\u{2022} Privacy mode".into());
     }
-    let popover = build_popover(&settings, cli.day, std::sync::Arc::new(crate::demo::DemoSource));
+    let popover = build_popover(&settings, cli.day, std::sync::Arc::new(crate::ui::demo::DemoSource));
     if cli.tag.contains("update") {
         popover.set_update_text("Version 0.2.0 is available".into());
     }
@@ -140,7 +140,7 @@ pub fn run(cli: &Cli) {
     // A tag containing "month" opens the day picker.
     if cli.tag.contains("month") {
         popover.set_picker_open(true);
-        crate::ui_build::render_popover(&popover, &crate::demo::DemoSource);
+        crate::ui::build::render_popover(&popover, &crate::ui::demo::DemoSource);
     }
     let popup = build_popup();
     if let Some(secs) = cli.secs {
@@ -191,16 +191,16 @@ pub fn run(cli: &Cli) {
     settings.on_theme_changed(apply_theme);
 
     let toast = crate::ui::SupportToast::new().unwrap();
-    crate::support::fill(&toast, 50);
+    crate::alerts::support::fill(&toast, 50);
     toast.set_progress(0.62);
     toast.global::<Theme>().set_mode(cli.theme);
 
     let sync_toast = crate::ui::SyncToast::new().unwrap();
     sync_toast.global::<Theme>().set_mode(cli.theme);
     sync_toast.set_progress(0.7);
-    let failing = [crate::sync_alert::Failing { id: 1, title: "matteo.carrano@gmail.com".into(), reason: "network error: connection refused".into(), reauth: cli.tag.contains("reauth") }];
-    let failing: Vec<_> = if cli.tag.contains("two") { vec![failing[0].clone(), crate::sync_alert::Failing { id: 2, title: "matteo.carrano@bss.group".into(), ..failing[0].clone() }] } else { failing.to_vec() };
-    let (h, b, a) = crate::sync_alert::texts(&failing);
+    let failing = [crate::alerts::sync_alert::Failing { id: 1, title: "matteo.carrano@gmail.com".into(), reason: "network error: connection refused".into(), reauth: cli.tag.contains("reauth") }];
+    let failing: Vec<_> = if cli.tag.contains("two") { vec![failing[0].clone(), crate::alerts::sync_alert::Failing { id: 2, title: "matteo.carrano@bss.group".into(), ..failing[0].clone() }] } else { failing.to_vec() };
+    let (h, b, a) = crate::alerts::sync_alert::texts(&failing);
     sync_toast.set_heading(h.into());
     sync_toast.set_body(b.into());
     sync_toast.set_action(a.into());
@@ -225,7 +225,7 @@ pub fn run(cli: &Cli) {
         settings.window().set_position(PhysicalPosition::new(40, 480));
         settings.show().unwrap();
         let monitors = crate::platform::monitors(settings.window()); // the window exists now
-        crate::prefs::show_monitors(&settings, &crate::config::Config::default(), &monitors);
+        crate::ui::prefs::show_monitors(&settings, &crate::config::Config::default(), &monitors);
     }
 
     let timer = Timer::default();
