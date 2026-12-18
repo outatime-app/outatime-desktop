@@ -154,8 +154,8 @@ fn header(samples: usize) -> [i16; 22] {
     b.extend_from_slice(b"data");
     b.extend_from_slice(&data_len.to_le_bytes());
     let mut words = [0i16; 22];
-    for (w, c) in words.iter_mut().zip(b.chunks_exact(2)) {
-        *w = i16::from_le_bytes([c[0], c[1]]);
+    for (i, w) in words.iter_mut().enumerate() {
+        *w = i16::from_le_bytes([b[2 * i], b[2 * i + 1]]);
     }
     words
 }
