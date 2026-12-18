@@ -48,7 +48,7 @@ pub type Source = Arc<dyn DaySource>;
 
 pub fn build_popup() -> AlertPopup {
     let popup = AlertPopup::new().unwrap();
-    popup.set_calendar_tone(crate::demo::pal(0));
+    popup.set_calendar_tone(crate::ui::demo::pal(0));
     popup.on_join(|| tracing::info!("popup: join"));
     popup.on_snooze(|| tracing::info!("popup: snooze"));
     popup.on_postpone(|m| tracing::info!("popup: postpone {m} min"));
@@ -203,7 +203,7 @@ pub fn build_popover(settings: &SettingsWindow, start_day: usize, source: Source
         popover.on_join(move || {
             if let Some(p) = weak.upgrade() {
                 if let Some((_, _, urls)) = source.view(current_day(&p, source.as_ref())).next {
-                    crate::links::open(&urls.join);
+                    crate::platform::links::open(&urls.join);
                 }
             }
         });
@@ -213,7 +213,7 @@ pub fn build_popover(settings: &SettingsWindow, start_day: usize, source: Source
         popover.on_open_next(move || {
             if let Some(p) = weak.upgrade() {
                 if let Some((_, _, urls)) = source.view(current_day(&p, source.as_ref())).next {
-                    crate::links::open(&urls.details);
+                    crate::platform::links::open(&urls.details);
                 }
             }
         });
@@ -223,7 +223,7 @@ pub fn build_popover(settings: &SettingsWindow, start_day: usize, source: Source
         popover.on_open_event(move |i| {
             if let Some(p) = weak.upgrade() {
                 if let Some((_, urls)) = source.view(current_day(&p, source.as_ref())).list.get(i as usize) {
-                    crate::links::open(&urls.details);
+                    crate::platform::links::open(&urls.details);
                 }
             }
         });
@@ -234,7 +234,7 @@ pub fn build_popover(settings: &SettingsWindow, start_day: usize, source: Source
         popover.on_join_event(move |i| {
             if let Some(p) = weak.upgrade() {
                 if let Some((_, urls)) = source.view(current_day(&p, source.as_ref())).list.get(i as usize) {
-                    crate::links::open(&urls.join);
+                    crate::platform::links::open(&urls.join);
                 }
             }
         });
@@ -255,7 +255,7 @@ pub fn build_popover(settings: &SettingsWindow, start_day: usize, source: Source
                 window.set_size(slint::LogicalSize::new(w as f32, h as f32));
                 // The size changes around the top-left corner: bring it back next to the tray icon.
                 let scale = f64::from(window.scale_factor());
-                platform::place_popover(window, crate::tray::last_rect(), Some((f64::from(w) * scale, f64::from(h) * scale)));
+                platform::place_popover(window, crate::ui::tray::last_rect(), Some((f64::from(w) * scale, f64::from(h) * scale)));
             }
         });
     }
@@ -280,11 +280,11 @@ pub fn build_popover(settings: &SettingsWindow, start_day: usize, source: Source
 pub fn build_settings() -> SettingsWindow {
     let s = SettingsWindow::new().unwrap();
     platform::setup_frame_theme(&s);
-    s.set_tagline(crate::brand::pick("").into());
+    s.set_tagline(crate::ui::brand::pick("").into());
     let weak = s.as_weak();
     s.on_tagline_tick(move || {
         if let Some(s) = weak.upgrade() {
-            let next = crate::brand::pick(s.get_tagline().as_str());
+            let next = crate::ui::brand::pick(s.get_tagline().as_str());
             s.set_tagline(next.into());
         }
     });

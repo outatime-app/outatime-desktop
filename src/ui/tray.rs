@@ -12,9 +12,9 @@ use tray_icon::{Icon, MouseButton, MouseButtonState, Rect, TrayIcon, TrayIconBui
 use crate::t;
 use crate::alerts::Alerts;
 use crate::config::Config;
-use crate::live::fmt_span;
+use crate::ui::live::fmt_span;
 use crate::platform;
-use crate::scheduler::CATCHUP_SECS;
+use crate::alerts::scheduler::CATCHUP_SECS;
 use crate::store::Store;
 use crate::ui::{SettingsWindow, TrayPopover};
 
@@ -169,10 +169,10 @@ macro_rules! tray_art {
         fn art_bytes(state: &str, size: usize) -> Option<&'static [u8]> {
             match (state, size) {
                 $(
-                    ($state, 16) => Some(include_bytes!(concat!("../assets/tray/", $state, "_16.png")).as_slice()),
-                    ($state, 20) => Some(include_bytes!(concat!("../assets/tray/", $state, "_20.png")).as_slice()),
-                    ($state, 24) => Some(include_bytes!(concat!("../assets/tray/", $state, "_24.png")).as_slice()),
-                    ($state, 32) => Some(include_bytes!(concat!("../assets/tray/", $state, "_32.png")).as_slice()),
+                    ($state, 16) => Some(include_bytes!(concat!("../../assets/tray/", $state, "_16.png")).as_slice()),
+                    ($state, 20) => Some(include_bytes!(concat!("../../assets/tray/", $state, "_20.png")).as_slice()),
+                    ($state, 24) => Some(include_bytes!(concat!("../../assets/tray/", $state, "_24.png")).as_slice()),
+                    ($state, 32) => Some(include_bytes!(concat!("../../assets/tray/", $state, "_32.png")).as_slice()),
                 )+
                 _ => None,
             }
@@ -273,7 +273,7 @@ pub fn next_countdown(store: &Mutex<Store>, now: i64, privacy: bool, cfg: &Confi
     let params = crate::alerts::params(cfg);
     let e = events.into_iter().find(|e| {
         let ev = &e.event;
-        !ev.all_day && ev.start >= now - CATCHUP_SECS && ev.end > now && !crate::scheduler::is_filtered(ev, &params)
+        !ev.all_day && ev.start >= now - CATCHUP_SECS && ev.end > now && !crate::alerts::scheduler::is_filtered(ev, &params)
     })?;
     let secs = e.event.start - now;
     let title = if privacy { t!("Next event") } else { e.event.title.clone() };

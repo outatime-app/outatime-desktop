@@ -11,10 +11,10 @@ use slint::{ComponentHandle, Timer, TimerMode};
 
 use crate::alerts::Alerts;
 use crate::config::Config;
-use crate::quiet::Quiet;
-use crate::toast::Countdown;
+use crate::alerts::quiet::Quiet;
+use crate::alerts::toast::Countdown;
 use crate::ui::{SupportToast, Theme};
-use crate::{links, platform, tray};
+use crate::{platform::links, platform, ui::tray};
 
 pub const URL: &str = "https://buymeacoffee.com/mattesf";
 /// The note first appears after this many alerts, then again every `EVERY`.

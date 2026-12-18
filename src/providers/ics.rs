@@ -9,10 +9,10 @@ use std::time::{Duration, Instant};
 use async_trait::async_trait;
 use sha2::{Digest, Sha256};
 
-use crate::ical::{self, Feed};
+use crate::providers::ical::{self, Feed};
 use crate::model::{Account, ProviderKind, RemoteCalendar};
-use crate::provider::{ApiError, CalendarSource, ConnectInput, Connected, Credential, EventsRequest, EventsResult, Provider};
-use crate::secrets;
+use crate::providers::provider::{ApiError, CalendarSource, ConnectInput, Connected, Credential, EventsRequest, EventsResult, Provider};
+use crate::providers::secrets;
 use crate::store::LockExt;
 
 /// The one calendar of a feed.

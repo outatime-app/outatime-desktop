@@ -13,10 +13,10 @@ use crate::model::{Health, ProviderKind, StoredEvent};
 use crate::t;
 use crate::timeutil::overlaps;
 use crate::store::{LockExt, Store};
-use crate::provider::ConnectInput;
-use crate::sync::{Cmd, Note, Service};
+use crate::providers::provider::ConnectInput;
+use crate::providers::sync::{Cmd, Note, Service};
 use crate::ui::{AccountItem, AttendeeItem, CalendarItem, EventItem, SettingsWindow, TrayPopover};
-use crate::ui_build::{render_popover, DaySource, DayView, Source, Urls, MAX_MARKS};
+use crate::ui::build::{render_popover, DaySource, DayView, Source, Urls, MAX_MARKS};
 
 /// How many days ahead the popover can scroll (matches the sync window).
 const DAYS_AHEAD: usize = 60;
@@ -346,7 +346,7 @@ pub fn refresh_settings(settings: &SettingsWindow, store: &Mutex<Store>) {
             let now = jiff::Timestamp::now().as_second();
             let detail = match (&a.last_error, a.last_sync) {
                 (Some(err), last) => {
-                    let why = if err == "Sign-in expired" || err == crate::provider::REAUTH_CODE { t!("Sign-in expired") } else { crate::provider::describe_code(err) };
+                    let why = if err == "Sign-in expired" || err == crate::providers::provider::REAUTH_CODE { t!("Sign-in expired") } else { crate::providers::provider::describe_code(err) };
                     // The last good sync stays visible next to the problem.
                     match last {
                         Some(ts) => format!("{why}  ·  {}", t!("last sync {}", fmt_when(ts, now))),
@@ -395,7 +395,7 @@ pub fn refresh_settings(settings: &SettingsWindow, store: &Mutex<Store>) {
                 }
             },
             custom_lead: c.lead_minutes.is_some(),
-            leads: ModelRc::new(VecModel::from(crate::prefs::LEADS.iter().map(|m| c.lead_minutes.as_ref().is_some_and(|l| l.contains(m))).collect::<Vec<bool>>())),
+            leads: ModelRc::new(VecModel::from(crate::ui::prefs::LEADS.iter().map(|m| c.lead_minutes.as_ref().is_some_and(|l| l.contains(m))).collect::<Vec<bool>>())),
         })
         .collect();
     settings.set_accounts(ModelRc::new(VecModel::from(account_rows)));
@@ -406,10 +406,10 @@ pub fn refresh_settings(settings: &SettingsWindow, store: &Mutex<Store>) {
 pub fn notifier(settings: slint::Weak<SettingsWindow>, popover: slint::Weak<TrayPopover>, store: Arc<Mutex<Store>>, source: Source) -> Arc<dyn Fn(Note) + Send + Sync> {
     Arc::new(move |note| {
         if matches!(note, Note::Changed | Note::SyncDone { .. }) {
-            crate::tray::request_refresh();
+            crate::ui::tray::request_refresh();
         }
         if let Note::SyncFailed { id, title, reason, reauth } = note {
-            let _ = slint::invoke_from_event_loop(move || crate::sync_alert::report(crate::sync_alert::Failing { id, title, reason, reauth }));
+            let _ = slint::invoke_from_event_loop(move || crate::alerts::sync_alert::report(crate::alerts::sync_alert::Failing { id, title, reason, reauth }));
             return;
         }
         let (store, source) = (store.clone(), source.clone());
@@ -466,7 +466,7 @@ pub fn attach_settings(settings: &SettingsWindow, service: Rc<Service>) {
             let (url, name) = (url.to_string(), name.trim().to_string());
             // Empty means: the feed's own name, or its host.
             let name = Some(name).filter(|n| !n.is_empty());
-            if let Some(err) = name.as_deref().and_then(crate::ics::name_error) {
+            if let Some(err) = name.as_deref().and_then(crate::providers::ics::name_error) {
                 if let Some(s) = weak.upgrade() {
                     s.set_note(err.into());
                 }
@@ -521,10 +521,10 @@ pub fn attach_settings(settings: &SettingsWindow, service: Rc<Service>) {
         settings.on_calendar_lead_toggled(move |i, j, on| {
             let Some(s) = weak.upgrade() else { return };
             let Some(row) = s.get_calendars().row_data(i as usize) else { return };
-            let Some(&minutes) = crate::prefs::LEADS.get(j as usize) else { return };
+            let Some(&minutes) = crate::ui::prefs::LEADS.get(j as usize) else { return };
             let current: Vec<bool> = if row.custom_lead { row.leads.iter().collect() } else { s.get_lead_on().iter().collect() };
-            let mut leads = crate::prefs::leads_from_flags(&current);
-            crate::prefs::set_lead(&mut leads, minutes, on);
+            let mut leads = crate::ui::prefs::leads_from_flags(&current);
+            crate::ui::prefs::set_lead(&mut leads, minutes, on);
             svc.send(Cmd::CalendarLeads(row.id as i64, Some(leads)));
         });
     }

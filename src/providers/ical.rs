@@ -11,7 +11,7 @@ use jiff::civil::{Date, DateTime, Time, Weekday};
 use jiff::tz::TimeZone;
 use jiff::Span;
 
-use crate::links::{self, EntryPoint};
+use crate::platform::links::{self, EntryPoint};
 use crate::model::{Attendee, EventRec, EVENT_CANCELLED};
 use crate::timeutil::overlaps;
 

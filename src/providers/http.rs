@@ -2,7 +2,7 @@
 
 use serde_json::Value;
 
-use crate::provider::ApiError;
+use crate::providers::provider::ApiError;
 
 /// GET `url` and parse the JSON body. Status codes map to `ApiError` the way the sync logic
 /// expects: 401 -> `Unauthorized`, 410 -> `Gone`, other failures -> `Http` with the API's

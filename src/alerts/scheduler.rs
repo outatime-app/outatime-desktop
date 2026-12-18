@@ -4,7 +4,7 @@ use jiff::tz::TimeZone;
 use jiff::Timestamp;
 
 use crate::model::{AlertState, EventRec};
-use crate::quiet::Quiet;
+use crate::alerts::quiet::Quiet;
 
 /// An alert whose time was missed (app closed, PC asleep) still shows if the event started
 /// no more than this long ago.

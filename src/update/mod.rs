@@ -4,6 +4,8 @@
 //! version, downloads the installer and checks its Ed25519 signature before running it.
 //! Nothing is installed without the user clicking "Install".
 
+pub mod ui;
+
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -15,7 +17,7 @@ use serde::Deserialize;
 /// `owner/name` of the GitHub repository, set at build time. Empty: updates are off.
 pub const REPO: &str = env!("OUTATIME_UPDATE_REPO");
 /// Base64 of the Ed25519 public key that signs installers.
-const PUBLIC_KEY: &str = include_str!("../assets/update_pubkey.txt");
+const PUBLIC_KEY: &str = include_str!("../../assets/update_pubkey.txt");
 const MAX_INSTALLER: u64 = 200 * 1024 * 1024;
 const MAX_NOTES_CHARS: usize = 6000;
 

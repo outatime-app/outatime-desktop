@@ -1,5 +1,10 @@
 //! Windows-specific window behavior, through the winit window behind Slint.
 
+pub mod autostart;
+pub mod links;
+pub mod logging;
+pub mod cleanup;
+
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};

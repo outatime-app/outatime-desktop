@@ -5,7 +5,7 @@ use std::rc::Rc;
 use slint::{Color, Model, ModelRc, VecModel};
 
 use crate::ui::{AccountItem, AttendeeItem, CalendarItem, EventItem, SettingsWindow};
-use crate::ui_build::{DaySource, DayView, Urls};
+use crate::ui::build::{DaySource, DayView, Urls};
 
 pub const DAYS: [(&str, &str); 7] = [
     ("Today", "Thu 10 Dec"),
@@ -120,7 +120,7 @@ impl DaySource for DemoSource {
             .map(|d| {
                 let mut tones: Vec<slint::Color> = Vec::new();
                 for e in events_for(d) {
-                    if tones.len() < crate::ui_build::MAX_MARKS && !tones.contains(&e.tone) {
+                    if tones.len() < crate::ui::build::MAX_MARKS && !tones.contains(&e.tone) {
                         tones.push(e.tone);
                     }
                 }

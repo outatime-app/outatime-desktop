@@ -4,6 +4,9 @@
 //! A combination always needs Ctrl or Alt, never a bare key, so a key typed in another app can't
 //! trigger an action by accident.
 
+pub mod ui;
+pub mod hotkeys;
+
 use std::sync::OnceLock;
 
 /// What a shortcut does.

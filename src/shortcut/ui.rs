@@ -8,7 +8,7 @@ use slint::{ComponentHandle, Model, ModelRc, Timer, TimerMode, VecModel};
 
 use crate::alerts::Alerts;
 use crate::config::Config;
-use crate::hotkeys;
+use crate::shortcut::hotkeys;
 use crate::shortcut::{Action, Capture, Combo, Problem, Step};
 use crate::t;
 use crate::ui::{SettingsWindow, ShortcutItem, TrayPopover};
@@ -203,7 +203,7 @@ pub fn attach(s: &SettingsWindow, popover: &TrayPopover, config: Rc<RefCell<Conf
     let popover = popover.as_weak();
     ui.alerts.on_popover_shortcut(move || {
         if let Some(p) = popover.upgrade() {
-            crate::platform::toggle_popover(&p, crate::tray::last_rect());
+            crate::platform::toggle_popover(&p, crate::ui::tray::last_rect());
         }
     });
     // The window owns these handlers, so they keep the state alive; the timer only watches it.
