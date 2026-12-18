@@ -1060,3 +1060,6 @@ msgstr "Öffnet die Einstellungen aus jedem Fenster, jederzeit."
 
 msgid "Congratulations! You unlocked new features."
 msgstr "Glückwunsch! Du hast neue Funktionen freigeschaltet."
+
+msgid "{} in progress"
+msgstr "{} läuft"

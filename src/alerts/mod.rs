@@ -4,6 +4,7 @@ pub mod scheduler;
 pub mod quiet;
 pub mod sound;
 pub mod voice;
+pub mod handled;
 pub mod countdown;
 pub mod toast;
 pub mod sync_alert;
@@ -205,7 +206,7 @@ impl Alerts {
             }
         };
         popup.on_join(on(Alerts::join));
-        popup.on_close_alert(on(Alerts::advance));
+        popup.on_close_alert(on(Alerts::close));
         popup.on_dismiss(on(Alerts::dismiss));
         popup.on_snooze(on(Alerts::snooze));
         let weak = self.me.clone();
@@ -601,6 +602,7 @@ impl Alerts {
                 crate::platform::links::open(&l.url);
             }
             self.with_state(&e, |s| s.dismissed = true);
+            self.note(&e, handled::Outcome::Joined);
         }
         self.advance();
     }
@@ -608,8 +610,24 @@ impl Alerts {
     fn dismiss(&self) {
         if let Some(e) = self.current() {
             self.with_state(&e, |s| s.dismissed = true);
+            self.note(&e, handled::Outcome::Handled);
         }
         self.advance();
+    }
+
+    /// The Close button: the alert goes away, and the tray treats the event as seen.
+    fn close(&self) {
+        if let Some(e) = self.current() {
+            self.note(&e, handled::Outcome::Handled);
+        }
+        self.advance();
+    }
+
+    /// Tell the tray what was done about the event (the sample alert is not a real event).
+    fn note(&self, e: &StoredEvent, outcome: handled::Outcome) {
+        if e.calendar_id != TEST_CALENDAR {
+            handled::record(e, outcome);
+        }
     }
 
     fn snooze(&self) {

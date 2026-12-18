@@ -1,5 +1,6 @@
 //! Alert sounds. The tones are generated here (no audio files to ship) and played from memory.
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 use crate::config::{Sound, VOLUME_MAX, VOLUME_MIN};
@@ -69,17 +70,24 @@ fn silence(secs: f32) -> Vec<i16> {
     vec![0; (RATE as f32 * secs) as usize]
 }
 
+/// Room left in front of a mix for the WAV header (22 words) and the countdown's lead-in
+/// (0.7 s is 15 435 samples), so adding them later does not copy a buffer of several megabytes.
+pub(super) const HEADROOM: usize = 16_000;
+
 /// Parts played together, each starting at its offset in seconds.
 pub(super) fn mix(parts: &[(f32, Vec<i16>)]) -> Vec<i16> {
     let len = parts.iter().map(|(at, s)| (*at * RATE as f32) as usize + s.len()).max().unwrap_or(0);
-    let mut out = vec![0i32; len];
+    // Summed in place in 16 bits (clipping where parts add up past full scale): no wider
+    // intermediate buffer, which for a minute of audio would be several megabytes.
+    let mut out = Vec::with_capacity(len + HEADROOM);
+    out.resize(len, 0i16);
     for (at, s) in parts {
         let start = (*at * RATE as f32) as usize;
-        for (i, v) in s.iter().enumerate() {
-            out[start + i] += i32::from(*v);
+        for (o, v) in out[start..].iter_mut().zip(s) {
+            *o = o.saturating_add(*v);
         }
     }
-    out.into_iter().map(|v| v.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16).collect()
+    out
 }
 
 /// Samples for a sound; None for `Silent`. Every sound lasts two to three seconds.
@@ -128,26 +136,28 @@ pub fn samples(kind: Sound) -> Option<Vec<i16>> {
     }
 }
 
-/// A mono 16-bit PCM WAV file.
-pub fn wav(samples: &[i16]) -> Vec<u8> {
-    let data_len = (samples.len() * 2) as u32;
-    let mut out = Vec::with_capacity(44 + data_len as usize);
-    out.extend_from_slice(b"RIFF");
-    out.extend_from_slice(&(36 + data_len).to_le_bytes());
-    out.extend_from_slice(b"WAVEfmt ");
-    out.extend_from_slice(&16u32.to_le_bytes());
-    out.extend_from_slice(&1u16.to_le_bytes()); // PCM
-    out.extend_from_slice(&1u16.to_le_bytes()); // mono
-    out.extend_from_slice(&RATE.to_le_bytes());
-    out.extend_from_slice(&(RATE * 2).to_le_bytes());
-    out.extend_from_slice(&2u16.to_le_bytes());
-    out.extend_from_slice(&16u16.to_le_bytes());
-    out.extend_from_slice(b"data");
-    out.extend_from_slice(&data_len.to_le_bytes());
-    for s in samples {
-        out.extend_from_slice(&s.to_le_bytes());
+/// The 44 bytes that turn `samples` mono 16-bit PCM samples into a WAV file, as 22 little-endian
+/// words: put in front of the samples they make the file, in the same buffer (no second copy).
+fn header(samples: usize) -> [i16; 22] {
+    let data_len = (samples * 2) as u32;
+    let mut b = Vec::with_capacity(44);
+    b.extend_from_slice(b"RIFF");
+    b.extend_from_slice(&(36 + data_len).to_le_bytes());
+    b.extend_from_slice(b"WAVEfmt ");
+    b.extend_from_slice(&16u32.to_le_bytes());
+    b.extend_from_slice(&1u16.to_le_bytes()); // PCM
+    b.extend_from_slice(&1u16.to_le_bytes()); // mono
+    b.extend_from_slice(&RATE.to_le_bytes());
+    b.extend_from_slice(&(RATE * 2).to_le_bytes());
+    b.extend_from_slice(&2u16.to_le_bytes());
+    b.extend_from_slice(&16u16.to_le_bytes());
+    b.extend_from_slice(b"data");
+    b.extend_from_slice(&data_len.to_le_bytes());
+    let mut words = [0i16; 22];
+    for (w, c) in words.iter_mut().zip(b.chunks_exact(2)) {
+        *w = i16::from_le_bytes([c[0], c[1]]);
     }
-    out
+    words
 }
 
 /// The unscaled samples of a sound, made once.
@@ -195,19 +205,28 @@ pub fn render(kind: Sound, percent: u32, fade_in: bool) -> Option<Vec<i16>> {
     Some(out)
 }
 
-pub fn stop() {
+fn stop_playback() {
     use windows_sys::Win32::Media::Audio::PlaySoundW;
     // SAFETY: a null sound name stops the current sound; no pointer is read.
     unsafe { PlaySoundW(std::ptr::null(), std::ptr::null_mut(), 0) };
 }
 
-/// Keeps the buffer of the sound being played: PlaySound reads it while it plays.
-static PLAYING: Mutex<Vec<u8>> = Mutex::new(Vec::new());
+pub fn stop() {
+    let mut playing = PLAYING.lock().unwrap_or_else(|e| e.into_inner());
+    stop_playback();
+    GENERATION.fetch_add(1, Ordering::Relaxed);
+    *playing = Vec::new();
+}
+
+/// Keeps the file (as 16-bit words) of the sound being played: PlaySound reads it while it plays.
+static PLAYING: Mutex<Vec<i16>> = Mutex::new(Vec::new());
+/// Which sound `PLAYING` holds, so a late clean-up never frees the buffer of a newer one.
+static GENERATION: AtomicU64 = AtomicU64::new(0);
 
 /// Starts a sound and says how long it lasts (zero for `Silent`).
 pub fn play(kind: Sound, percent: u32, fade_in: bool) -> std::time::Duration {
     match render(kind, percent, fade_in) {
-        Some(samples) => play_samples(&samples),
+        Some(samples) => play_samples(samples),
         None => {
             stop();
             std::time::Duration::ZERO
@@ -215,19 +234,32 @@ pub fn play(kind: Sound, percent: u32, fade_in: bool) -> std::time::Duration {
     }
 }
 
-/// Starts these samples (replacing what plays now) and says how long they last.
-pub fn play_samples(samples: &[i16]) -> std::time::Duration {
+/// Starts these samples (replacing what plays now) and says how long they last. The buffer is
+/// kept only while it plays: a minute of countdown is several megabytes.
+pub fn play_samples(mut samples: Vec<i16>) -> std::time::Duration {
     use windows_sys::Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_MEMORY, SND_NODEFAULT};
     let length = std::time::Duration::from_secs_f32(samples.len() as f32 / RATE as f32);
-    let bytes = wav(samples);
+    samples.splice(0..0, header(samples.len()));
     let mut playing = PLAYING.lock().unwrap_or_else(|e| e.into_inner());
     // The new sound replaces the old one inside PlaySound; only then is the old buffer freed.
-    // SAFETY: `bytes` is a complete WAV file that stays alive in `PLAYING` while it plays (SND_MEMORY).
-    let ok = unsafe { PlaySoundW(bytes.as_ptr().cast(), std::ptr::null_mut(), SND_MEMORY | SND_ASYNC | SND_NODEFAULT) };
+    // SAFETY: `samples` now holds a complete WAV file (little-endian words, as on every Windows
+    // target) that stays alive in `PLAYING` while it plays (SND_MEMORY).
+    let ok = unsafe { PlaySoundW(samples.as_ptr().cast(), std::ptr::null_mut(), SND_MEMORY | SND_ASYNC | SND_NODEFAULT) };
     if ok == 0 {
         tracing::warn!("cannot play sound");
     }
-    *playing = bytes;
+    *playing = samples;
+    let generation = GENERATION.fetch_add(1, Ordering::Relaxed) + 1;
+    drop(playing);
+    // Once it has finished, let go of the buffer (unless something newer has started).
+    std::thread::spawn(move || {
+        std::thread::sleep(length + std::time::Duration::from_millis(1500));
+        let mut playing = PLAYING.lock().unwrap_or_else(|e| e.into_inner());
+        if GENERATION.load(Ordering::Relaxed) == generation {
+            stop_playback();
+            *playing = Vec::new();
+        }
+    });
     length
 }
 
@@ -290,7 +322,9 @@ mod tests {
 
     #[test]
     fn wav_header_is_consistent() {
-        let w = wav(&[1, -1, 2, -2]);
+        let mut file: Vec<i16> = header(4).to_vec();
+        file.extend([1, -1, 2, -2]);
+        let w: Vec<u8> = file.iter().flat_map(|s| s.to_le_bytes()).collect();
         assert_eq!(&w[0..4], b"RIFF");
         assert_eq!(&w[8..16], b"WAVEfmt ");
         assert_eq!(u32::from_le_bytes(w[4..8].try_into().unwrap()) as usize, w.len() - 8);

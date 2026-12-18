@@ -110,10 +110,11 @@ pub fn render(kind: Sound, loud: Loudness, voice_kind: VoiceKind, plan: &Plan) -
 /// the first moments, which cut "thirty" down to "ty" when the voice came first.
 const LEAD_SECS: f32 = 0.7;
 
-fn with_lead(samples: Vec<i16>) -> Vec<i16> {
-    let mut out = vec![0; (LEAD_SECS * sound::RATE as f32) as usize];
-    out.extend(samples);
-    out
+/// Puts the silence in front, in the same buffer (`mix` leaves room for it).
+fn with_lead(mut samples: Vec<i16>) -> Vec<i16> {
+    let lead = (LEAD_SECS * sound::RATE as f32) as usize;
+    samples.splice(0..0, std::iter::repeat_n(0, lead));
+    samples
 }
 
 /// Starts the countdown for an alert `left` seconds before the start; says how long it lasts.
@@ -123,17 +124,28 @@ pub fn play(kind: Sound, loud: Loudness, left: i64, voice_kind: VoiceKind, with_
     let sound_len = sound::base(kind).map_or(0.0, |b| b.len() as f32 / sound::RATE as f32);
     // The lead-in delays everything, so the plan starts that much early to keep the voices on the clock.
     let plan = plan((left as f32 - LEAD_SECS).max(0.0), voice::nearest_mark(left), sound_len, &|secs| voice::seconds_of(voice_kind, secs));
-    sound::play_samples(&with_lead(render(kind, loud, voice_kind, &plan)))
+    sound::play_samples(with_lead(render(kind, loud, voice_kind, &plan)))
 }
 
 /// Plays "thirty seconds" in a voice, to hear it when it is picked in Settings.
 pub fn preview(voice_kind: VoiceKind, percent: u32) {
-    sound::play_samples(&with_lead(scaled(&voice::clip(voice_kind, 30), sound::gain(percent) * VOICE_LEVEL)));
+    sound::play_samples(with_lead(scaled(&voice::clip(voice_kind, 30), sound::gain(percent) * VOICE_LEVEL)));
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_lead_in_and_the_wav_header_fit_in_the_mix_buffer() {
+        let lead = (LEAD_SECS * sound::RATE as f32) as usize;
+        assert!(lead + 22 <= sound::HEADROOM);
+        let mixed = sound::mix(&[(0.0, vec![1; 1000])]);
+        let cap = mixed.capacity();
+        let led = with_lead(mixed);
+        assert_eq!(led.len(), lead + 1000);
+        assert_eq!(led.capacity(), cap, "no new buffer for the silence in front");
+    }
 
     const SOUND: f32 = 2.4;
     const CLIP: f32 = 2.0;

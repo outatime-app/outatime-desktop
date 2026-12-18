@@ -27,6 +27,8 @@ const ID_QUIT: &str = "quit";
 const MUTE_SECS: i64 = 3600;
 /// How far ahead the tray looks for the next event.
 const LOOKAHEAD_SECS: i64 = 7 * 86_400;
+/// How far back to look for a joined meeting that is still running.
+const JOINED_LOOKBACK_SECS: i64 = 12 * 3600;
 
 /// Last known position of the tray icon on screen (x, y, width, height), in physical pixels.
 /// Used to place the popover when it is opened from the menu.
@@ -91,6 +93,8 @@ pub fn create() -> Result<Tray, String> {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Urgency {
+    /// A meeting the user joined is running (no countdown, nothing to hurry for).
+    Joined,
     Normal,
     Soon,
     Urgent,
@@ -179,7 +183,7 @@ macro_rules! tray_art {
         }
     };
 }
-tray_art!("base-normal", "base-soon", "base-urgent", "now", "quiet", "muted", "privacy-normal", "privacy-urgent", "idle");
+tray_art!("base-normal", "base-soon", "base-urgent", "now", "joined", "quiet", "muted", "privacy-normal", "privacy-urgent", "idle");
 
 /// RGBA pixels and side of the drawing of `state` that suits a tray of `n` pixels (the next size
 /// up when there is no exact one, 32 at most; Windows scales the rest).
@@ -251,11 +255,14 @@ fn draw_text(px: &mut [u8], size: usize, text: &str) {
 /// The icon for a countdown: the exclamation mark once the event has started, else the blue,
 /// amber or red base with the time left written on it.
 pub fn countdown_icon(c: &Countdown, n: usize) -> (Vec<u8>, usize) {
+    if c.urgency == Urgency::Joined {
+        return art("joined", n);
+    }
     if c.text == "!" {
         return art("now", n);
     }
     let base = match c.urgency {
-        Urgency::Normal => "base-normal",
+        Urgency::Joined | Urgency::Normal => "base-normal",
         Urgency::Soon => "base-soon",
         Urgency::Urgent => "base-urgent",
     };
@@ -265,20 +272,31 @@ pub fn countdown_icon(c: &Countdown, n: usize) -> (Vec<u8>, usize) {
 }
 
 /// The next event for the tray: a countdown to the next start, or "!" for five minutes after
-/// a start. Events that have been running for longer are skipped. Returns the countdown and a
-/// tooltip.
+/// a start, unless the user already closed, dismissed or joined it. A meeting the user joined
+/// shows as in progress until it ends, but a countdown that is close (10 minutes or less) comes
+/// first. Returns the countdown and a tooltip.
 pub fn next_countdown(store: &Mutex<Store>, now: i64, privacy: bool, cfg: &Config) -> Option<(Countdown, String)> {
-    let events = store.lock().ok()?.events_between(now - CATCHUP_SECS, now + LOOKAHEAD_SECS).ok()?;
+    use crate::alerts::handled::{self, Outcome};
+    let events = store.lock().ok()?.events_between(now - JOINED_LOOKBACK_SECS, now + LOOKAHEAD_SECS).ok()?;
     // Same filters as the alerts: no countdown for an event that will never alert.
     let params = crate::alerts::params(cfg);
-    let e = events.into_iter().find(|e| {
-        let ev = &e.event;
-        !ev.all_day && ev.start >= now - CATCHUP_SECS && ev.end > now && !crate::alerts::scheduler::is_filtered(ev, &params)
-    })?;
-    let secs = e.event.start - now;
-    let title = if privacy { t!("Next event") } else { e.event.title.clone() };
-    let tip = if secs <= 0 { format!("OUTATIME\n{}", t!("{} started", title)) } else { format!("OUTATIME\n{}", t!("{} in {}", title, fmt_span(secs))) };
-    Some((countdown(secs), tip))
+    let usable: Vec<_> = events.into_iter().filter(|e| !e.event.all_day && e.event.end > now && !crate::alerts::scheduler::is_filtered(&e.event, &params)).collect();
+    let title_of = |e: &crate::model::StoredEvent| if privacy { t!("Next event") } else { e.event.title.clone() };
+    let upcoming = usable.iter().find(|e| {
+        e.event.start >= now - CATCHUP_SECS && (e.event.start > now || handled::outcome(e).is_none())
+    });
+    let running = usable.iter().find(|e| e.event.start <= now && handled::outcome(e) == Some(Outcome::Joined));
+    let countdown_of = |e: &crate::model::StoredEvent| {
+        let secs = e.event.start - now;
+        let tip = if secs <= 0 { format!("OUTATIME\n{}", t!("{} started", title_of(e))) } else { format!("OUTATIME\n{}", t!("{} in {}", title_of(e), fmt_span(secs))) };
+        (countdown(secs), tip)
+    };
+    match (upcoming, running) {
+        (Some(u), Some(_)) if countdown(u.event.start - now).urgency != Urgency::Normal => Some(countdown_of(u)),
+        (_, Some(r)) => Some((Countdown { text: String::new(), urgency: Urgency::Joined }, format!("OUTATIME\n{}", t!("{} in progress", title_of(r))))),
+        (Some(u), None) => Some(countdown_of(u)),
+        (None, None) => None,
+    }
 }
 
 /// A short note for the tooltip when the calendar data may be stale or sign-in is needed.
@@ -449,10 +467,58 @@ pub fn connect(popover: &TrayPopover, settings: &SettingsWindow, alerts: Rc<Aler
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::alerts::handled::{self, Outcome};
+    use crate::model::{EventRec, MeetingLink, RemoteCalendar};
+
+    /// The tray's pick with event A started a minute ago and event B starting in `b_in` seconds,
+    /// after `done` was done about A. `tag` keeps the shared log apart between tests.
+    fn pick(tag: &str, done: Option<Outcome>, b_in: i64) -> Option<(Countdown, String)> {
+        let now = jiff::Timestamp::now().as_second();
+        let mut s = Store::open_memory().unwrap();
+        let acc = s.upsert_account("google", "me@x.com").unwrap();
+        let cal = RemoteCalendar { remote_id: "main".into(), name: "Main".into(), color: "#000000".into(), primary: true, selected: true, access_role: "owner".into(), time_zone: "UTC".into() };
+        s.sync_calendars(acc, &[cal]).unwrap();
+        let cal = s.calendars().unwrap()[0].id;
+        let link = vec![MeetingLink { kind: "Meet".into(), url: "https://meet.google.com/x".into(), code: None }];
+        let ev = |id: &str, start: i64| EventRec { remote_id: format!("{tag}-{id}"), title: id.into(), start, end: start + 3600, status: "confirmed".into(), links: link.clone(), ..Default::default() };
+        s.apply_events(cal, true, &[ev("A", now - 60), ev("B", now + b_in)], &[], None).unwrap();
+        if let Some(d) = done {
+            let a = s.events_between(now - 3600, now + 7200).unwrap().into_iter().find(|e| e.event.title == "A").unwrap();
+            handled::record(&a, d);
+        }
+        next_countdown(&Mutex::new(s), now, false, &Config::default())
+    }
+
+    #[test]
+    fn an_event_that_started_unhandled_shows_the_exclamation_mark() {
+        let (c, _) = pick("t1", None, 1800).unwrap();
+        assert_eq!(c.text, "!");
+    }
+
+    #[test]
+    fn close_and_dismiss_move_the_tray_on_to_the_next_event() {
+        let (c, tip) = pick("t2", Some(Outcome::Handled), 1800).unwrap();
+        assert_eq!(c.text, "30m");
+        assert!(tip.contains('B'));
+    }
+
+    #[test]
+    fn joining_shows_the_meeting_as_in_progress() {
+        let (c, tip) = pick("t3", Some(Outcome::Joined), 1800).unwrap();
+        assert_eq!((c.urgency, c.text.as_str()), (Urgency::Joined, ""));
+        assert!(tip.contains('A'));
+    }
+
+    #[test]
+    fn a_close_next_event_wins_over_the_meeting_in_progress() {
+        let (c, _) = pick("t4", Some(Outcome::Joined), 300).unwrap();
+        assert_eq!(c.text, "5m");
+    }
+
 
     #[test]
     fn every_state_has_art_at_every_size() {
-        for state in ["base-normal", "base-soon", "base-urgent", "now", "quiet", "muted", "privacy-normal", "privacy-urgent", "idle"] {
+        for state in ["base-normal", "base-soon", "base-urgent", "now", "joined", "quiet", "muted", "privacy-normal", "privacy-urgent", "idle"] {
             for size in SIZES {
                 let bytes = art_bytes(state, size).unwrap_or_else(|| panic!("{state} at {size}"));
                 let img = image::load_from_memory(bytes).unwrap().to_rgba8();
@@ -470,7 +536,7 @@ mod tests {
         for urgency_secs in [30, 5 * 60, 30 * 60] {
             for size in SIZES {
                 let c = countdown(urgency_secs);
-                let (before, _) = art(match c.urgency { Urgency::Normal => "base-normal", Urgency::Soon => "base-soon", Urgency::Urgent => "base-urgent" }, size);
+                let (before, _) = art(match c.urgency { Urgency::Joined | Urgency::Normal => "base-normal", Urgency::Soon => "base-soon", Urgency::Urgent => "base-urgent" }, size);
                 for text in ["<1m", "12m", "23h", "5m", "3d"] {
                     let mut px = before.clone();
                     draw_text(&mut px, size, text);
