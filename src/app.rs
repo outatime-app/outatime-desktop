@@ -233,8 +233,10 @@ pub fn run(cli: &Cli) -> Exit {
     alerts.popup().global::<Motion>().set_reduced(settings.get_reduce_motion());
     alerts.tick();
     {
-        let alerts = alerts.clone();
-        settings.on_test_alert(move || alerts.show_test());
+        let a = alerts.clone();
+        settings.on_test_alert(move || a.show_test());
+        let a = alerts.clone();
+        settings.on_test_final_alert(move || a.show_test_final());
     }
 
     {

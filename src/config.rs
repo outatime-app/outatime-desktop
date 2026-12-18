@@ -61,6 +61,7 @@ segment_index!(AlertScreen);
 segment_index!(AlertPosition);
 segment_index!(AlertSize);
 segment_index!(Sound);
+segment_index!(VoiceKind);
 
 impl AlertScreen {
     pub const ALL: [AlertScreen; 3] = [AlertScreen::Primary, AlertScreen::All, AlertScreen::Choose];
@@ -108,6 +109,21 @@ impl AlertSize {
     }
 }
 
+/// Voice of the spoken countdown. The order is the order of the Settings segments.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum VoiceKind {
+    #[default]
+    Female,
+    Male,
+    /// Hidden among the voices until Settings is unlocked (or it is the chosen one).
+    Butler,
+}
+
+impl VoiceKind {
+    pub const ALL: [VoiceKind; 3] = [VoiceKind::Female, VoiceKind::Male, VoiceKind::Butler];
+}
+
 /// Alert sound. The order is the order of the Settings segments.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -121,11 +137,12 @@ pub enum Sound {
     Harp,
     Alarm,
     Sonar,
+    Soft,
     Silent,
 }
 
 impl Sound {
-    pub const ALL: [Sound; 9] = [Sound::Chirp, Sound::Chime, Sound::Pulse, Sound::Bell, Sound::Marimba, Sound::Harp, Sound::Alarm, Sound::Sonar, Sound::Silent];
+    pub const ALL: [Sound; 10] = [Sound::Chirp, Sound::Chime, Sound::Pulse, Sound::Bell, Sound::Marimba, Sound::Harp, Sound::Alarm, Sound::Sonar, Sound::Soft, Sound::Silent];
 }
 
 /// Missing fields fall back to their defaults, so old config files keep working.
@@ -155,6 +172,12 @@ pub struct Config {
     pub lead_minutes: Vec<u32>,
     /// Seconds before the start of the final alert; 0 turns it off.
     pub final_alert_secs: u32,
+    /// The final alert says how many seconds are left (once, after its sound).
+    pub final_voice: bool,
+    /// Who speaks the countdown.
+    pub final_voice_kind: VoiceKind,
+    /// The notification sound plays between the announcements; when false only the voice is heard.
+    pub final_voice_sound: bool,
     pub snooze_minutes: u32,
     /// Global shortcuts of the alert, such as "Alt+Enter" (see `shortcut::Combo`).
     pub alert_join_key: String,
@@ -162,6 +185,8 @@ pub struct Config {
     pub alert_close_key: String,
     /// Global shortcut that opens (and closes) the tray popover, always active.
     pub popover_key: String,
+    /// Global shortcut that opens the Settings window, always active: the popover's with Shift.
+    pub settings_key: String,
     pub quiet_enabled: bool,
     /// "HH:MM"; the window may cross midnight.
     pub quiet_from: String,
@@ -221,11 +246,15 @@ impl Default for Config {
             language: "system".into(),
             lead_minutes: vec![10, 2],
             final_alert_secs: 30,
+            final_voice: true,
+            final_voice_kind: VoiceKind::Female,
+            final_voice_sound: true,
             snooze_minutes: 2,
             alert_join_key: "Alt+Enter".into(),
             alert_snooze_key: "Alt+S".into(),
             alert_close_key: "Alt+C".into(),
             popover_key: "Ctrl+Alt+O".into(),
+            settings_key: "Ctrl+Alt+Shift+O".into(),
             quiet_enabled: true,
             quiet_from: "19:00".into(),
             quiet_to: "08:00".into(),

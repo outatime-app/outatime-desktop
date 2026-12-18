@@ -17,6 +17,8 @@ pub enum Action {
     Close,
     /// Open or close the tray popover (always registered, not part of the alert).
     Popover,
+    /// Open the Settings window (always registered, not part of the alert).
+    Settings,
 }
 
 impl Action {
@@ -29,15 +31,12 @@ impl Action {
             Action::Snooze => 2,
             Action::Close => 3,
             Action::Popover => 4,
+            Action::Settings => 5,
         }
     }
 
     pub fn from_id(id: i32) -> Option<Action> {
-        Action::ALL.into_iter().chain([Action::Popover]).find(|a| a.id() == id)
-    }
-
-    pub fn from_index(i: usize) -> Option<Action> {
-        Action::ALL.get(i).copied()
+        Action::ALL.into_iter().chain([Action::Popover, Action::Settings]).find(|a| a.id() == id)
     }
 }
 
@@ -165,8 +164,17 @@ pub fn bindings(saved: [&str; 3]) -> Vec<(Action, u32, u32)> {
 
 /// The hotkey that opens the popover, if its saved combination can be used.
 pub fn popover_binding(saved: &str) -> Option<(Action, u32, u32)> {
+    always_on_binding(Action::Popover, saved)
+}
+
+/// The hotkey that opens Settings, if its saved combination can be used.
+pub fn settings_binding(saved: &str) -> Option<(Action, u32, u32)> {
+    always_on_binding(Action::Settings, saved)
+}
+
+fn always_on_binding(action: Action, saved: &str) -> Option<(Action, u32, u32)> {
     let c = Combo::parse(saved).filter(|c| c.check().is_ok())?;
-    Some((Action::Popover, c.flags(), c.vk()?))
+    Some((action, c.flags(), c.vk()?))
 }
 
 /// What the alert shows about the shortcuts.
@@ -319,6 +327,19 @@ mod tests {
         let b = bindings(["Ctrl+Alt+J", "ctrl+alt+j", "S"]);
         assert_eq!(b.len(), 1);
         assert_eq!(b[0].0, Action::Join);
+    }
+
+    #[test]
+    fn settings_open_with_the_popover_combination_plus_shift() {
+        let d = crate::config::Config::default();
+        let popover = Combo::parse(&d.popover_key).unwrap();
+        let settings = Combo::parse(&d.settings_key).unwrap();
+        assert!(!popover.shift && settings.shift);
+        assert_eq!((settings.ctrl, settings.alt, settings.win, &settings.key), (popover.ctrl, popover.alt, popover.win, &popover.key));
+        assert!(settings.check().is_ok());
+        assert_eq!(settings_binding(&d.settings_key), Some((Action::Settings, 0x7, 0x4F)));
+        assert_ne!(popover_binding(&d.popover_key).map(|b| (b.1, b.2)), settings_binding(&d.settings_key).map(|b| (b.1, b.2)), "two different hotkeys");
+        assert_eq!(Action::from_id(Action::Settings.id()), Some(Action::Settings));
     }
 
     #[test]

@@ -1202,6 +1202,12 @@ component AlertsPage inherits VerticalLayout {
     in-out property <bool> final-louder: false;
     in-out property <int> final-boost-index: 1;
     callback test-alert();
+    callback test-final-alert();
+    in-out property <bool> final-voice: false;
+    in-out property <int> voice-kind-index;
+    in-out property <int> voice-mode-index: 1;
+    // Hidden choices are shown (a hidden one that is selected is always shown).
+    in property <bool> secret: false;
     in-out property <[bool]> lead-on;
     in-out property <int> snooze-index;
     in-out property <int> final-index;
@@ -1281,6 +1287,32 @@ component AlertsPage inherits VerticalLayout {
                 selected(i) => { root.changed(); }
             }
         }
+        if root.final-index != 0 : Divider { }
+        if root.final-index != 0 : SettingRow {
+            label: @tr("Announce by voice");
+            hint: @tr("Says how many seconds are left, once, after the sound.");
+            Toggle { checked <=> root.final-voice; toggled(v) => { root.changed(); } }
+        }
+        if root.final-index != 0 && root.final-voice : Divider { }
+        if root.final-index != 0 && root.final-voice : SettingRow {
+            label: @tr("Voice");
+            hint: @tr("Click a voice to hear it.");
+            Segmented {
+                options: (root.secret || root.voice-kind-index == 2) ? [@tr("Female"), @tr("Male"), @tr("Butler")] : [@tr("Female"), @tr("Male")];
+                index <=> root.voice-kind-index;
+                selected(i) => { root.changed(); }
+            }
+        }
+        if root.final-index != 0 && root.final-voice : Divider { }
+        if root.final-index != 0 && root.final-voice : SettingRow {
+            label: @tr("Announcement");
+            hint: @tr("The sound plays between announcements.");
+            Segmented {
+                options: [@tr("Voice only"), @tr("Voice and sound")];
+                index <=> root.voice-mode-index;
+                selected(i) => { root.changed(); }
+            }
+        }
         Divider { }
         SettingRow {
             label: @tr("Postpone choices");
@@ -1335,7 +1367,7 @@ component AlertsPage inherits VerticalLayout {
         SettingRow {
             label: @tr("Popup size");
             Segmented {
-                options: [@tr("Normal"), @tr("Large"), @tr("Huge"), @tr("Random") + " xD"];
+                options: (root.secret || root.size-index == 3) ? [@tr("Normal"), @tr("Large"), @tr("Huge"), @tr("Random") + " xD"] : [@tr("Normal"), @tr("Large"), @tr("Huge")];
                 index <=> root.size-index;
                 selected(i) => { root.changed(); }
             }
@@ -1344,9 +1376,17 @@ component AlertsPage inherits VerticalLayout {
         SettingRow {
             label: @tr("Test alert");
             hint: @tr("Shows a sample popup with the position and size above.");
-            GhostButton {
-                text: @tr("Show");
-                clicked => { root.test-alert(); }
+            HorizontalLayout {
+                spacing: 8px;
+                GhostButton {
+                    text: @tr("Show");
+                    clicked => { root.test-alert(); }
+                }
+                GhostButton {
+                    text: @tr("Show final alert");
+                    enabled: root.final-index != 0;
+                    clicked => { root.test-final-alert(); }
+                }
             }
         }
       }
@@ -1358,16 +1398,17 @@ component AlertsPage inherits VerticalLayout {
         StackedRow {
             label: @tr("Sound");
             hint: @tr("Click a sound to hear it.");
-            preferred-height: 56px + 3 * 38px + 12px;
+            // Label and hint, then four rows of choices (ten sounds in three columns).
+            preferred-height: 56px + 4 * 38px + 12px;
             ChoiceGrid {
-                options: [@tr("Chirp"), @tr("Chime"), @tr("Pulse"), @tr("Bell"), @tr("Marimba"), @tr("Harp"), @tr("Alarm"), @tr("Sonar"), @tr("Silent")];
+                options: [@tr("Chirp"), @tr("Chime"), @tr("Pulse"), @tr("Bell"), @tr("Marimba"), @tr("Harp"), @tr("Alarm"), @tr("Sonar"), @tr("Soft"), @tr("Silent")];
                 index <=> root.sound-index;
                 selected(i) => { root.changed(); }
             }
         }
-        if root.sound-index != 8 : Divider { }
+        if root.sound-index != 9 : Divider { }
         // No volume settings when the sound is Silent (the last choice).
-        if root.sound-index != 8 : VolumeRows {
+        if root.sound-index != 9 : VolumeRows {
             volume <=> root.volume;
             fade-in <=> root.fade-in;
             louder <=> root.louder;
@@ -1377,7 +1418,7 @@ component AlertsPage inherits VerticalLayout {
         }
       }
     }
-    if root.sound-index != 8 : Card {
+    if root.sound-index != 9 : Card {
         SettingRow {
             label: @tr("Final alert, same as reminders");
             hint: @tr("Use the same volume settings for the final alert.");
@@ -1472,6 +1513,13 @@ component AlertsPage inherits VerticalLayout {
             hint: root.shortcuts[3].note != "" ? root.shortcuts[3].note : @tr("Opens the calendar from any window, at any time.");
             hint-color: root.shortcuts[3].warn ? Theme.danger : Theme.text-muted;
             ShortcutField { item: root.shortcuts[3]; start => { root.shortcut-start(3); } cancel => { root.shortcut-cancel(); } reset => { root.shortcut-reset(3); } }
+        }
+        Divider { }
+        SettingRow {
+            label: @tr("Open settings");
+            hint: root.shortcuts[4].note != "" ? root.shortcuts[4].note : @tr("Opens the settings from any window, at any time.");
+            hint-color: root.shortcuts[4].warn ? Theme.danger : Theme.text-muted;
+            ShortcutField { item: root.shortcuts[4]; start => { root.shortcut-start(4); } cancel => { root.shortcut-cancel(); } reset => { root.shortcut-reset(4); } }
         }
       }
     }
@@ -1862,6 +1910,9 @@ export component SettingsWindow inherits Window {
         { label: @tr("Remind me before"), page: 1, place: @tr("Alerts"), hint: @tr("Pick several to get more than one reminder."), glow: "" },
         { label: @tr("Snooze for"), page: 1, place: @tr("Alerts"), hint: @tr("Never goes past the final alert."), glow: "" },
         { label: @tr("Final alert"), page: 1, place: @tr("Alerts"), hint: @tr("Reopens before the start unless you dismiss the event."), glow: "" },
+        { label: @tr("Announce by voice"), page: 1, place: @tr("Alerts"), hint: @tr("Says how many seconds are left, once, after the sound."), glow: "" },
+        { label: @tr("Voice"), page: 1, place: @tr("Alerts"), hint: @tr("Click a voice to hear it."), glow: "" },
+        { label: @tr("Announcement"), page: 1, place: @tr("Alerts"), hint: @tr("The sound plays between announcements."), glow: "" },
         { label: @tr("Postpone choices"), page: 1, place: @tr("Alerts"), hint: @tr("Minutes from the click. Choices that end after the event disappear."), glow: "" },
         { label: @tr("Show alert on"), page: 1, place: @tr("Alerts"), hint: "", glow: "" },
         { label: @tr("Screen"), page: 1, place: @tr("Alerts"), hint: "", glow: "" },
@@ -1960,6 +2011,13 @@ export component SettingsWindow inherits Window {
     }
     // Brief "Saved" note after a setting changes (settings apply as soon as they are touched).
     property <bool> saved-shown: false;
+    // A note that new features were unlocked; it goes away by itself.
+    in-out property <bool> unlocked-shown: false;
+    Timer {
+        interval: 6s;
+        running: root.unlocked-shown;
+        triggered => { root.unlocked-shown = false; }
+    }
     Timer {
         interval: 1800ms;
         running: root.saved-shown;
@@ -1968,6 +2026,12 @@ export component SettingsWindow inherits Window {
     in-out property <[bool]> lead-on;
     in-out property <int> snooze-index: 1;
     in-out property <int> final-index: 2;
+    in-out property <bool> final-voice: false;
+    in-out property <int> voice-kind-index;
+    in-out property <int> voice-mode-index: 1;
+    in-out property <bool> secret: false;
+    // Every key typed in the window.
+    callback secret-key(string);
     in-out property <int> show-index;
     in-out property <int> position-index;
     in-out property <int> size-index;
@@ -2002,6 +2066,7 @@ export component SettingsWindow inherits Window {
     callback alerts-changed();
     callback restore-alerts-section(int);
     callback test-alert();
+    callback test-final-alert();
     in-out property <bool> quiet-enabled: true;
     in-out property <int> quiet-from: 19 * 60;
     in-out property <int> quiet-to: 8 * 60;
@@ -2044,6 +2109,7 @@ export component SettingsWindow inherits Window {
         width: 100%;
         height: 100%;
         capture-key-pressed(e) => {
+            root.secret-key(e.text);
             if (e.modifiers.control && (e.text == "f" || e.text == "F" || e.text == "\u{6}")) {
                 search-box.focus-input();
                 return accept;
@@ -2150,10 +2216,15 @@ export component SettingsWindow inherits Window {
                     lead-on <=> root.lead-on;
                     snooze-index <=> root.snooze-index;
                     final-index <=> root.final-index;
+                    final-voice <=> root.final-voice;
+                    voice-kind-index <=> root.voice-kind-index;
+                    voice-mode-index <=> root.voice-mode-index;
+                    secret: root.secret;
                     show-index <=> root.show-index;
                     position-index <=> root.position-index;
                     size-index <=> root.size-index;
                     test-alert => { root.test-alert(); }
+                    test-final-alert => { root.test-final-alert(); }
                     sound-index <=> root.sound-index;
                     volume <=> root.volume;
                     fade-in <=> root.fade-in;
@@ -2264,6 +2335,38 @@ export component SettingsWindow inherits Window {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    // New features were unlocked.
+    Rectangle {
+        visible: root.unlocked-shown;
+        width: min(unlock-lay.preferred-width + 32px, root.width - 40px);
+        height: 40px;
+        x: (root.width - self.width) / 2;
+        y: root.height - (root.sync-state >= 2 ? 112px : 64px);
+        border-radius: 8px;
+        background: Theme.text;
+        unlock-lay := HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 16px;
+            spacing: 10px;
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 8px;
+                    height: 8px;
+                    border-radius: 4px;
+                    background: Theme.success;
+                }
+            }
+            Text {
+                text: @tr("Congratulations! You unlocked new features.");
+                color: Theme.bg;
+                font-size: 13px;
+                vertical-alignment: center;
+                overflow: elide;
             }
         }
     }

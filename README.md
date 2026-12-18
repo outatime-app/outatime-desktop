@@ -32,7 +32,7 @@ gives you a big **Join** button. Then it gets out of the way and lives in the tr
 - **Alert popup** before every event, with one-click **Join** for Meet, Teams, Zoom and Webex links.
 - **Several reminders per event** (1, 2, 5, 10, 30 min; 10 and 2 by default), also per calendar.
 - **Final alert** a few seconds before the start, with a countdown that is hard to miss.
-- **Sound you control**: eight sounds or silence, a volume slider, an optional fade in, and repeats that get louder if you ignore the alert. The final alert can have its own volume.
+- **Sound you control**: eight sounds or silence, a volume slider, an optional fade in, and repeats that get louder if you ignore the alert. The final alert can have its own volume and counts down by voice in your language (sixty, thirty and fifteen seconds, then "started") with the notification sound in between.
 - **Snooze, Postpone, Close, Dismiss** right from the popup, with global keyboard shortcuts you set by pressing the keys.
 - **Live tray icon** showing the time left to your next event (`2h`, `45m`, `<1m`).
 - **Day popover** on a click on the tray icon (or a shortcut): next event, the rest of the day, a month picker to jump to other days.

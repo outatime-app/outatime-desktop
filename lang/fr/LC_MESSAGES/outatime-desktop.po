@@ -1015,3 +1015,51 @@ msgstr "Les services d'agenda actualisent ces adresses lentement, parfois seulem
 
 msgid "Where do I find the address? Official guides:"
 msgstr "Où trouver l'adresse ? Guides officiels :"
+
+msgid "Announce by voice"
+msgstr "Annoncer à voix haute"
+
+msgid "Says how many seconds are left, once, after the sound."
+msgstr "Dit combien de secondes il reste, une seule fois, après le son."
+
+msgid "Show final alert"
+msgstr "Afficher l'alerte finale"
+
+msgid "Voice"
+msgstr "Voix"
+
+msgid "Click a voice to hear it."
+msgstr "Cliquez sur une voix pour l'écouter."
+
+msgid "Female"
+msgstr "Féminine"
+
+msgid "Male"
+msgstr "Masculine"
+
+msgid "Announcement"
+msgstr "Annonce"
+
+msgid "The sound plays between announcements."
+msgstr "Le son retentit entre les annonces."
+
+msgid "Voice only"
+msgstr "Voix seule"
+
+msgid "Voice and sound"
+msgstr "Voix et son"
+
+msgid "Soft"
+msgstr "Doux"
+
+msgid "Butler"
+msgstr "Majordome"
+
+msgid "Opens the settings from any window, at any time."
+msgstr "Ouvre les réglages depuis n’importe quelle fenêtre, à tout moment."
+
+msgid "Congratulations! You unlocked new features."
+msgstr "Félicitations ! Vous avez débloqué de nouvelles fonctionnalités."
+
+msgid "{} in progress"
+msgstr "{} en cours"

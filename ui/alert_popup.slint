@@ -6,7 +6,7 @@ export component AlertPopup inherits Window {
     no-frame: true;
     background: transparent;
     width: 470px * Zoom.factor;
-    height: 376px * Zoom.factor;
+    height: 392px * Zoom.factor;
 
     in property <string> event-title: "Product sync";
     in property <string> time-range: "2:45 - 4:30 PM  ·  1h 45m";
@@ -92,10 +92,12 @@ export component AlertPopup inherits Window {
         }
     }
     // The buttons sit in two columns of equal width, whatever the language.
-    property <length> half: (422px - 8px) / 2 * Zoom.factor;
+    // Measured from the button grid itself, so the columns always fill it exactly.
+    property <length> gap: 12px * Zoom.factor;
+    property <length> half: (row.width - root.gap) / 2;
     // Without Snooze (the final alert), Postpone takes the whole row.
     property <int> postpone-col: root.can-snooze ? 1 : 0;
-    property <length> postpone-width: root.can-snooze ? root.half : root.half * 2 + 8px * Zoom.factor;
+    property <length> postpone-width: root.can-snooze ? root.half : row.width;
 
     // Milliseconds left of the Dismiss confirmation, drawn as a bar on the button.
     property <int> confirm-left: 4000;
@@ -249,7 +251,9 @@ export component AlertPopup inherits Window {
             }
 
             row := GridLayout {
-                spacing: 12px * Zoom.factor;
+                spacing-horizontal: root.gap;
+                // The same distance between every row of buttons as in the rest of the popup.
+                spacing-vertical: 14px * Zoom.factor;
                 if root.can-snooze : GhostButton {
                     row: 0;
                     col: 0;
@@ -265,6 +269,7 @@ export component AlertPopup inherits Window {
                     colspan: root.can-snooze ? 1 : 2;
                     visible: root.can-postpone;
                     width: root.can-postpone ? root.postpone-width : 0px * Zoom.factor;
+                    height: root.can-postpone ? 34px * Zoom.factor : 0px;
                     btn := GhostButton {
                         icon: "postpone";
                         text: @tr("Postpone");

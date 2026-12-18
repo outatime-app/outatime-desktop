@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
-use crate::config::{AlertPosition, AlertScreen, AlertSize, Config, Sound, LOUDER_STEPS, VOLUME_MAX, VOLUME_MIN};
+use crate::config::{AlertPosition, AlertScreen, AlertSize, Config, Sound, VoiceKind, LOUDER_STEPS, VOLUME_MAX, VOLUME_MIN};
 use crate::platform::{self, MonitorInfo};
 use crate::alerts::quiet::parse_hm;
 use crate::ui::SettingsWindow;
@@ -22,6 +22,12 @@ pub fn search_matches(entries: &[(String, String, String)], query: &str) -> Vec<
     let found: Vec<usize> = (0..entries.len()).filter(|&i| by_name(&entries[i])).collect();
     let in_text = (0..entries.len()).filter(|&i| !by_name(&entries[i]) && all_in(&format!("{} {} {}", entries[i].0, entries[i].1, entries[i].2).to_lowercase()));
     found.iter().copied().chain(in_text).collect()
+}
+
+/// Up, up, down, down, left, right, left, right, B, A.
+fn konami() -> Vec<char> {
+    use slint::platform::Key;
+    [Key::UpArrow, Key::UpArrow, Key::DownArrow, Key::DownArrow, Key::LeftArrow, Key::RightArrow, Key::LeftArrow, Key::RightArrow].into_iter().map(char::from).chain(['b', 'a']).collect()
 }
 
 /// Choices offered by the window, in display order.
@@ -97,6 +103,9 @@ fn show_alerts(s: &SettingsWindow, c: &Config) {
     s.set_lead_on(ModelRc::new(VecModel::from(flags(&c.lead_minutes, &LEADS))));
     s.set_snooze_index(index_of(&SNOOZES, c.snooze_minutes, 1) as i32);
     s.set_final_index(index_of(&FINALS, c.final_alert_secs, 2) as i32);
+    s.set_final_voice(c.final_voice);
+    s.set_voice_kind_index(c.final_voice_kind.index());
+    s.set_voice_mode_index(i32::from(c.final_voice_sound));
 }
 
 fn show_quiet(s: &SettingsWindow, c: &Config) {
@@ -137,6 +146,9 @@ pub fn reset_section(c: &mut Config, section: Section) {
         Section::Timing => {
             c.lead_minutes = d.lead_minutes;
             c.final_alert_secs = d.final_alert_secs;
+            c.final_voice = d.final_voice;
+            c.final_voice_kind = d.final_voice_kind;
+            c.final_voice_sound = d.final_voice_sound;
             c.snooze_minutes = d.snooze_minutes;
             c.postpone_mins = d.postpone_mins;
         }
@@ -169,6 +181,7 @@ pub fn reset_section(c: &mut Config, section: Section) {
             c.alert_snooze_key = d.alert_snooze_key;
             c.alert_close_key = d.alert_close_key;
             c.popover_key = d.popover_key;
+            c.settings_key = d.settings_key;
         }
         Section::Quiet => {
             c.quiet_enabled = d.quiet_enabled;
@@ -191,6 +204,37 @@ pub fn run_search(s: &SettingsWindow, query: &str) {
 /// Connect the pages to the shared config. General's restore is wired in `app.rs`, because it
 /// also touches the theme and the autostart entry.
 pub fn attach(s: &SettingsWindow, config: Rc<RefCell<Config>>) {
+    {
+        // The Konami code, typed anywhere in the window, shows the hidden choices; typing it again
+        // hides them, and so does closing the window. A hidden choice that is selected stays
+        // selected and visible.
+        let typed: Rc<RefCell<Vec<char>>> = Rc::default();
+        let (weak, buffer) = (s.as_weak(), typed.clone());
+        s.on_secret_key(move |text| {
+            let Some(s) = weak.upgrade() else { return };
+            let Some(ch) = text.chars().next().map(|c| c.to_ascii_lowercase()) else { return };
+            let mut typed = buffer.borrow_mut();
+            typed.push(ch);
+            if typed.len() > 10 {
+                typed.remove(0);
+            }
+            if *typed == konami() {
+                typed.clear();
+                let on = !s.get_secret();
+                s.set_secret(on);
+                s.set_unlocked_shown(on);
+            }
+        });
+        let weak = s.as_weak();
+        s.window().on_close_requested(move || {
+            typed.borrow_mut().clear();
+            if let Some(s) = weak.upgrade() {
+                s.set_secret(false);
+                s.set_unlocked_shown(false);
+            }
+            slint::CloseRequestResponse::HideWindow
+        });
+    }
     {
         let weak = s.as_weak();
         s.on_search_edited(move |q| {
@@ -243,6 +287,14 @@ pub fn attach(s: &SettingsWindow, config: Rc<RefCell<Config>>) {
             }
             if let Some(&v) = FINALS.get(s.get_final_index() as usize) {
                 c.final_alert_secs = v;
+            }
+            c.final_voice = s.get_final_voice();
+            c.final_voice_sound = s.get_voice_mode_index() == 1;
+            if let Some(kind) = VoiceKind::from_index(s.get_voice_kind_index()){
+                if c.final_voice_kind != kind {
+                    c.final_voice_kind = kind;
+                    crate::alerts::countdown::preview(kind, c.loudness(true).percent); // hear the new voice
+                }
             }
             if let Some(m) = AlertScreen::from_index(s.get_show_index()) {
                 c.alert_screen = m;
@@ -379,7 +431,8 @@ mod tests {
     fn screen_modes_map_to_segments() {
         assert_eq!(AlertScreen::ALL.map(AlertScreen::index), [0, 1, 2]);
         assert_eq!((AlertScreen::from_index(1), AlertScreen::from_index(3), AlertScreen::from_index(-1)), (Some(AlertScreen::All), None, None));
-        assert_eq!(Sound::ALL.map(Sound::index), [0, 1, 2, 3, 4, 5, 6, 7, 8]);
+        assert_eq!(Sound::ALL.map(Sound::index), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+        assert_eq!(VoiceKind::ALL.map(VoiceKind::index), [0, 1, 2]);
     }
 
     #[test]
