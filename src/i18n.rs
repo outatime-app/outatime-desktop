@@ -153,8 +153,10 @@ pub fn weekday_initials() -> Vec<String> {
 }
 
 /// Entries of the language selector: "System default" first, then each language in its own name.
+/// Like the languages, "System default" is written in the language it stands for (the one of
+/// Windows), so it can be found whatever language the app shows now.
 pub fn options() -> Vec<String> {
-    std::iter::once(tr("System default")).chain(LANGS.iter().map(|(_, name)| name.to_string())).collect()
+    std::iter::once(tr_in(match_locale(&system_locale()), "System default")).chain(LANGS.iter().map(|(_, name)| name.to_string())).collect()
 }
 
 /// Selector position of a config value.

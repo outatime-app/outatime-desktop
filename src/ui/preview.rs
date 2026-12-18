@@ -37,6 +37,11 @@ pub fn run(cli: &Cli) {
         settings.set_show_index(2);
     }
     settings.set_page(cli.page);
+    // Tag "unlocked": the hidden choices are shown, with the note about them.
+    if cli.tag.contains("unlocked") {
+        settings.set_secret(true);
+        settings.set_unlocked_shown(true);
+    }
     // The Shortcuts fields; tag "listen" has the first one waiting for keys, "clash" shows problems.
     {
         let mut items = crate::shortcut::ui::items(&crate::config::Config::default());

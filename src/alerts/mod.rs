@@ -3,6 +3,8 @@
 pub mod scheduler;
 pub mod quiet;
 pub mod sound;
+pub mod voice;
+pub mod countdown;
 pub mod toast;
 pub mod sync_alert;
 pub mod support;
@@ -145,6 +147,7 @@ pub struct Alerts {
     /// what is registered now, the poll, and what the popover's one does.
     hotkeys: Hotkeys,
     toggle_popover: RefCell<Option<Rc<dyn Fn()>>>,
+    open_settings: RefCell<Option<Rc<dyn Fn()>>>,
     armed_keys: RefCell<Vec<Binding>>,
     keys_timer: Timer,
     me: Weak<Alerts>,
@@ -170,6 +173,7 @@ impl Alerts {
             final_alert: Cell::new(false),
             hotkeys: Hotkeys::start(),
             toggle_popover: RefCell::new(None),
+            open_settings: RefCell::new(None),
             armed_keys: RefCell::new(Vec::new()),
             keys_timer: Timer::default(),
             me: me.clone(),
@@ -290,15 +294,11 @@ impl Alerts {
                 c.save();
             }
             let is_final = fire.trigger == scheduler::Trigger::Final;
-            let length = {
-                let c = self.config.borrow();
-                let loud = c.loudness(is_final);
-                crate::alerts::sound::play(c.sound, loud.percent, loud.fade_in)
-            };
+            let (length, repeats) = self.play_first(is_final, e.event.start - now);
             self.final_alert.set(is_final);
             self.alert_started.set(Some(std::time::Instant::now()));
             self.sound_ends.set(Some(std::time::Instant::now() + length));
-            self.repeats_left.set(SOUND_REPEATS);
+            self.repeats_left.set(repeats);
             self.present(e, now);
         }
         if self.needs_placement.get() && !self.retry.running() {
@@ -321,15 +321,42 @@ impl Alerts {
         }
     }
 
+    /// The sound that opens an alert. The final alert with the voice on plays the whole countdown
+    /// instead (see `countdown`), which needs no repeats. `left` is the seconds to the start. Says
+    /// how long it lasts, and how many repeats follow.
+    fn play_first(&self, is_final: bool, left: i64) -> (Duration, u8) {
+        let c = self.config.borrow();
+        let loud = c.loudness(is_final);
+        if is_final && c.final_voice {
+            (countdown::play(c.sound, loud, left, c.final_voice_kind, c.final_voice_sound), 0)
+        } else {
+            (sound::play(c.sound, loud.percent, loud.fade_in), SOUND_REPEATS)
+        }
+    }
+
     /// A sample alert for the Settings page, shown with the current position and size. It is not
     /// stored: no state is saved and its link is not opened.
     pub fn show_test(&self) {
+        self.show_sample(false);
+    }
+
+    /// The same, as the final alert: it opens with the seconds left set in Settings, and says
+    /// them when the announcement is on. Nothing to show while the final alert is off.
+    pub fn show_test_final(&self) {
+        self.show_sample(true);
+    }
+
+    fn show_sample(&self, final_alert: bool) {
         let now = jiff::Timestamp::now().as_second();
+        let left = if final_alert { i64::from(self.config.borrow().final_alert_secs) } else { 120 };
+        if left == 0 {
+            return;
+        }
         let event = EventRec {
             remote_id: "test-alert".into(),
             title: crate::t!("Test alert"),
-            start: now + 120,
-            end: now + 3720,
+            start: now + left,
+            end: now + left + 3600,
             links: vec![MeetingLink { kind: "Meet".into(), url: String::new(), code: None }],
             ..EventRec::default()
         };
@@ -340,15 +367,11 @@ impl Alerts {
         }
         // Behaves like a real reminder, fade in, repeats and louder repeats included, so the
         // volume settings can be tried by leaving the sample alone for a while.
-        let length = {
-            let c = self.config.borrow();
-            let loud = c.loudness(false);
-            crate::alerts::sound::play(c.sound, loud.percent, loud.fade_in)
-        };
-        self.final_alert.set(false);
+        let (length, repeats) = self.play_first(final_alert, left);
+        self.final_alert.set(final_alert);
         self.alert_started.set(Some(std::time::Instant::now()));
         self.sound_ends.set(Some(std::time::Instant::now() + length));
-        self.repeats_left.set(SOUND_REPEATS);
+        self.repeats_left.set(repeats);
         self.present(e, now);
     }
 
@@ -482,8 +505,13 @@ impl Alerts {
         *self.toggle_popover.borrow_mut() = Some(Rc::new(f));
     }
 
+    /// What the Settings shortcut does when it is pressed.
+    pub fn on_settings_shortcut(&self, f: impl Fn() + 'static) {
+        *self.open_settings.borrow_mut() = Some(Rc::new(f));
+    }
+
     /// Keep the global shortcuts registered as configured now (the alert's only while an alert is
-    /// on screen, the popover's always), and carry out the ones pressed.
+    /// on screen, the popover's and Settings' always), and carry out the ones pressed.
     fn poll_keys(&self) {
         let c = self.config.borrow();
         let mut wanted = if self.current.borrow().is_some() {
@@ -492,6 +520,7 @@ impl Alerts {
             Vec::new()
         };
         wanted.extend(shortcut::popover_binding(&c.popover_key));
+        wanted.extend(shortcut::settings_binding(&c.settings_key));
         drop(c);
         if *self.armed_keys.borrow() != wanted {
             self.hotkeys.set(wanted.clone());
@@ -502,6 +531,13 @@ impl Alerts {
                 let toggle = self.toggle_popover.borrow().clone();
                 if let Some(toggle) = toggle {
                     toggle();
+                }
+                continue;
+            }
+            if action == Action::Settings {
+                let open = self.open_settings.borrow().clone();
+                if let Some(open) = open {
+                    open();
                 }
                 continue;
             }
@@ -518,7 +554,7 @@ impl Alerts {
                     }
                 }
                 Action::Close => self.advance(),
-                Action::Join | Action::Popover => {}
+                Action::Join | Action::Popover | Action::Settings => {}
             }
         }
     }

@@ -1015,3 +1015,48 @@ msgstr "Kalenderdienste aktualisieren diese Adressen nur langsam, manchmal nur a
 
 msgid "Where do I find the address? Official guides:"
 msgstr "Wo finde ich die Adresse? Offizielle Anleitungen:"
+
+msgid "Announce by voice"
+msgstr "Per Stimme ansagen"
+
+msgid "Says how many seconds are left, once, after the sound."
+msgstr "Sagt einmal nach dem Ton, wie viele Sekunden noch bleiben."
+
+msgid "Show final alert"
+msgstr "Letzte Erinnerung zeigen"
+
+msgid "Voice"
+msgstr "Stimme"
+
+msgid "Click a voice to hear it."
+msgstr "Klicke auf eine Stimme, um sie zu hören."
+
+msgid "Female"
+msgstr "Weiblich"
+
+msgid "Male"
+msgstr "Männlich"
+
+msgid "Announcement"
+msgstr "Ansage"
+
+msgid "The sound plays between announcements."
+msgstr "Der Ton läuft zwischen den Ansagen."
+
+msgid "Voice only"
+msgstr "Nur Stimme"
+
+msgid "Voice and sound"
+msgstr "Stimme und Ton"
+
+msgid "Soft"
+msgstr "Sanft"
+
+msgid "Butler"
+msgstr "Butler"
+
+msgid "Opens the settings from any window, at any time."
+msgstr "Öffnet die Einstellungen aus jedem Fenster, jederzeit."
+
+msgid "Congratulations! You unlocked new features."
+msgstr "Glückwunsch! Du hast neue Funktionen freigeschaltet."

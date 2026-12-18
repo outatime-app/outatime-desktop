@@ -4,3 +4,6 @@
 /notes
 installer/Output/
 /dist
+
+# Spoken clips (tools/make-voices.py, assets/voice)
+tools/.voices/

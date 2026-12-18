@@ -1015,3 +1015,48 @@ msgstr "Los servicios de calendario actualizan estas direcciones despacio, a vec
 
 msgid "Where do I find the address? Official guides:"
 msgstr "¿Dónde encuentro la dirección? Guías oficiales:"
+
+msgid "Announce by voice"
+msgstr "Anunciar por voz"
+
+msgid "Says how many seconds are left, once, after the sound."
+msgstr "Dice cuántos segundos faltan, una sola vez, después del sonido."
+
+msgid "Show final alert"
+msgstr "Mostrar aviso final"
+
+msgid "Voice"
+msgstr "Voz"
+
+msgid "Click a voice to hear it."
+msgstr "Haz clic en una voz para oírla."
+
+msgid "Female"
+msgstr "Femenina"
+
+msgid "Male"
+msgstr "Masculina"
+
+msgid "Announcement"
+msgstr "Anuncio"
+
+msgid "The sound plays between announcements."
+msgstr "El sonido suena entre los anuncios."
+
+msgid "Voice only"
+msgstr "Solo voz"
+
+msgid "Voice and sound"
+msgstr "Voz y sonido"
+
+msgid "Soft"
+msgstr "Suave"
+
+msgid "Butler"
+msgstr "Mayordomo"
+
+msgid "Opens the settings from any window, at any time."
+msgstr "Abre los ajustes desde cualquier ventana, en cualquier momento."
+
+msgid "Congratulations! You unlocked new features."
+msgstr "¡Enhorabuena! Has desbloqueado nuevas funciones."

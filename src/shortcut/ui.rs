@@ -9,22 +9,23 @@ use slint::{ComponentHandle, Model, ModelRc, Timer, TimerMode, VecModel};
 use crate::alerts::Alerts;
 use crate::config::Config;
 use crate::shortcut::hotkeys;
-use crate::shortcut::{Action, Capture, Combo, Problem, Step};
+use crate::shortcut::{Capture, Combo, Problem, Step};
 use crate::t;
 use crate::ui::{SettingsWindow, ShortcutItem, TrayPopover};
 
 /// How often the keyboard is looked at while a field listens.
 const POLL: Duration = Duration::from_millis(30);
 
-/// Join, Snooze, Close and the popover.
-const FIELDS: usize = 4;
+/// Join, Snooze, Close, the popover and Settings.
+const FIELDS: usize = 5;
 
 fn saved(c: &Config, i: usize) -> &str {
     match i {
         0 => &c.alert_join_key,
         1 => &c.alert_snooze_key,
         2 => &c.alert_close_key,
-        _ => &c.popover_key,
+        3 => &c.popover_key,
+        _ => &c.settings_key,
     }
 }
 
@@ -34,7 +35,8 @@ fn set_saved(c: &mut Config, i: usize, combo: &Combo) {
         0 => c.alert_join_key = text,
         1 => c.alert_snooze_key = text,
         2 => c.alert_close_key = text,
-        _ => c.popover_key = text,
+        3 => c.popover_key = text,
+        _ => c.settings_key = text,
     }
 }
 
@@ -47,11 +49,12 @@ fn problem_note(p: Problem) -> String {
 }
 
 fn action_name(i: usize) -> String {
-    match Action::from_index(i) {
-        Some(Action::Join) => t!("Join the meeting"),
-        Some(Action::Snooze) => t!("Snooze"),
-        Some(Action::Close) => t!("Close"),
-        _ => t!("Open Outatime"),
+    match i {
+        0 => t!("Join the meeting"),
+        1 => t!("Snooze"),
+        2 => t!("Close"),
+        3 => t!("Open Outatime"),
+        _ => t!("Open settings"),
     }
 }
 
@@ -175,7 +178,7 @@ impl Shortcuts {
 
     /// When the page opens: warn about a saved combination another app has taken since.
     fn check_taken(&self) {
-        // The popover's own combination is held by this app, so it can't be probed.
+        // The popover's and Settings' combinations are held by this app, so they can't be probed.
         for i in 0..3 {
             let Some(combo) = Combo::parse(saved(&self.config.borrow(), i)) else { continue };
             let Some(vk) = combo.vk() else { continue };
@@ -192,6 +195,7 @@ impl Shortcuts {
 pub fn attach(s: &SettingsWindow, popover: &TrayPopover, config: Rc<RefCell<Config>>, alerts: Rc<Alerts>) {
     let model = Rc::new(VecModel::from(items(&config.borrow())));
     s.set_shortcuts(ModelRc::from(model.clone()));
+    let settings = s.as_weak();
     let ui = Rc::new(Shortcuts { config, alerts, model, listening: RefCell::new(None), timer: Timer::default() });
     let weak = Rc::downgrade(&ui);
     ui.timer.start(TimerMode::Repeated, POLL, move || {
@@ -204,6 +208,11 @@ pub fn attach(s: &SettingsWindow, popover: &TrayPopover, config: Rc<RefCell<Conf
     ui.alerts.on_popover_shortcut(move || {
         if let Some(p) = popover.upgrade() {
             crate::platform::toggle_popover(&p, crate::ui::tray::last_rect());
+        }
+    });
+    ui.alerts.on_settings_shortcut(move || {
+        if let Some(s) = settings.upgrade() {
+            crate::platform::show_and_focus(s.window());
         }
     });
     // The window owns these handlers, so they keep the state alive; the timer only watches it.

@@ -4,7 +4,7 @@ use std::sync::{Mutex, OnceLock};
 
 use crate::config::{Sound, VOLUME_MAX, VOLUME_MIN};
 
-const RATE: u32 = 22_050;
+pub(super) const RATE: u32 = 22_050;
 
 /// A sine tone with a fast attack and an exponential decay, as 16-bit samples. `bright` adds a
 /// soft second harmonic (a bell-like color).
@@ -50,12 +50,27 @@ fn bell(freq: f32, secs: f32, volume: f32) -> Vec<i16> {
         .collect()
 }
 
+/// A gentle note: a slow attack, a soft second harmonic and a long smooth decay.
+fn soft(freq: f32, secs: f32, volume: f32) -> Vec<i16> {
+    let n = (RATE as f32 * secs) as usize;
+    (0..n)
+        .map(|i| {
+            let t = i as f32 / RATE as f32;
+            let attack = (t / 0.04).min(1.0);
+            let decay = (-3.2 * t / secs).exp();
+            let phase = t * freq * std::f32::consts::TAU;
+            let wave = phase.sin() + 0.1 * (phase * 2.0).sin();
+            (wave * attack * decay * volume * f32::from(i16::MAX)) as i16
+        })
+        .collect()
+}
+
 fn silence(secs: f32) -> Vec<i16> {
     vec![0; (RATE as f32 * secs) as usize]
 }
 
 /// Parts played together, each starting at its offset in seconds.
-fn mix(parts: &[(f32, Vec<i16>)]) -> Vec<i16> {
+pub(super) fn mix(parts: &[(f32, Vec<i16>)]) -> Vec<i16> {
     let len = parts.iter().map(|(at, s)| (*at * RATE as f32) as usize + s.len()).max().unwrap_or(0);
     let mut out = vec![0i32; len];
     for (at, s) in parts {
@@ -107,6 +122,8 @@ pub fn samples(kind: Sound) -> Option<Vec<i16>> {
             let group = [chirp.clone(), chirp.clone(), chirp.clone(), chirp].concat();
             Some([group.clone(), silence(0.6), group].concat())
         }
+        // Two soft falling notes, like a polite doorbell: the gentlest of the sounds.
+        Sound::Soft => Some(mix(&[(0.0, soft(659.3, 1.8, 0.26)), (0.6, soft(523.3, 2.0, 0.26))])),
         Sound::Silent => None,
     }
 }
@@ -134,7 +151,7 @@ pub fn wav(samples: &[i16]) -> Vec<u8> {
 }
 
 /// The unscaled samples of a sound, made once.
-fn base(kind: Sound) -> Option<&'static [i16]> {
+pub(super) fn base(kind: Sound) -> Option<&'static [i16]> {
     static CACHE: [OnceLock<Vec<i16>>; Sound::ALL.len()] = [const { OnceLock::new() }; Sound::ALL.len()];
     if kind == Sound::Silent {
         return None;
@@ -148,7 +165,7 @@ const REFERENCE_PERCENT: f32 = 70.0;
 /// Length of the rise from silence.
 pub const FADE_SECS: f32 = 5.0;
 
-fn gain(percent: u32) -> f32 {
+pub(super) fn gain(percent: u32) -> f32 {
     percent.clamp(VOLUME_MIN, VOLUME_MAX) as f32 / REFERENCE_PERCENT
 }
 
@@ -189,19 +206,26 @@ static PLAYING: Mutex<Vec<u8>> = Mutex::new(Vec::new());
 
 /// Starts a sound and says how long it lasts (zero for `Silent`).
 pub fn play(kind: Sound, percent: u32, fade_in: bool) -> std::time::Duration {
+    match render(kind, percent, fade_in) {
+        Some(samples) => play_samples(&samples),
+        None => {
+            stop();
+            std::time::Duration::ZERO
+        }
+    }
+}
+
+/// Starts these samples (replacing what plays now) and says how long they last.
+pub fn play_samples(samples: &[i16]) -> std::time::Duration {
     use windows_sys::Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_MEMORY, SND_NODEFAULT};
-    let Some(samples) = render(kind, percent, fade_in) else {
-        stop();
-        return std::time::Duration::ZERO;
-    };
     let length = std::time::Duration::from_secs_f32(samples.len() as f32 / RATE as f32);
-    let bytes = wav(&samples);
+    let bytes = wav(samples);
     let mut playing = PLAYING.lock().unwrap_or_else(|e| e.into_inner());
     // The new sound replaces the old one inside PlaySound; only then is the old buffer freed.
     // SAFETY: `bytes` is a complete WAV file that stays alive in `PLAYING` while it plays (SND_MEMORY).
     let ok = unsafe { PlaySoundW(bytes.as_ptr().cast(), std::ptr::null_mut(), SND_MEMORY | SND_ASYNC | SND_NODEFAULT) };
     if ok == 0 {
-        tracing::warn!("cannot play sound {kind:?}");
+        tracing::warn!("cannot play sound");
     }
     *playing = bytes;
     length
@@ -237,8 +261,8 @@ mod tests {
 
     #[test]
     fn silent_is_the_last_choice() {
-        // settings.slint hides the volume rows for this index (8).
-        assert_eq!(Sound::Silent.index(), 8);
+        // settings.slint hides the volume rows for this index (9).
+        assert_eq!(Sound::Silent.index(), 9);
     }
 
     #[test]
