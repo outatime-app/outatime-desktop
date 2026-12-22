@@ -482,13 +482,16 @@ fn clamp_to(x: f64, y: f64, width: f64, height: f64, (mx, my, mw, mh): MonitorBo
     (x.clamp(mx + EDGE_MARGIN, max_x), y.clamp(my + EDGE_MARGIN, max_y))
 }
 
+/// A 1920x1080 screen at `x`, for tests.
+#[cfg(test)]
+pub(crate) fn test_monitor(name: &str, x: i32, primary: bool) -> MonitorInfo {
+    MonitorInfo { name: name.into(), x, y: 0, width: 1920, height: 1080, work: (x, 0, 1920, 1040), primary, scale_pct: 100 }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn mon(name: &str, x: i32, primary: bool) -> MonitorInfo {
-        MonitorInfo { name: name.into(), x, y: 0, width: 1920, height: 1080, work: (x, 0, 1920, 1040), primary, scale_pct: 100 }
-    }
+    use super::test_monitor as mon;
 
     #[test]
     fn busy_states() {
