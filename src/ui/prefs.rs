@@ -87,6 +87,7 @@ fn show_alerts(s: &SettingsWindow, c: &Config) {
     s.set_size_index(c.alert_size.index());
     s.set_postpone_on(ModelRc::new(VecModel::from(flags(&c.postpone_mins, &POSTPONES))));
     s.set_sound_index(c.sound.index());
+    s.set_sound_locked(c.sound_when_locked);
     s.set_volume(c.volume as f32);
     s.set_fade_in(c.fade_in);
     s.set_louder(c.louder);
@@ -160,6 +161,7 @@ pub fn reset_section(c: &mut Config, section: Section) {
         }
         Section::Sound => {
             c.sound = d.sound;
+            c.sound_when_locked = d.sound_when_locked;
             c.volume = d.volume;
             c.fade_in = d.fade_in;
             c.louder = d.louder;
@@ -309,6 +311,7 @@ pub fn attach(s: &SettingsWindow, config: Rc<RefCell<Config>>) {
             c.skip_all_day = s.get_skip_all_day();
             c.skip_declined = s.get_skip_declined();
             c.hold_in_fullscreen = s.get_hold_fullscreen();
+            c.sound_when_locked = s.get_sound_locked();
             c.volume = (s.get_volume().round() as u32).clamp(VOLUME_MIN, VOLUME_MAX);
             c.fade_in = s.get_fade_in();
             c.louder = s.get_louder();
@@ -465,6 +468,15 @@ mod tests {
         reset_section(&mut c, Section::Quiet);
         assert_eq!((c.quiet_enabled, c.quiet_from.as_str(), c.quiet_days.len()), (true, "19:00", 2));
         assert!(!c.tray_countdown, "general settings untouched");
+    }
+
+    #[test]
+    fn restoring_the_sound_section_silences_the_locked_pc_again() {
+        let mut c = Config { sound_when_locked: true, ..Config::default() };
+        reset_section(&mut c, Section::Events);
+        assert!(c.sound_when_locked, "untouched by the other sections");
+        reset_section(&mut c, Section::Sound);
+        assert!(!c.sound_when_locked);
     }
 
     #[test]

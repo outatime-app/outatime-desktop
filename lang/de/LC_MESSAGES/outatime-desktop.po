@@ -309,6 +309,9 @@ msgstr "Pause {} s"
 msgid "Sound"
 msgstr "Ton"
 
+msgid "Sound and voice. When off, alerts still appear, silently."
+msgstr "Ton und Stimme. Wenn aus, erscheinen Erinnerungen trotzdem, aber lautlos."
+
 msgid "Start with Windows"
 msgstr "Mit Windows starten"
 
@@ -614,6 +617,9 @@ msgstr "{} Std. {} Min."
 
 msgid "Together with the overnight quiet hours, Saturday and Sunday make one continuous silence: from Friday evening to Monday morning."
 msgstr "Zusammen mit der nächtlichen Ruhezeit ergeben Samstag und Sonntag eine durchgehende Pause: von Freitagabend bis Montagmorgen."
+
+msgid "Play sounds when the PC is locked"
+msgstr "Ton auch bei gesperrtem PC"
 
 msgid "Popup position"
 msgstr "Position des Popups"

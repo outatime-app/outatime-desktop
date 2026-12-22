@@ -201,6 +201,8 @@ pub struct Config {
     /// still shows).
     pub hold_in_fullscreen: bool,
     pub sound: Sound,
+    /// Alerts are heard (sound and voice) also while the PC is locked. The popup shows either way.
+    pub sound_when_locked: bool,
     /// Alert volume, 10 to 100 (70 is the level the sounds were tuned to).
     pub volume: u32,
     /// Rise from silence over the first seconds of an alert.
@@ -265,6 +267,7 @@ impl Default for Config {
             skip_declined: true,
             hold_in_fullscreen: false,
             sound: Sound::Chirp,
+            sound_when_locked: false,
             volume: 70,
             fade_in: true,
             louder: true,
@@ -467,6 +470,13 @@ mod tests {
         assert!(!Config::default().reduce_motion);
         assert!(!Config::parse("tray_countdown = false\n").reduce_motion);
         assert!(Config::parse("reduce_motion = true\n").reduce_motion);
+    }
+
+    #[test]
+    fn a_locked_pc_is_silent_unless_the_file_says_otherwise() {
+        assert!(!Config::default().sound_when_locked);
+        assert!(!Config::parse("volume = 50\n").sound_when_locked, "files from older versions");
+        assert!(Config::parse("sound_when_locked = true\n").sound_when_locked);
     }
 
     #[test]

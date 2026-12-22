@@ -165,6 +165,35 @@ pub fn fullscreen_busy() -> bool {
     hr >= 0 && is_busy_state(state)
 }
 
+/// Is the PC locked (Win+L, or the lock screen after a pause)? False when Windows cannot tell.
+pub fn session_locked() -> bool {
+    use windows_sys::Win32::System::RemoteDesktop::{WTSFreeMemory, WTSQuerySessionInformationW, WTSSessionInfoEx, WTSINFOEXW, WTS_CURRENT_SERVER_HANDLE, WTS_CURRENT_SESSION};
+    let mut buffer: *mut u16 = std::ptr::null_mut();
+    let mut bytes = 0u32;
+    // SAFETY: both out pointers are valid for the duration of the call.
+    let ok = unsafe { WTSQuerySessionInformationW(WTS_CURRENT_SERVER_HANDLE, WTS_CURRENT_SESSION, WTSSessionInfoEx, &mut buffer, &mut bytes) };
+    if ok == 0 || buffer.is_null() {
+        return false;
+    }
+    let mut locked = false;
+    if bytes as usize >= std::mem::size_of::<WTSINFOEXW>() {
+        // SAFETY: Windows filled the buffer with a WTSINFOEXW (the size was checked above).
+        let info = unsafe { buffer.cast::<WTSINFOEXW>().read_unaligned() };
+        if info.Level == 1 {
+            // SAFETY: level 1 says that this is the union's valid (and only) member.
+            locked = is_locked_flag(unsafe { info.Data.WTSInfoExLevel1.SessionFlags });
+        }
+    }
+    // SAFETY: the buffer came from WTSQuerySessionInformationW and is not used after this.
+    unsafe { WTSFreeMemory(buffer.cast()) };
+    locked
+}
+
+/// WTS_SESSIONSTATE_LOCK is 0, unlocked is 1 and unknown is -1.
+fn is_locked_flag(flags: i32) -> bool {
+    flags as u32 == windows_sys::Win32::System::RemoteDesktop::WTS_SESSIONSTATE_LOCK
+}
+
 /// Has Windows animations turned off (Settings > Accessibility > Visual effects)? Then Outatime starts
 /// with "Reduce animations" on; false when the setting cannot be read.
 pub fn system_reduces_motion() -> bool {
@@ -465,6 +494,12 @@ mod tests {
     fn busy_states() {
         // 1 = not present, 5 = accepts notifications, 6 = quiet time, 7 = app
         assert_eq!([1, 2, 3, 4, 5, 6, 7].map(is_busy_state), [false, true, true, true, false, false, false]);
+    }
+
+    #[test]
+    fn only_the_lock_flag_counts_as_locked() {
+        // 0 = locked, 1 = unlocked, -1 = unknown
+        assert_eq!([0, 1, -1].map(is_locked_flag), [true, false, false]);
     }
 
     #[test]

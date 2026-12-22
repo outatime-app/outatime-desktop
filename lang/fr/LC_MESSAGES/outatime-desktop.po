@@ -309,6 +309,9 @@ msgstr "Répéter dans {} s"
 msgid "Sound"
 msgstr "Son"
 
+msgid "Sound and voice. When off, alerts still appear, silently."
+msgstr "Son et voix. Si désactivé, les rappels s'affichent quand même, mais en silence."
+
 msgid "Start with Windows"
 msgstr "Démarrer avec Windows"
 
@@ -614,6 +617,9 @@ msgstr "{} h {} min"
 
 msgid "Together with the overnight quiet hours, Saturday and Sunday make one continuous silence: from Friday evening to Monday morning."
 msgstr "Avec le silence de nuit, samedi et dimanche forment une seule période : du vendredi soir au lundi matin."
+
+msgid "Play sounds when the PC is locked"
+msgstr "Son quand le PC est verrouillé"
 
 msgid "Popup position"
 msgstr "Position de l'alerte"

@@ -1215,6 +1215,7 @@ component AlertsPage inherits VerticalLayout {
     in-out property <int> position-index;
     in-out property <int> size-index;
     in-out property <int> sound-index;
+    in-out property <bool> sound-locked;
     in-out property <[bool]> postpone-on;
     in-out property <bool> only-link;
     in-out property <bool> skip-all-day;
@@ -1415,6 +1416,16 @@ component AlertsPage inherits VerticalLayout {
             boost-index <=> root.boost-index;
             changed => { root.changed(); }
             preview => { root.volume-released(false); }
+        }
+        // Also with Silent: the final alert may still speak.
+        Divider { }
+        SettingRow {
+            label: @tr("Play sounds when the PC is locked");
+            hint: @tr("Sound and voice. When off, alerts still appear, silently.");
+            Toggle {
+                checked <=> root.sound-locked;
+                toggled(v) => { root.changed(); }
+            }
         }
       }
     }
@@ -1923,6 +1934,7 @@ export component SettingsWindow inherits Window {
         { label: @tr("Volume"), page: 1, place: @tr("Alerts"), hint: "", glow: "" },
         { label: @tr("Fade in"), page: 1, place: @tr("Alerts"), hint: @tr("The sound rises over the first 5 seconds."), glow: "" },
         { label: @tr("Louder if ignored"), page: 1, place: @tr("Alerts"), hint: @tr("Volume is already at maximum."), glow: "" },
+        { label: @tr("Play sounds when the PC is locked"), page: 1, place: @tr("Alerts"), hint: @tr("Sound and voice. When off, alerts still appear, silently."), glow: "" },
         { label: @tr("Only events with a meeting link"), page: 1, place: @tr("Alerts"), hint: @tr("Meet, Zoom, Teams and Webex links are detected."), glow: "" },
         { label: @tr("Skip all-day events"), page: 1, place: @tr("Alerts"), hint: "", glow: "" },
         { label: @tr("Skip declined events"), page: 1, place: @tr("Alerts"), hint: "", glow: "" },
@@ -2036,6 +2048,7 @@ export component SettingsWindow inherits Window {
     in-out property <int> position-index;
     in-out property <int> size-index;
     in-out property <int> sound-index;
+    in-out property <bool> sound-locked;
     in-out property <float> volume: 70;
     in-out property <bool> fade-in;
     in-out property <bool> louder;
@@ -2226,6 +2239,7 @@ export component SettingsWindow inherits Window {
                     test-alert => { root.test-alert(); }
                     test-final-alert => { root.test-final-alert(); }
                     sound-index <=> root.sound-index;
+                    sound-locked <=> root.sound-locked;
                     volume <=> root.volume;
                     fade-in <=> root.fade-in;
                     louder <=> root.louder;
