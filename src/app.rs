@@ -189,7 +189,6 @@ pub fn run(cli: &Cli) -> Exit {
                 0 => {
                     s.set_start_with_windows(d.start_with_windows);
                     s.set_tray_countdown(d.tray_countdown);
-                    s.set_privacy_mode(d.privacy_mode);
                     s.set_reduce_motion(d.reduce_motion);
                     s.set_sync_notice(d.sync_error_notice);
                     s.invoke_theme_changed(d.appearance.to_mode());

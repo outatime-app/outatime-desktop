@@ -1190,22 +1190,8 @@ component VolumeRows inherits VerticalLayout {
 }
 
 component AlertsPage inherits VerticalLayout {
-    // The slider was released: play the sound at that volume (true: the final alert's).
-    callback volume-released(bool);
-    in-out property <float> volume: 70;
-    in-out property <bool> fade-in: false;
-    in-out property <bool> louder: false;
-    in-out property <int> boost-index: 1;
-    in-out property <bool> final-same: true;
-    in-out property <float> final-volume: 100;
-    in-out property <bool> final-fade-in: false;
-    in-out property <bool> final-louder: false;
-    in-out property <int> final-boost-index: 1;
     callback test-alert();
     callback test-final-alert();
-    in-out property <bool> final-voice: false;
-    in-out property <int> voice-kind-index;
-    in-out property <int> voice-mode-index: 1;
     // Hidden choices are shown (a hidden one that is selected is always shown).
     in property <bool> secret: false;
     in-out property <[bool]> lead-on;
@@ -1214,38 +1200,22 @@ component AlertsPage inherits VerticalLayout {
     in-out property <int> show-index;
     in-out property <int> position-index;
     in-out property <int> size-index;
-    in-out property <int> sound-index;
-    in-out property <bool> sound-locked;
     in-out property <[bool]> postpone-on;
     in-out property <bool> only-link;
     in-out property <bool> skip-all-day;
     in-out property <bool> skip-declined;
-    in-out property <bool> hold-fullscreen;
+    in-out property <bool> privacy-mode;
+    // Privacy mode is saved with the general settings: it also covers the popover and the tray.
+    callback privacy-changed();
     callback postpone-toggled(int, bool);
     in property <[string]> monitor-labels;
     in-out property <int> monitor-index;
     callback monitors-requested();
     callback lead-toggled(int, bool);
-    // Global shortcuts: Join, Snooze, Close.
-    in property <[ShortcutItem]> shortcuts;
-    callback shortcut-start(int);
-    callback shortcut-cancel();
-    callback shortcut-reset(int);
-    callback shortcuts-requested();
     callback changed();
-    init => {
-        root.monitors-requested();
-        root.shortcuts-requested();
-    }
-    // Put the defaults of one section back (the number of the section on this page).
+    init => { root.monitors-requested(); }
+    // Put the defaults of one section back (its number, see `Section` in prefs.rs).
     callback restore-section(int);
-    // Quiet hours: when popups and sounds stay away.
-    in-out property <bool> quiet-enabled;
-    in-out property <int> quiet-from;
-    in-out property <int> quiet-to;
-    in-out property <[bool]> quiet-days;
-    callback quiet-changed();
-    callback quiet-day-toggled(int, bool);
     spacing: 20px;
     PageTitle {
         title: @tr("Alerts");
@@ -1288,32 +1258,6 @@ component AlertsPage inherits VerticalLayout {
                 selected(i) => { root.changed(); }
             }
         }
-        if root.final-index != 0 : Divider { }
-        if root.final-index != 0 : SettingRow {
-            label: @tr("Announce by voice");
-            hint: @tr("Says how many seconds are left, once, after the sound.");
-            Toggle { checked <=> root.final-voice; toggled(v) => { root.changed(); } }
-        }
-        if root.final-index != 0 && root.final-voice : Divider { }
-        if root.final-index != 0 && root.final-voice : SettingRow {
-            label: @tr("Voice");
-            hint: @tr("Click a voice to hear it.");
-            Segmented {
-                options: (root.secret || root.voice-kind-index == 2) ? [@tr("Female"), @tr("Male"), @tr("Butler")] : [@tr("Female"), @tr("Male")];
-                index <=> root.voice-kind-index;
-                selected(i) => { root.changed(); }
-            }
-        }
-        if root.final-index != 0 && root.final-voice : Divider { }
-        if root.final-index != 0 && root.final-voice : SettingRow {
-            label: @tr("Announcement");
-            hint: @tr("The sound plays between announcements.");
-            Segmented {
-                options: [@tr("Voice only"), @tr("Voice and sound")];
-                index <=> root.voice-mode-index;
-                selected(i) => { root.changed(); }
-            }
-        }
         Divider { }
         SettingRow {
             label: @tr("Postpone choices");
@@ -1326,6 +1270,36 @@ component AlertsPage inherits VerticalLayout {
                     checked: root.postpone-on[i];
                     toggled(v) => { root.postpone-toggled(i, v); }
                 }
+            }
+        }
+      }
+    }
+    VerticalLayout {
+      spacing: 10px;
+      SectionTitle { glyph: "\u{E71C}"; text: @tr("Which events"); restorable: true; restore => { root.restore-section(3); } }
+      Card {
+        SettingRow {
+            label: @tr("Only events with a meeting link");
+            hint: @tr("Meet, Zoom, Teams and Webex links are detected.");
+            Toggle {
+                checked <=> root.only-link;
+                toggled(v) => { root.changed(); }
+            }
+        }
+        Divider { }
+        SettingRow {
+            label: @tr("Skip all-day events");
+            Toggle {
+                checked <=> root.skip-all-day;
+                toggled(v) => { root.changed(); }
+            }
+        }
+        Divider { }
+        SettingRow {
+            label: @tr("Skip declined events");
+            Toggle {
+                checked <=> root.skip-declined;
+                toggled(v) => { root.changed(); }
             }
         }
       }
@@ -1375,6 +1349,15 @@ component AlertsPage inherits VerticalLayout {
         }
         Divider { }
         SettingRow {
+            label: @tr("Privacy mode");
+            hint: @tr("Hides event titles and details in popups until you click the eye.");
+            Toggle {
+                checked <=> root.privacy-mode;
+                toggled(v) => { root.privacy-changed(); }
+            }
+        }
+        Divider { }
+        SettingRow {
             label: @tr("Test alert");
             hint: @tr("Shows a sample popup with the position and size above.");
             HorizontalLayout {
@@ -1391,6 +1374,37 @@ component AlertsPage inherits VerticalLayout {
             }
         }
       }
+    }
+    Rectangle { vertical-stretch: 1; }
+}
+
+component SoundPage inherits VerticalLayout {
+    // The slider was released: play the sound at that volume (true: the final alert's).
+    callback volume-released(bool);
+    in-out property <float> volume: 70;
+    in-out property <bool> fade-in: false;
+    in-out property <bool> louder: false;
+    in-out property <int> boost-index: 1;
+    in-out property <bool> final-same: true;
+    in-out property <float> final-volume: 100;
+    in-out property <bool> final-fade-in: false;
+    in-out property <bool> final-louder: false;
+    in-out property <int> final-boost-index: 1;
+    in-out property <int> sound-index;
+    in-out property <bool> sound-locked;
+    // 0 when the final alert is off: the voice only speaks there.
+    in property <int> final-index;
+    in-out property <bool> final-voice: false;
+    in-out property <int> voice-kind-index;
+    in-out property <int> voice-mode-index: 1;
+    // Hidden choices are shown (a hidden one that is selected is always shown).
+    in property <bool> secret: false;
+    callback changed();
+    callback restore-section(int);
+    spacing: 20px;
+    PageTitle {
+        title: @tr("Sound & voice");
+        subtitle: @tr("What you hear when an alert appears.");
     }
     VerticalLayout {
       spacing: 10px;
@@ -1447,96 +1461,59 @@ component AlertsPage inherits VerticalLayout {
     }
     VerticalLayout {
       spacing: 10px;
-      SectionTitle { glyph: "\u{E71C}"; text: @tr("Which events"); restorable: true; restore => { root.restore-section(3); } }
+      SectionTitle { glyph: "\u{E720}"; text: @tr("Voice"); restorable: true; restore => { root.restore-section(6); } }
       Card {
+        // Always listed, so it can be found: without a final alert it says what is missing.
         SettingRow {
-            label: @tr("Only events with a meeting link");
-            hint: @tr("Meet, Zoom, Teams and Webex links are detected.");
-            Toggle {
-                checked <=> root.only-link;
-                toggled(v) => { root.changed(); }
+            label: @tr("Announce by voice");
+            hint: root.final-index != 0 ? @tr("Says how many seconds are left, once, after the sound.")
+                : @tr("Needs the final alert, which is off. Turn it on in Alerts.");
+            Toggle { checked <=> root.final-voice; enabled: root.final-index != 0; toggled(v) => { root.changed(); } }
+        }
+        if root.final-index != 0 && root.final-voice : Divider { }
+        if root.final-index != 0 && root.final-voice : SettingRow {
+            label: @tr("Voice");
+            hint: @tr("Click a voice to hear it.");
+            Segmented {
+                options: (root.secret || root.voice-kind-index == 2) ? [@tr("Female"), @tr("Male"), @tr("Butler")] : [@tr("Female"), @tr("Male")];
+                index <=> root.voice-kind-index;
+                selected(i) => { root.changed(); }
             }
         }
-        Divider { }
-        SettingRow {
-            label: @tr("Skip all-day events");
-            Toggle {
-                checked <=> root.skip-all-day;
-                toggled(v) => { root.changed(); }
-            }
-        }
-        Divider { }
-        SettingRow {
-            label: @tr("Skip declined events");
-            Toggle {
-                checked <=> root.skip-declined;
-                toggled(v) => { root.changed(); }
-            }
-        }
-        Divider { }
-        SettingRow {
-            label: @tr("Hold reminders in full screen");
-            hint: @tr("While a full-screen app or presentation is active. The final alert still shows.");
-            Toggle {
-                checked <=> root.hold-fullscreen;
-                toggled(v) => { root.changed(); }
+        if root.final-index != 0 && root.final-voice : Divider { }
+        if root.final-index != 0 && root.final-voice : SettingRow {
+            label: @tr("Announcement");
+            hint: @tr("The sound plays between announcements.");
+            Segmented {
+                options: [@tr("Voice only"), @tr("Voice and sound")];
+                index <=> root.voice-mode-index;
+                selected(i) => { root.changed(); }
             }
         }
       }
     }
-    VerticalLayout {
-      spacing: 10px;
-      SectionTitle { glyph: "\u{E765}"; text: @tr("Shortcuts"); restorable: true; restore => { root.restore-section(4); } }
-      Card {
-        VerticalLayout {
-            padding-top: 12px;
-            padding-bottom: 4px;
-            Text {
-                text: @tr("Click a field, then press the keys. Esc cancels, Backspace restores the default.");
-                color: Theme.text-muted;
-                font-size: 12px;
-                wrap: word-wrap;
-            }
-        }
-        SettingRow {
-            label: @tr("Join the meeting");
-            hint: root.shortcuts[0].note;
-            hint-color: root.shortcuts[0].warn ? Theme.danger : Theme.text-muted;
-            ShortcutField { item: root.shortcuts[0]; start => { root.shortcut-start(0); } cancel => { root.shortcut-cancel(); } reset => { root.shortcut-reset(0); } }
-        }
-        Divider { }
-        SettingRow {
-            label: @tr("Snooze");
-            hint: root.shortcuts[1].note;
-            hint-color: root.shortcuts[1].warn ? Theme.danger : Theme.text-muted;
-            ShortcutField { item: root.shortcuts[1]; start => { root.shortcut-start(1); } cancel => { root.shortcut-cancel(); } reset => { root.shortcut-reset(1); } }
-        }
-        Divider { }
-        SettingRow {
-            label: @tr("Close");
-            hint: root.shortcuts[2].note;
-            hint-color: root.shortcuts[2].warn ? Theme.danger : Theme.text-muted;
-            ShortcutField { item: root.shortcuts[2]; start => { root.shortcut-start(2); } cancel => { root.shortcut-cancel(); } reset => { root.shortcut-reset(2); } }
-        }
-        Divider { }
-        SettingRow {
-            label: @tr("Open Outatime");
-            hint: root.shortcuts[3].note != "" ? root.shortcuts[3].note : @tr("Opens the calendar from any window, at any time.");
-            hint-color: root.shortcuts[3].warn ? Theme.danger : Theme.text-muted;
-            ShortcutField { item: root.shortcuts[3]; start => { root.shortcut-start(3); } cancel => { root.shortcut-cancel(); } reset => { root.shortcut-reset(3); } }
-        }
-        Divider { }
-        SettingRow {
-            label: @tr("Open settings");
-            hint: root.shortcuts[4].note != "" ? root.shortcuts[4].note : @tr("Opens the settings from any window, at any time.");
-            hint-color: root.shortcuts[4].warn ? Theme.danger : Theme.text-muted;
-            ShortcutField { item: root.shortcuts[4]; start => { root.shortcut-start(4); } cancel => { root.shortcut-cancel(); } reset => { root.shortcut-reset(4); } }
-        }
-      }
+    Rectangle { vertical-stretch: 1; }
+}
+
+component QuietPage inherits VerticalLayout {
+    // When popups and sounds stay away.
+    in-out property <bool> quiet-enabled;
+    in-out property <int> quiet-from;
+    in-out property <int> quiet-to;
+    in-out property <[bool]> quiet-days;
+    callback quiet-changed();
+    callback quiet-day-toggled(int, bool);
+    in-out property <bool> hold-fullscreen;
+    callback changed();
+    callback restore-section(int);
+    spacing: 20px;
+    PageTitle {
+        title: @tr("Quiet hours");
+        subtitle: @tr("When reminders leave you alone.");
     }
     VerticalLayout {
       spacing: 10px;
-      SectionTitle { glyph: "\u{E708}"; text: @tr("Quiet hours"); restorable: true; restore => { root.restore-section(5); } }
+      SectionTitle { glyph: "\u{E708}"; text: @tr("When to stay quiet"); restorable: true; restore => { root.restore-section(5); } }
       Card {
         SettingRow {
             label: @tr("Mute overnight");
@@ -1589,6 +1566,93 @@ component AlertsPage inherits VerticalLayout {
                     toggled(v) => { root.quiet-day-toggled(i, v); }
                 }
             }
+        }
+      }
+      Card {
+        SettingRow {
+            label: @tr("Hold reminders in full screen");
+            hint: @tr("While a full-screen app or presentation is active. The final alert still shows.");
+            Toggle {
+                checked <=> root.hold-fullscreen;
+                toggled(v) => { root.changed(); }
+            }
+        }
+      }
+    }
+    Rectangle { vertical-stretch: 1; }
+}
+
+component ShortcutsPage inherits VerticalLayout {
+    // Join, Snooze and Close (during an alert), then open the calendar and open the settings.
+    in property <[ShortcutItem]> shortcuts;
+    callback shortcut-start(int);
+    callback shortcut-cancel();
+    callback shortcut-reset(int);
+    callback shortcuts-requested();
+    init => { root.shortcuts-requested(); }
+    callback restore-section(int);
+    spacing: 20px;
+    PageTitle {
+        title: @tr("Shortcuts");
+        subtitle: @tr("Keys to answer an alert or open the app.");
+    }
+    VerticalLayout {
+      spacing: 10px;
+      SectionTitle { glyph: "\u{E765}"; text: @tr("Key combinations"); restorable: true; restore => { root.restore-section(4); } }
+      Text {
+          text: @tr("Click a field, then press the keys. Esc cancels, Backspace restores the default.");
+          color: Theme.text-muted;
+          font-size: 12px;
+          wrap: word-wrap;
+      }
+      Card {
+        VerticalLayout {
+            padding-top: 14px;
+            padding-bottom: 2px;
+            spacing: 2px;
+            Text { text: @tr("During an alert"); color: Theme.text; font-size: 13px; font-weight: 600; }
+            Text { text: @tr("Shortcuts that work from any window while an alert is on screen."); color: Theme.text-muted; font-size: 12px; wrap: word-wrap; }
+        }
+        SettingRow {
+            label: @tr("Join the meeting");
+            hint: root.shortcuts[0].note;
+            hint-color: root.shortcuts[0].warn ? Theme.danger : Theme.text-muted;
+            ShortcutField { item: root.shortcuts[0]; start => { root.shortcut-start(0); } cancel => { root.shortcut-cancel(); } reset => { root.shortcut-reset(0); } }
+        }
+        Divider { }
+        SettingRow {
+            label: @tr("Snooze");
+            hint: root.shortcuts[1].note;
+            hint-color: root.shortcuts[1].warn ? Theme.danger : Theme.text-muted;
+            ShortcutField { item: root.shortcuts[1]; start => { root.shortcut-start(1); } cancel => { root.shortcut-cancel(); } reset => { root.shortcut-reset(1); } }
+        }
+        Divider { }
+        SettingRow {
+            label: @tr("Close");
+            hint: root.shortcuts[2].note;
+            hint-color: root.shortcuts[2].warn ? Theme.danger : Theme.text-muted;
+            ShortcutField { item: root.shortcuts[2]; start => { root.shortcut-start(2); } cancel => { root.shortcut-cancel(); } reset => { root.shortcut-reset(2); } }
+        }
+      }
+      Card {
+        VerticalLayout {
+            padding-top: 14px;
+            padding-bottom: 2px;
+            spacing: 2px;
+            Text { text: @tr("At any time"); color: Theme.text; font-size: 13px; font-weight: 600; }
+        }
+        SettingRow {
+            label: @tr("Open Outatime");
+            hint: root.shortcuts[3].note != "" ? root.shortcuts[3].note : @tr("Opens the calendar from any window, at any time.");
+            hint-color: root.shortcuts[3].warn ? Theme.danger : Theme.text-muted;
+            ShortcutField { item: root.shortcuts[3]; start => { root.shortcut-start(3); } cancel => { root.shortcut-cancel(); } reset => { root.shortcut-reset(3); } }
+        }
+        Divider { }
+        SettingRow {
+            label: @tr("Open settings");
+            hint: root.shortcuts[4].note != "" ? root.shortcuts[4].note : @tr("Opens the settings from any window, at any time.");
+            hint-color: root.shortcuts[4].warn ? Theme.danger : Theme.text-muted;
+            ShortcutField { item: root.shortcuts[4]; start => { root.shortcut-start(4); } cancel => { root.shortcut-cancel(); } reset => { root.shortcut-reset(4); } }
         }
       }
     }
@@ -1736,7 +1800,6 @@ component GeneralPage inherits VerticalLayout {
     callback changed();
     in-out property <bool> start-with-windows;
     in-out property <bool> tray-countdown;
-    in-out property <bool> privacy-mode;
     in-out property <bool> reduce-motion;
     in-out property <bool> sync-notice;
     in property <[string]> language-options;
@@ -1798,15 +1861,6 @@ component GeneralPage inherits VerticalLayout {
             hint: @tr("A note near the tray when an account keeps failing to sync.");
             Toggle {
                 checked <=> root.sync-notice;
-                toggled(v) => { root.changed(); }
-            }
-        }
-        Divider { }
-        SettingRow {
-            label: @tr("Privacy mode");
-            hint: @tr("Hides event titles and details in popups until you click the eye.");
-            Toggle {
-                checked <=> root.privacy-mode;
                 toggled(v) => { root.changed(); }
             }
         }
@@ -1891,6 +1945,7 @@ export component SettingsWindow inherits Window {
     in property <[CalendarItem]> calendars;
     in property <bool> login-pending;
     in property <string> note;
+    // 0 Calendars, 1 Alerts, 2 Sound & voice, 3 Quiet hours, 4 Shortcuts, 5 General, 6 Info.
     in-out property <int> page: 0;
     callback theme-changed(int);
     in-out property <int> open-calendar-row: -1;
@@ -1921,37 +1976,41 @@ export component SettingsWindow inherits Window {
         { label: @tr("Remind me before"), page: 1, place: @tr("Alerts"), hint: @tr("Pick several to get more than one reminder."), glow: "" },
         { label: @tr("Snooze for"), page: 1, place: @tr("Alerts"), hint: @tr("Never goes past the final alert."), glow: "" },
         { label: @tr("Final alert"), page: 1, place: @tr("Alerts"), hint: @tr("Reopens before the start unless you dismiss the event."), glow: "" },
-        { label: @tr("Announce by voice"), page: 1, place: @tr("Alerts"), hint: @tr("Says how many seconds are left, once, after the sound."), glow: "" },
-        { label: @tr("Voice"), page: 1, place: @tr("Alerts"), hint: @tr("Click a voice to hear it."), glow: "" },
-        { label: @tr("Announcement"), page: 1, place: @tr("Alerts"), hint: @tr("The sound plays between announcements."), glow: "" },
+        { label: @tr("Announce by voice"), page: 2, place: @tr("Sound & voice"), hint: @tr("Says how many seconds are left, once, after the sound."), glow: "" },
+        { label: @tr("Voice"), page: 2, place: @tr("Sound & voice"), hint: @tr("Click a voice to hear it."), glow: root.final-index != 0 && root.final-voice ? "" : @tr("Announce by voice") },
+        { label: @tr("Announcement"), page: 2, place: @tr("Sound & voice"), hint: @tr("The sound plays between announcements."), glow: root.final-index != 0 && root.final-voice ? "" : @tr("Announce by voice") },
         { label: @tr("Postpone choices"), page: 1, place: @tr("Alerts"), hint: @tr("Minutes from the click. Choices that end after the event disappear."), glow: "" },
         { label: @tr("Show alert on"), page: 1, place: @tr("Alerts"), hint: "", glow: "" },
         { label: @tr("Screen"), page: 1, place: @tr("Alerts"), hint: "", glow: "" },
         { label: @tr("Popup position"), page: 1, place: @tr("Alerts"), hint: "", glow: "" },
         { label: @tr("Popup size"), page: 1, place: @tr("Alerts"), hint: "", glow: "" },
         { label: @tr("Test alert"), page: 1, place: @tr("Alerts"), hint: "", glow: "" },
-        { label: @tr("Sound"), page: 1, place: @tr("Alerts"), hint: @tr("Click a sound to hear it."), glow: "" },
-        { label: @tr("Volume"), page: 1, place: @tr("Alerts"), hint: "", glow: "" },
-        { label: @tr("Fade in"), page: 1, place: @tr("Alerts"), hint: @tr("The sound rises over the first 5 seconds."), glow: "" },
-        { label: @tr("Louder if ignored"), page: 1, place: @tr("Alerts"), hint: @tr("Volume is already at maximum."), glow: "" },
-        { label: @tr("Play sounds when the PC is locked"), page: 1, place: @tr("Alerts"), hint: @tr("Sound and voice. When off, alerts still appear, silently."), glow: "" },
+        { label: @tr("Sound"), page: 2, place: @tr("Sound & voice"), hint: @tr("Click a sound to hear it."), glow: "" },
+        { label: @tr("Volume"), page: 2, place: @tr("Sound & voice"), hint: "", glow: "" },
+        { label: @tr("Fade in"), page: 2, place: @tr("Sound & voice"), hint: @tr("The sound rises over the first 5 seconds."), glow: "" },
+        { label: @tr("Louder if ignored"), page: 2, place: @tr("Sound & voice"), hint: @tr("Volume is already at maximum."), glow: "" },
+        { label: @tr("Play sounds when the PC is locked"), page: 2, place: @tr("Sound & voice"), hint: @tr("Sound and voice. When off, alerts still appear, silently."), glow: "" },
         { label: @tr("Only events with a meeting link"), page: 1, place: @tr("Alerts"), hint: @tr("Meet, Zoom, Teams and Webex links are detected."), glow: "" },
         { label: @tr("Skip all-day events"), page: 1, place: @tr("Alerts"), hint: "", glow: "" },
         { label: @tr("Skip declined events"), page: 1, place: @tr("Alerts"), hint: "", glow: "" },
-        { label: @tr("Hold reminders in full screen"), page: 1, place: @tr("Alerts"), hint: @tr("While a full-screen app or presentation is active. The final alert still shows."), glow: "" },
-        { label: @tr("Mute overnight"), page: 1, place: @tr("Quiet hours"), hint: @tr("Applies every day, across midnight."), glow: "" },
-        { label: @tr("Quiet days"), page: 1, place: @tr("Quiet hours"), hint: "", glow: "" },
-        { label: @tr("Theme"), page: 2, place: @tr("General"), hint: @tr("System follows the Windows light or dark setting."), glow: "" },
-        { label: @tr("Start with Windows"), page: 2, place: @tr("General"), hint: "", glow: "" },
-        { label: @tr("Show time remaining on tray icon"), page: 2, place: @tr("General"), hint: @tr("Hours when far away, minutes when close."), glow: "" },
-        { label: @tr("Warn me about sync problems"), page: 2, place: @tr("General"), hint: @tr("A note near the tray when an account keeps failing to sync."), glow: "" },
-        { label: @tr("Privacy mode"), page: 2, place: @tr("General"), hint: @tr("Hides event titles and details in popups until you click the eye."), glow: "" },
-        { label: @tr("Reduce animations"), page: 2, place: @tr("General"), hint: @tr("Fewer fades and transitions, for a calmer, more responsive interface."), glow: "" },
-        { label: @tr("Language"), page: 2, place: @tr("General"), hint: "", glow: "" },
-        { label: @tr("Join the meeting"), page: 1, place: @tr("Alerts"), hint: @tr("Shortcuts that work from any window while an alert is on screen."), glow: "" },
-        { label: @tr("Check for updates"), page: 3, place: @tr("Info"), hint: @tr("Looks on GitHub at start and once a day. Nothing installs without your click."), glow: "" },
-        { label: @tr("Low-memory graphics"), page: 2, place: @tr("General"), hint: "", glow: "" },
-        { label: @tr("Support Outatime"), page: 3, place: @tr("Info"), hint: @tr("Free and open source. If it keeps you on time, you can buy me a coffee."), glow: "" }
+        { label: @tr("Hold reminders in full screen"), page: 3, place: @tr("Quiet hours"), hint: @tr("While a full-screen app or presentation is active. The final alert still shows."), glow: "" },
+        { label: @tr("Mute overnight"), page: 3, place: @tr("Quiet hours"), hint: @tr("Applies every day, across midnight."), glow: "" },
+        { label: @tr("Quiet days"), page: 3, place: @tr("Quiet hours"), hint: "", glow: @tr("Quiet hours") },
+        { label: @tr("Theme"), page: 5, place: @tr("General"), hint: @tr("System follows the Windows light or dark setting."), glow: "" },
+        { label: @tr("Start with Windows"), page: 5, place: @tr("General"), hint: "", glow: "" },
+        { label: @tr("Show time remaining on tray icon"), page: 5, place: @tr("General"), hint: @tr("Hours when far away, minutes when close."), glow: "" },
+        { label: @tr("Warn me about sync problems"), page: 5, place: @tr("General"), hint: @tr("A note near the tray when an account keeps failing to sync."), glow: "" },
+        { label: @tr("Privacy mode"), page: 1, place: @tr("Alerts"), hint: @tr("Hides event titles and details in popups until you click the eye."), glow: "" },
+        { label: @tr("Reduce animations"), page: 5, place: @tr("General"), hint: @tr("Fewer fades and transitions, for a calmer, more responsive interface."), glow: "" },
+        { label: @tr("Language"), page: 5, place: @tr("General"), hint: "", glow: "" },
+        { label: @tr("Join the meeting"), page: 4, place: @tr("Shortcuts"), hint: @tr("Shortcuts that work from any window while an alert is on screen."), glow: "" },
+        { label: @tr("Snooze"), page: 4, place: @tr("Shortcuts"), hint: @tr("Shortcuts that work from any window while an alert is on screen."), glow: "" },
+        { label: @tr("Close"), page: 4, place: @tr("Shortcuts"), hint: @tr("Shortcuts that work from any window while an alert is on screen."), glow: "" },
+        { label: @tr("Open Outatime"), page: 4, place: @tr("Shortcuts"), hint: @tr("Opens the calendar from any window, at any time."), glow: "" },
+        { label: @tr("Open settings"), page: 4, place: @tr("Shortcuts"), hint: @tr("Opens the settings from any window, at any time."), glow: "" },
+        { label: @tr("Check for updates"), page: 6, place: @tr("Info"), hint: @tr("Looks on GitHub at start and once a day. Nothing installs without your click."), glow: "" },
+        { label: @tr("Low-memory graphics"), page: 5, place: @tr("General"), hint: "", glow: "" },
+        { label: @tr("Support Outatime"), page: 6, place: @tr("Info"), hint: @tr("Free and open source. If it keeps you on time, you can buy me a coffee."), glow: "" }
     ];
     in-out property <string> search-text;
     in-out property <[SearchEntry]> search-hits;
@@ -1978,12 +2037,12 @@ export component SettingsWindow inherits Window {
         root.search-sel = 0;
         root.search-scroll = 0px;
     }
-    // After an update: open General and scroll to the Updates row, as a search result would.
+    // After an update: open Info and scroll to the Updates row, as a search result would.
     public function show-updates() {
         Highlight.peak = false;
         Highlight.label = @tr("Check for updates");
         root.hl-tick = 1;
-        root.page = 3;
+        root.page = 6;
     }
     // Sequence after a result is clicked, in 100 ms steps: glow in, scroll to the row, glow out.
     in-out property <int> hl-tick: 0;
@@ -2008,6 +2067,7 @@ export component SettingsWindow inherits Window {
     property <float> page-in: 1;
     property <bool> page-snap: false;
     changed page => {
+        fl.content-y = 0px; // a new page starts from its top
         root.page-snap = true;
         root.page-in = 0;
         page-fade.running = true;
@@ -2148,9 +2208,12 @@ export component SettingsWindow inherits Window {
                 Rectangle { height: 22px; }
                 NavItem { label: @tr("Calendars"); active: root.page == 0; clicked => { root.page = 0; } }
                 NavItem { label: @tr("Alerts"); active: root.page == 1; clicked => { root.page = 1; } }
-                NavItem { label: @tr("General"); active: root.page == 2; clicked => { root.page = 2; } }
+                NavItem { label: @tr("Sound & voice"); active: root.page == 2; clicked => { root.page = 2; } }
+                NavItem { label: @tr("Quiet hours"); active: root.page == 3; clicked => { root.page = 3; } }
+                NavItem { label: @tr("Shortcuts"); active: root.page == 4; clicked => { root.page = 4; } }
+                NavItem { label: @tr("General"); active: root.page == 5; clicked => { root.page = 5; } }
                 Rectangle { vertical-stretch: 1; }
-                NavItem { label: root.update-available ? @tr("Info") + "  \u{2022}" : @tr("Info"); active: root.page == 3; clicked => { root.page = 3; } }
+                NavItem { label: root.update-available ? @tr("Info") + "  \u{2022}" : @tr("Info"); active: root.page == 6; clicked => { root.page = 6; } }
             }
         }
         Rectangle { width: 1px; background: Theme.border; }
@@ -2192,6 +2255,8 @@ export component SettingsWindow inherits Window {
                 content := VerticalLayout {
                 width: parent.width;
                 padding: 32px;
+                // A page shorter than the window keeps its own height instead of stretching its rows.
+                alignment: start;
                 if root.page == 0 : CalendarsPage {
                     accounts: root.accounts;
                     calendars: root.calendars;
@@ -2229,15 +2294,27 @@ export component SettingsWindow inherits Window {
                     lead-on <=> root.lead-on;
                     snooze-index <=> root.snooze-index;
                     final-index <=> root.final-index;
-                    final-voice <=> root.final-voice;
-                    voice-kind-index <=> root.voice-kind-index;
-                    voice-mode-index <=> root.voice-mode-index;
                     secret: root.secret;
                     show-index <=> root.show-index;
                     position-index <=> root.position-index;
                     size-index <=> root.size-index;
                     test-alert => { root.test-alert(); }
                     test-final-alert => { root.test-final-alert(); }
+                    postpone-on <=> root.postpone-on;
+                    only-link <=> root.only-link;
+                    skip-all-day <=> root.skip-all-day;
+                    skip-declined <=> root.skip-declined;
+                    postpone-toggled(i, v) => { root.postpone-toggled(i, v); root.saved-shown = true; }
+                    monitor-labels: root.monitor-labels;
+                    monitor-index <=> root.monitor-index;
+                    monitors-requested => { root.monitors-requested(); }
+                    lead-toggled(i, v) => { root.lead-toggled(i, v); root.saved-shown = true; }
+                    changed => { root.alerts-changed(); root.saved-shown = true; }
+                    privacy-mode <=> root.privacy-mode;
+                    privacy-changed => { root.general-changed(); root.saved-shown = true; }
+                    restore-section(i) => { root.restore-alerts-section(i); root.saved-shown = true; }
+                }
+                if root.page == 2 : SoundPage {
                     sound-index <=> root.sound-index;
                     sound-locked <=> root.sound-locked;
                     volume <=> root.volume;
@@ -2250,21 +2327,16 @@ export component SettingsWindow inherits Window {
                     final-louder <=> root.final-louder;
                     final-boost-index <=> root.final-boost-index;
                     volume-released(f) => { root.volume-released(f); root.saved-shown = true; }
-                    postpone-on <=> root.postpone-on;
-                    only-link <=> root.only-link;
-                    skip-all-day <=> root.skip-all-day;
-                    skip-declined <=> root.skip-declined;
+                    final-index: root.final-index;
+                    final-voice <=> root.final-voice;
+                    voice-kind-index <=> root.voice-kind-index;
+                    voice-mode-index <=> root.voice-mode-index;
+                    secret: root.secret;
+                    changed => { root.alerts-changed(); root.saved-shown = true; }
+                    restore-section(i) => { root.restore-alerts-section(i); root.saved-shown = true; }
+                }
+                if root.page == 3 : QuietPage {
                     hold-fullscreen <=> root.hold-fullscreen;
-                    postpone-toggled(i, v) => { root.postpone-toggled(i, v); root.saved-shown = true; }
-                    monitor-labels: root.monitor-labels;
-                    monitor-index <=> root.monitor-index;
-                    shortcuts: root.shortcuts;
-                    shortcut-start(i) => { root.shortcut-start(i); }
-                    shortcut-cancel => { root.shortcut-cancel(); }
-                    shortcut-reset(i) => { root.shortcut-reset(i); root.saved-shown = true; }
-                    shortcuts-requested => { root.shortcuts-requested(); }
-                    monitors-requested => { root.monitors-requested(); }
-                    lead-toggled(i, v) => { root.lead-toggled(i, v); root.saved-shown = true; }
                     changed => { root.alerts-changed(); root.saved-shown = true; }
                     quiet-enabled <=> root.quiet-enabled;
                     quiet-from <=> root.quiet-from;
@@ -2272,12 +2344,19 @@ export component SettingsWindow inherits Window {
                     quiet-days <=> root.quiet-days;
                     quiet-changed => { root.quiet-changed(); root.saved-shown = true; }
                     quiet-day-toggled(i, v) => { root.quiet-day-toggled(i, v); root.saved-shown = true; }
-                    restore-section(i) => { root.restore-alerts-section(i); if (i == 4) { root.shortcuts-requested(); } root.saved-shown = true; }
+                    restore-section(i) => { root.restore-alerts-section(i); root.saved-shown = true; }
                 }
-                if root.page == 2 : GeneralPage {
+                if root.page == 4 : ShortcutsPage {
+                    shortcuts: root.shortcuts;
+                    shortcut-start(i) => { root.shortcut-start(i); }
+                    shortcut-cancel => { root.shortcut-cancel(); }
+                    shortcut-reset(i) => { root.shortcut-reset(i); root.saved-shown = true; }
+                    shortcuts-requested => { root.shortcuts-requested(); }
+                    restore-section(i) => { root.restore-alerts-section(i); root.shortcuts-requested(); root.saved-shown = true; }
+                }
+                if root.page == 5 : GeneralPage {
                     start-with-windows <=> root.start-with-windows;
                     tray-countdown <=> root.tray-countdown;
-                    privacy-mode <=> root.privacy-mode;
                     reduce-motion <=> root.reduce-motion;
                     sync-notice <=> root.sync-notice;
                     language-options: root.language-options;
@@ -2291,7 +2370,7 @@ export component SettingsWindow inherits Window {
                     changed => { root.general-changed(); root.saved-shown = true; }
                     restore-section(i) => { root.restore-general-section(i); root.saved-shown = true; }
                 }
-                if root.page == 3 : InfoPage {
+                if root.page == 6 : InfoPage {
                     auto-update <=> root.auto-update;
                     support-reminders <=> root.support-reminders;
                     support => { root.open-support(); }

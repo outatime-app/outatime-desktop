@@ -24,7 +24,7 @@ All data stays on your computer.
 - The app talks to Google's APIs (`googleapis.com`, `accounts.google.com`), to the servers of the
   ICS calendars you add, and, to look for
   updates, to the GitHub releases of this project (`api.github.com`, `github.com`). The update
-  check sends no personal data and can be turned off in Settings, General.
+  check sends no personal data and can be turned off in Settings, Info.
 - A link to a donation page can open in your browser, only when you click it.
 
 ## Security
@@ -51,7 +51,7 @@ including the Limited Use requirements.
 
 ## Your control
 
-- Remove an account in the app (Settings, Accounts, Remove) to delete its sign-in token or feed address and its
+- Remove an account in the app (Settings, Calendars, Remove) to delete its sign-in token or feed address and its
   cached data from your computer.
 - You can revoke Outatime's access at any time at https://myaccount.google.com/permissions.
 - Uninstalling the app and deleting `%APPDATA%\Outatime` removes everything it stored.

@@ -1069,3 +1069,30 @@ msgstr "Félicitations ! Vous avez débloqué de nouvelles fonctionnalités."
 
 msgid "{} in progress"
 msgstr "{} en cours"
+
+msgid "Sound & voice"
+msgstr "Son et voix"
+
+msgid "What you hear when an alert appears."
+msgstr "Ce que vous entendez quand une alerte apparaît."
+
+msgid "Needs the final alert, which is off. Turn it on in Alerts."
+msgstr "Nécessite l'alerte finale, qui est désactivée. Activez-la dans Alertes."
+
+msgid "When to stay quiet"
+msgstr "Quand ne pas déranger"
+
+msgid "When reminders leave you alone."
+msgstr "Quand les rappels vous laissent tranquille."
+
+msgid "Key combinations"
+msgstr "Combinaisons de touches"
+
+msgid "During an alert"
+msgstr "Pendant une alerte"
+
+msgid "At any time"
+msgstr "À tout moment"
+
+msgid "Keys to answer an alert or open the app."
+msgstr "Touches pour répondre à une alerte ou ouvrir l'application."

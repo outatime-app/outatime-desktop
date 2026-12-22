@@ -43,7 +43,7 @@ gives you a big **Join** button. Then it gets out of the way and lives in the tr
 - **Multi-monitor**: show the alert on the primary screen, on all, or on one you choose.
 - **Multilingual**: English, Italiano, Español, Français and Deutsch, following your Windows language or your choice.
 - **Light, dark or system theme**.
-- **Settings you can search** (Ctrl+F), a "Restore defaults" for each section, and an Info page with version, updates and links.
+- **Settings you can search** (Ctrl+F), grouped in short pages, a "Restore defaults" for each section, and an Info page with version, updates and links.
 - **Sync problems you notice**: a note near the tray when an account keeps failing to sync.
 - **Starts with Windows**, minimized in the tray.
 - **Low memory use**: an optional low-memory graphics mode in Settings, General.
@@ -64,7 +64,7 @@ Read the full [privacy policy](PRIVACY.md).
 
 Outatime is free and open source. If it keeps you on time, you can
 [buy me a coffee](https://buymeacoffee.com/mattesf). The app also shows a small note about it
-now and then, close to the tray; turn it off in Settings, General.
+now and then, close to the tray; turn it off in Settings, Info.
 
 ## Install
 

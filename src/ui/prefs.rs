@@ -1,4 +1,5 @@
-//! Alerts and quiet-hours pages of the settings window: show the config, save edits, restore defaults.
+//! Alerts, Sound & voice, Quiet hours and Shortcuts pages of the settings window: show the config,
+//! save edits, restore defaults.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -123,7 +124,7 @@ pub fn show(s: &SettingsWindow, c: &Config) {
     show_quiet(s, c);
 }
 
-/// The sections of the Alerts page, in the order the window numbers them.
+/// The sections of those pages that can be restored, in the order the window numbers them.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Section {
     Timing,
@@ -132,24 +133,24 @@ pub enum Section {
     Events,
     Shortcuts,
     Quiet,
+    Voice,
 }
 
 impl Section {
     pub fn from_index(i: i32) -> Option<Section> {
-        [Section::Timing, Section::Where, Section::Sound, Section::Events, Section::Shortcuts, Section::Quiet].get(usize::try_from(i).ok()?).copied()
+        [Section::Timing, Section::Where, Section::Sound, Section::Events, Section::Shortcuts, Section::Quiet, Section::Voice].get(usize::try_from(i).ok()?).copied()
     }
 }
 
-/// One section of the Alerts page back to its defaults; the others are left as they are.
+/// One section back to its defaults; the others are left as they are. Privacy mode, shown under
+/// "Where it appears", is not touched here: it must also reach the popover and the open alerts, so
+/// the window restores it (see `attach`).
 pub fn reset_section(c: &mut Config, section: Section) {
     let d = Config::default();
     match section {
         Section::Timing => {
             c.lead_minutes = d.lead_minutes;
             c.final_alert_secs = d.final_alert_secs;
-            c.final_voice = d.final_voice;
-            c.final_voice_kind = d.final_voice_kind;
-            c.final_voice_sound = d.final_voice_sound;
             c.snooze_minutes = d.snooze_minutes;
             c.postpone_mins = d.postpone_mins;
         }
@@ -176,7 +177,6 @@ pub fn reset_section(c: &mut Config, section: Section) {
             c.only_with_link = d.only_with_link;
             c.skip_all_day = d.skip_all_day;
             c.skip_declined = d.skip_declined;
-            c.hold_in_fullscreen = d.hold_in_fullscreen;
         }
         Section::Shortcuts => {
             c.alert_join_key = d.alert_join_key;
@@ -190,6 +190,12 @@ pub fn reset_section(c: &mut Config, section: Section) {
             c.quiet_from = d.quiet_from;
             c.quiet_to = d.quiet_to;
             c.quiet_days = d.quiet_days;
+            c.hold_in_fullscreen = d.hold_in_fullscreen;
+        }
+        Section::Voice => {
+            c.final_voice = d.final_voice;
+            c.final_voice_kind = d.final_voice_kind;
+            c.final_voice_sound = d.final_voice_sound;
         }
     }
 }
@@ -354,6 +360,12 @@ pub fn attach(s: &SettingsWindow, config: Rc<RefCell<Config>>) {
             c.save();
             show(&s, &c);
             show_monitors(&s, &c, &monitors.borrow());
+            drop(c);
+            if section == Section::Where {
+                // Saved and applied everywhere by the general settings' handler.
+                s.set_privacy_mode(Config::default().privacy_mode);
+                s.invoke_general_changed();
+            }
         });
     }
     {
@@ -480,10 +492,25 @@ mod tests {
     }
 
     #[test]
+    fn voice_and_full_screen_are_restored_with_the_section_that_shows_them() {
+        let d = Config::default();
+        let mut c = Config { final_voice: !d.final_voice, hold_in_fullscreen: !d.hold_in_fullscreen, ..Config::default() };
+        reset_section(&mut c, Section::Timing);
+        reset_section(&mut c, Section::Sound);
+        reset_section(&mut c, Section::Events);
+        assert_eq!((c.final_voice, c.hold_in_fullscreen), (!d.final_voice, !d.hold_in_fullscreen), "untouched by the other sections");
+        reset_section(&mut c, Section::Voice);
+        assert_eq!((c.final_voice, c.hold_in_fullscreen), (d.final_voice, !d.hold_in_fullscreen));
+        reset_section(&mut c, Section::Quiet);
+        assert_eq!(c.hold_in_fullscreen, d.hold_in_fullscreen);
+    }
+
+    #[test]
     fn sections_are_numbered_as_the_window_does() {
         assert_eq!(Section::from_index(0), Some(Section::Timing));
         assert_eq!(Section::from_index(5), Some(Section::Quiet));
-        assert_eq!(Section::from_index(6), None);
+        assert_eq!(Section::from_index(6), Some(Section::Voice));
+        assert_eq!(Section::from_index(7), None);
         assert_eq!(Section::from_index(-1), None);
     }
 }
