@@ -309,6 +309,9 @@ msgstr "Posponer {} s"
 msgid "Sound"
 msgstr "Sonido"
 
+msgid "Sound and voice. When off, alerts still appear, silently."
+msgstr "Sonido y voz. Si está desactivado, los avisos aparecen igualmente, pero en silencio."
+
 msgid "Start with Windows"
 msgstr "Iniciar con Windows"
 
@@ -614,6 +617,9 @@ msgstr "{} h {} min"
 
 msgid "Together with the overnight quiet hours, Saturday and Sunday make one continuous silence: from Friday evening to Monday morning."
 msgstr "Junto con el silencio nocturno, sábado y domingo forman un único periodo: del viernes por la noche al lunes por la mañana."
+
+msgid "Play sounds when the PC is locked"
+msgstr "Sonar con el PC bloqueado"
 
 msgid "Popup position"
 msgstr "Posición del aviso"

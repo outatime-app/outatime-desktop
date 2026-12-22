@@ -305,6 +305,14 @@ impl Alerts {
         if self.needs_placement.get() && !self.retry.running() {
             self.place_again();
         }
+        // The PC was locked during an alert: cut the sound (the countdown lasts up to a minute) and
+        // drop its repeats, so it does not start again, louder, at the unlock.
+        let sounding = self.repeats_left.get() > 0 || self.sound_ends.get().is_some_and(|t| t > std::time::Instant::now());
+        if sounding && self.muted_by_lock() {
+            sound::stop();
+            self.repeats_left.set(0);
+            self.sound_ends.set(None);
+        }
         // The sound repeats while the alert stays on screen untouched (any button stops it).
         if sound_repeat_due(self.repeats_left.get(), self.current.borrow().is_some(), self.sound_ends.get().map(|t| std::time::Instant::now().saturating_duration_since(t))) {
             self.repeats_left.set(self.repeats_left.get() - 1);
@@ -322,10 +330,20 @@ impl Alerts {
         }
     }
 
+    /// The PC is locked and the user did not ask to hear alerts then.
+    fn muted_by_lock(&self) -> bool {
+        !self.config.borrow().sound_when_locked && platform::session_locked()
+    }
+
     /// The sound that opens an alert. The final alert with the voice on plays the whole countdown
     /// instead (see `countdown`), which needs no repeats. `left` is the seconds to the start. Says
-    /// how long it lasts, and how many repeats follow.
+    /// how long it lasts, and how many repeats follow. Nothing plays while the PC is locked, unless
+    /// the user wants it.
     fn play_first(&self, is_final: bool, left: i64) -> (Duration, u8) {
+        if self.muted_by_lock() {
+            sound::stop();
+            return (Duration::ZERO, 0);
+        }
         let c = self.config.borrow();
         let loud = c.loudness(is_final);
         if is_final && c.final_voice {
