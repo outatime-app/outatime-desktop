@@ -104,24 +104,15 @@ impl Waiting {
     }
 }
 
-/// What to do with an alert that just became due.
-#[derive(Debug, PartialEq, Eq)]
-enum Route {
-    /// It is the alert already on screen.
-    Refresh,
-    /// Not on screen: it goes with the ones waiting for their turn.
-    Queue,
-    /// Already waiting in the queue.
-    Known,
-}
-
-fn route(current: Option<&StoredEvent>, queue: &VecDeque<Waiting>, e: &StoredEvent) -> Route {
-    if current.is_some_and(|c| key(c) == key(e)) {
-        Route::Refresh
-    } else if queue.iter().any(|q| key(&q.event) == key(e)) {
-        Route::Known
-    } else {
-        Route::Queue
+/// Put an alert that became due with the waiting ones. One already there gets the new data (the
+/// event may have been moved) and stays final if it was, for the same start.
+fn enqueue(queue: &mut VecDeque<Waiting>, event: StoredEvent, is_final: bool) {
+    match queue.iter_mut().find(|w| key(&w.event) == key(&event)) {
+        Some(w) => {
+            w.is_final = is_final || (w.is_final && w.event.event.start == event.event.start);
+            w.event = event;
+        }
+        None => queue.push_back(Waiting { event, is_final }),
     }
 }
 
@@ -137,6 +128,52 @@ fn next_in_queue(queue: &mut VecDeque<Waiting>, now: i64, dismissed: impl Fn(&St
 /// or its size or scale changed. An empty list says nothing (Windows is still switching).
 fn screens_changed(placed_on: &[MonitorInfo], now: &[MonitorInfo]) -> bool {
     !now.is_empty() && placed_on != now
+}
+
+/// Follow the screens only once two checks in a row saw the same list, because it changes in steps.
+fn should_follow(placed_on: &[MonitorInfo], seen: &[MonitorInfo], now: &[MonitorInfo]) -> bool {
+    seen == now && screens_changed(placed_on, now)
+}
+
+/// The alert on screen gives way to a waiting final one, unless it is itself a final alert whose
+/// event has not started or whose sound still plays.
+fn may_overtake(urgent_waiting: bool, on_screen_final: bool, start: i64, playing: bool, now: i64) -> bool {
+    urgent_waiting && !(on_screen_final && (start >= now || playing))
+}
+
+/// Put that change off while the pointer is on the popup, but not forever, and only when the final
+/// alert still has time after the next tick: `left` is the seconds to the start of its event.
+fn hold_swap(pointed: bool, held: u8, left: i64) -> bool {
+    pointed && held < MAX_SWAP_HOLDS && left > 2 * TICK.as_secs() as i64
+}
+
+/// What `settle` does about the alerts that came in.
+#[derive(Debug, PartialEq, Eq)]
+enum Step {
+    /// Nothing is on screen: show the most urgent one waiting, if any.
+    ShowNext,
+    /// A final alert takes the place of the one on screen.
+    Swap,
+    /// The alert on screen is due again: play its sound.
+    Replay,
+    /// One plain sound says that another alert waits.
+    Chime,
+    Nothing,
+}
+
+fn next_step(on_screen: bool, overtaken: bool, news: &News, sounding: bool) -> Step {
+    if !on_screen {
+        Step::ShowNext
+    } else if overtaken {
+        Step::Swap
+    } else if news.refreshed {
+        Step::Replay
+    } else if news.queued && !sounding {
+        // It never cuts the sound that is playing.
+        Step::Chime
+    } else {
+        Step::Nothing
+    }
 }
 
 /// An alert nobody reacted to plays its sound again, up to `repeats_left` more times.
@@ -353,17 +390,14 @@ impl Alerts {
         // The PC was locked during an alert: cut the sound (the countdown lasts up to a minute) and
         // drop its repeats, so it does not start again, louder, at the unlock.
         if self.sounding() && self.muted_by_lock() {
-            sound::stop();
-            self.repeats_left.set(0);
-            self.sound_ends.set(None);
+            self.silence();
         }
         // The sound repeats while the alert stays on screen untouched (any button stops it).
         if sound_repeat_due(self.repeats_left.get(), self.current.borrow().is_some(), self.sound_ends.get().map(|t| std::time::Instant::now().saturating_duration_since(t))) {
             self.repeats_left.set(self.repeats_left.get() - 1);
             let ignored = self.alert_started.get().map_or(0, |t| t.elapsed().as_secs());
-            let c = self.config.borrow();
-            let length = crate::alerts::sound::play(c.sound, c.loudness(self.final_alert.get()).repeat_percent(ignored), false);
-            self.sound_ends.set(Some(std::time::Instant::now() + length));
+            let percent = self.config.borrow().loudness(self.final_alert.get()).repeat_percent(ignored);
+            self.play_plain(percent, false);
         }
         // Keep the countdown honest after sleep, and drop an alert once its event is over.
         let ended = self.current.borrow().as_ref().is_some_and(|e| e.event.end <= now);
@@ -374,9 +408,30 @@ impl Alerts {
         }
     }
 
+    /// A sound plays now.
+    fn playing(&self) -> bool {
+        self.sound_ends.get().is_some_and(|t| t > std::time::Instant::now())
+    }
+
     /// Something plays now, or will again on its own.
     fn sounding(&self) -> bool {
-        self.repeats_left.get() > 0 || self.sound_ends.get().is_some_and(|t| t > std::time::Instant::now())
+        self.repeats_left.get() > 0 || self.playing()
+    }
+
+    /// Stop the sound and its repeats.
+    fn silence(&self) {
+        sound::stop();
+        self.repeats_left.set(0);
+        self.sound_ends.set(None);
+    }
+
+    /// Play the alert sound once and note when it ends. Silent while the PC is locked.
+    fn play_plain(&self, percent: u32, fade_in: bool) {
+        if self.muted_by_lock() {
+            return;
+        }
+        let length = sound::play(self.config.borrow().sound, percent, fade_in);
+        self.sound_ends.set(Some(std::time::Instant::now() + length));
     }
 
     /// The PC is locked and the user did not ask to hear alerts then.
@@ -444,47 +499,42 @@ impl Alerts {
     /// Take in an alert that just became due. Nothing is shown or played until `settle`, so alerts
     /// due together make one sound.
     fn arrive(&self, e: StoredEvent, is_final: bool, now: i64, news: &mut News) {
-        let decision = route(self.current.borrow().as_ref(), &self.queue.borrow(), &e);
-        match decision {
-            Route::Refresh => {
-                self.final_alert.set(is_final);
-                self.show(e, now);
-                news.refreshed = true;
-            }
-            Route::Queue => {
-                self.queue.borrow_mut().push_back(Waiting { event: e, is_final });
-                news.queued = true;
-            }
-            Route::Known => {
-                for w in self.queue.borrow_mut().iter_mut().filter(|w| key(&w.event) == key(&e)) {
-                    w.is_final |= is_final;
-                }
-                news.queued = true;
-            }
+        if self.current.borrow().as_ref().is_some_and(|c| key(c) == key(&e)) {
+            self.final_alert.set(is_final);
+            self.show(e, now);
+            news.refreshed = true;
+        } else {
+            enqueue(&mut self.queue.borrow_mut(), e, is_final);
+            news.queued = true;
         }
     }
 
     /// Decide what is on screen after new alerts came in, and play one sound for all of them.
     fn settle(&self, news: &News, now: i64) {
-        if self.current.borrow().is_none() {
-            self.show_next(now);
-        } else if self.final_alert_overtakes(now) {
-            // The alert on screen goes back to wait; it returns, with its sound, after the final one.
-            let old = self.current.borrow_mut().take();
-            let was_final = self.final_alert.get();
-            self.show_next(now);
-            if let Some(event) = old {
-                self.queue.borrow_mut().push_back(Waiting { event, is_final: was_final });
+        // An event that ended while its alert waited no longer counts.
+        self.queue.borrow_mut().retain(|w| w.event.event.end > now);
+        let on_screen = self.current.borrow().is_some();
+        let overtaken = on_screen && self.final_alert_overtakes(now);
+        match next_step(on_screen, overtaken, news, self.sounding()) {
+            Step::ShowNext => self.show_next(now),
+            Step::Swap => {
+                // The alert on screen goes back to wait; it returns, with its sound, after the final one.
+                let old = self.current.borrow_mut().take();
+                let was_final = self.final_alert.get();
+                self.show_next(now);
+                if let Some(event) = old {
+                    self.queue.borrow_mut().push_back(Waiting { event, is_final: was_final });
+                }
             }
-        } else if news.refreshed {
-            let start = self.current.borrow().as_ref().map_or(now, |e| e.event.start);
-            self.start_sound(self.final_alert.get(), start - now);
-        } else if news.queued && !self.sounding() && !self.muted_by_lock() {
-            // One plain sound says that another alert waits. It never cuts the one that is playing.
-            let c = self.config.borrow();
-            let loud = c.loudness(false);
-            let length = sound::play(c.sound, loud.percent, loud.fade_in);
-            self.sound_ends.set(Some(std::time::Instant::now() + length));
+            Step::Replay => {
+                let start = self.current.borrow().as_ref().map_or(now, |e| e.event.start);
+                self.start_sound(self.final_alert.get(), start - now);
+            }
+            Step::Chime => {
+                let loud = self.config.borrow().loudness(false);
+                self.play_plain(loud.percent, loud.fade_in);
+            }
+            Step::Nothing => {}
         }
         self.show_waiting();
     }
@@ -492,27 +542,24 @@ impl Alerts {
     /// A final alert waits and the one on screen is less urgent. While the pointer is on the popup
     /// the change is put off for a moment, so a click does not land on another event.
     fn final_alert_overtakes(&self, now: i64) -> bool {
-        let urgent = self.queue.borrow().iter().any(|w| w.is_urgent(now) && !self.saved_state(&w.event).is_some_and(|s| s.dismissed));
         let start = self.current.borrow().as_ref().map_or(now, |e| e.event.start);
-        let busy = self.final_alert.get() && (start >= now || self.sound_ends.get().is_some_and(|t| t > std::time::Instant::now()));
-        if !urgent || busy {
-            self.swap_held.set(0);
-            return false;
-        }
-        let pointed = std::cell::Cell::new(false);
-        self.each(|p| pointed.set(pointed.get() || (p.window().is_visible() && platform::cursor_over(p.window()))));
-        if pointed.get() && self.swap_held.get() < MAX_SWAP_HOLDS {
-            self.swap_held.set(self.swap_held.get() + 1);
-            return false;
-        }
-        self.swap_held.set(0);
-        true
+        let urgent = self.queue.borrow().iter().filter(|w| w.is_urgent(now) && !self.is_dismissed(&w.event)).map(|w| w.event.event.start).min();
+        let overtakes = may_overtake(urgent.is_some(), self.final_alert.get(), start, self.playing(), now);
+        let hold = overtakes && hold_swap(self.pointed(), self.swap_held.get(), urgent.map_or(0, |s| s - now));
+        self.swap_held.set(if hold { self.swap_held.get() + 1 } else { 0 });
+        overtakes && !hold
+    }
+
+    /// The pointer is on one of the popups.
+    fn pointed(&self) -> bool {
+        let over = |p: &AlertPopup| p.window().is_visible() && platform::cursor_over(p.window());
+        over(&self.popup) || self.extras.borrow().iter().any(over)
     }
 
     /// Show the most urgent waiting alert that still matters, with its own sound.
     fn show_next(&self, now: i64) {
         // Take it in its own statement so the queue is not borrowed while `show` runs.
-        let next = next_in_queue(&mut self.queue.borrow_mut(), now, |e| self.saved_state(e).is_some_and(|s| s.dismissed));
+        let next = next_in_queue(&mut self.queue.borrow_mut(), now, |e| self.is_dismissed(e));
         if let Some(Waiting { event, is_final }) = next {
             self.start_sound(is_final, event.event.start - now);
             self.show(event, now);
@@ -531,10 +578,7 @@ impl Alerts {
     /// Tell every popup how many alerts wait behind the one on screen.
     fn show_waiting(&self) {
         let n = self.queue.borrow().len() as i32;
-        self.popup.set_waiting(n);
-        for p in self.extras.borrow().iter() {
-            p.set_waiting(n);
-        }
+        self.each(|p| p.set_waiting(n));
     }
 
     fn fill(&self, p: &AlertPopup, e: &StoredEvent, now: i64) {
@@ -642,8 +686,8 @@ impl Alerts {
             return;
         }
         let now = platform::monitors(self.popup.window());
-        let settled = *self.seen_screens.borrow() == now;
-        if settled && screens_changed(&self.placed_on.borrow(), &now) {
+        let follow = should_follow(&self.placed_on.borrow(), &self.seen_screens.borrow(), &now);
+        if follow {
             tracing::info!("screens changed during an alert: {} now", now.len());
             self.place_again();
         }
@@ -725,10 +769,8 @@ impl Alerts {
     /// Hide the popup, then show the next waiting alert that still matters.
     fn advance(&self) {
         *self.current.borrow_mut() = None;
-        self.repeats_left.set(0);
-        self.sound_ends.set(None);
         self.final_alert.set(false);
-        crate::alerts::sound::stop();
+        self.silence();
         self.each(|p| {
             p.window().hide().ok();
         });
@@ -738,6 +780,10 @@ impl Alerts {
 
     fn saved_state(&self, e: &StoredEvent) -> Option<AlertState> {
         self.store.lock_recover().alert_state(e.calendar_id, &e.event.remote_id).ok().flatten()
+    }
+
+    fn is_dismissed(&self, e: &StoredEvent) -> bool {
+        self.saved_state(e).is_some_and(|s| s.dismissed)
     }
 
     fn with_state(&self, e: &StoredEvent, f: impl FnOnce(&mut AlertState)) {
@@ -823,6 +869,7 @@ impl Alerts {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::platform::test_monitor as screen;
 
     fn stored(calendar_leads: Option<Vec<u32>>) -> StoredEvent {
         StoredEvent {
@@ -903,27 +950,31 @@ mod tests {
     }
 
     #[test]
-    fn the_alert_on_screen_is_refreshed_not_queued() {
-        let a = with_id("a", 5000);
-        assert_eq!(route(Some(&a), &VecDeque::new(), &a), Route::Refresh);
-        assert_eq!(route(None, &VecDeque::new(), &a), Route::Queue);
+    fn an_alert_waits_in_the_queue_once_and_stays_final() {
+        let mut queue = VecDeque::new();
+        enqueue(&mut queue, waiting("a", 1100, false).event, false);
+        enqueue(&mut queue, waiting("a", 1100, false).event, true);
+        enqueue(&mut queue, waiting("a", 1100, false).event, false);
+        assert_eq!(queue.len(), 1);
+        assert!(queue[0].is_final);
     }
 
     #[test]
-    fn another_alert_waits_in_the_queue_once() {
-        let (a, b) = (with_id("a", 5000), with_id("b", 5000));
-        let mut queue = VecDeque::new();
-        assert_eq!(route(Some(&a), &queue, &b), Route::Queue);
-        queue.push_back(Waiting { event: b.clone(), is_final: false });
-        assert_eq!(route(Some(&a), &queue, &b), Route::Known);
+    fn a_waiting_alert_follows_its_event_when_it_is_moved() {
+        let mut queue: VecDeque<Waiting> = [waiting("a", 1100, true)].into();
+        enqueue(&mut queue, waiting("a", 2900, false).event, false);
+        assert_eq!((queue[0].event.event.start, queue[0].is_final), (2900, false), "the old final alert no longer counts");
+        enqueue(&mut queue, waiting("a", 2900, false).event, true);
+        assert!(queue[0].is_urgent(2870));
     }
 
     #[test]
     fn the_same_remote_id_in_another_calendar_is_a_different_alert() {
-        let a = with_id("a", 5000);
-        let mut other = a.clone();
+        let mut other = waiting("a", 1100, false).event;
         other.calendar_id = 8;
-        assert_eq!(route(Some(&a), &VecDeque::new(), &other), Route::Queue);
+        let mut queue: VecDeque<Waiting> = [waiting("a", 1100, false)].into();
+        enqueue(&mut queue, other, false);
+        assert_eq!(queue.len(), 2);
     }
 
     #[test]
@@ -955,10 +1006,6 @@ mod tests {
         assert_eq!(next_id(&mut VecDeque::new(), 1000), None);
     }
 
-    fn screen(name: &str, x: i32, primary: bool) -> MonitorInfo {
-        MonitorInfo { name: name.into(), x, y: 0, width: 1920, height: 1080, work: (x, 0, 1920, 1040), primary, scale_pct: 100 }
-    }
-
     #[test]
     fn popups_are_placed_again_when_the_screens_change() {
         let docked = [screen("dock", 0, true), screen("laptop", 1920, false)];
@@ -971,6 +1018,59 @@ mod tests {
         scaled[1].scale_pct = 150;
         assert!(screens_changed(&docked, &scaled), "another scale");
         assert!(!screens_changed(&docked, &[]), "no list while Windows is switching");
+    }
+
+    #[test]
+    fn popups_follow_the_screens_once_the_list_is_stable() {
+        let docked = [screen("dock", 0, true), screen("laptop", 1920, false)];
+        let laptop = [screen("laptop", 0, true)];
+        assert!(!should_follow(&docked, &docked, &laptop), "first sight of the new list");
+        assert!(should_follow(&docked, &laptop, &laptop), "seen twice");
+        assert!(!should_follow(&docked, &docked, &docked), "nothing changed");
+        assert!(!should_follow(&docked, &[], &[]), "no list while Windows is switching");
+    }
+
+    #[test]
+    fn a_final_alert_takes_the_place_of_a_less_urgent_one() {
+        assert!(may_overtake(true, false, 1600, true, 1000), "a plain alert gives way, even while it sounds");
+        assert!(!may_overtake(false, false, 1600, false, 1000), "nothing urgent waits");
+        assert!(!may_overtake(true, true, 1030, false, 1000), "a final alert before its start stays");
+        assert!(!may_overtake(true, true, 1000, false, 1000), "and at its start");
+        assert!(!may_overtake(true, true, 990, true, 1000), "started, but its sound still plays");
+        assert!(may_overtake(true, true, 990, false, 1000), "started and silent");
+    }
+
+    #[test]
+    fn the_pointer_holds_the_change_only_for_a_while() {
+        assert!(!hold_swap(false, 0, 30));
+        assert!((0..MAX_SWAP_HOLDS).all(|held| hold_swap(true, held, 30)));
+        assert!(!hold_swap(true, MAX_SWAP_HOLDS, 30));
+    }
+
+    #[test]
+    fn the_pointer_never_holds_a_final_alert_until_its_event_starts() {
+        // The shortest final alert is 15 s, and a tick may find it up to 5 s late.
+        for first in 10..=60 {
+            let (mut left, mut held) = (first, 0);
+            while hold_swap(true, held, left) {
+                held += 1;
+                left -= TICK.as_secs() as i64;
+            }
+            assert!(left > 5, "{first} s left at first, {left} s when it shows");
+        }
+    }
+
+    #[test]
+    fn alerts_that_come_in_together_lead_to_one_step() {
+        let none = News::default();
+        let queued = News { queued: true, ..News::default() };
+        let both = News { refreshed: true, queued: true };
+        assert_eq!(next_step(false, false, &queued, false), Step::ShowNext);
+        assert_eq!(next_step(true, true, &both, true), Step::Swap, "the final alert comes first");
+        assert_eq!(next_step(true, false, &both, true), Step::Replay, "the alert on screen, not a second sound");
+        assert_eq!(next_step(true, false, &queued, false), Step::Chime);
+        assert_eq!(next_step(true, false, &queued, true), Step::Nothing, "never cuts a sound");
+        assert_eq!(next_step(true, false, &none, false), Step::Nothing);
     }
 
     #[test]
