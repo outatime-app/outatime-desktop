@@ -1,6 +1,23 @@
 import { Theme, Zoom } from "theme.slint";
 import { PrimaryButton, GhostButton, ProgressBar, Dot, EyeButton } from "widgets.slint";
 
+// How many other alerts wait behind the one on screen.
+component WaitingPill inherits Rectangle {
+    in property <int> count;
+    width: label.preferred-width + 22px * Zoom.factor;
+    height: 26px * Zoom.factor;
+    border-radius: self.height / 2;
+    background: Theme.accent;
+    label := Text {
+        text: @tr("+{} waiting", root.count);
+        color: Theme.on-accent;
+        font-size: 13px * Zoom.factor;
+        font-weight: 700;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
 export component AlertPopup inherits Window {
     title: @tr("OUTATIME alert");
     no-frame: true;
@@ -27,6 +44,8 @@ export component AlertPopup inherits Window {
     // Privacy mode hides the details until the eye is clicked.
     in property <bool> privacy: false;
     in-out property <bool> revealed: false;
+    // The calendar and its account; once when both have the same name.
+    property <string> source: root.calendar == root.account ? root.calendar : root.calendar + "  ·  " + root.account;
     property <bool> masked: root.privacy && !root.revealed;
     // Seconds before start when the final alert appears (unless dismissed).
     in property <int> final-seconds: 30;
@@ -149,24 +168,19 @@ export component AlertPopup inherits Window {
                     Dot { tone: root.calendar-tone; }
                 }
                 Text {
-                    text: root.is-final ? (root.started ? @tr("Started") : @tr("Starting now")) : root.masked ? @tr("Details hidden") : root.calendar + "  ·  " + root.account;
+                    text: root.is-final ? (root.started ? @tr("Started") : @tr("Starting now")) : root.masked ? @tr("Details hidden") : root.source;
                     color: root.is-final ? Theme.accent-text : Theme.text-muted;
                     font-size: root.is-final ? 14px * Zoom.factor : 12px * Zoom.factor;
                     font-weight: root.is-final ? 600 : 400;
                     vertical-alignment: center;
+                    // A long name gives way to the time.
+                    horizontal-stretch: 1;
+                    overflow: elide;
                 }
-                Rectangle { horizontal-stretch: 1; }
                 Text {
                     text: root.masked ? "" : root.time-range;
                     color: Theme.text-muted;
                     font-size: 12px * Zoom.factor;
-                    vertical-alignment: center;
-                }
-                if root.waiting > 0 : Text {
-                    text: @tr("+{} waiting", root.waiting);
-                    color: Theme.accent-text;
-                    font-size: 12px * Zoom.factor;
-                    font-weight: 600;
                     vertical-alignment: center;
                 }
                 if root.privacy : EyeButton {
@@ -175,20 +189,29 @@ export component AlertPopup inherits Window {
                 }
             }
 
-            // title
-            VerticalLayout {
-                spacing: 2px * Zoom.factor;
-                Text {
-                    text: root.masked ? @tr("Meeting") : root.event-title;
-                    color: Theme.text;
-                    font-size: 24px * Zoom.factor;
-                    font-weight: 500;
-                    overflow: elide;
+            // title, and how many alerts wait
+            HorizontalLayout {
+                spacing: 12px * Zoom.factor;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 2px * Zoom.factor;
+                    Text {
+                        text: root.masked ? @tr("Meeting") : root.event-title;
+                        color: Theme.text;
+                        font-size: 24px * Zoom.factor;
+                        font-weight: 500;
+                        overflow: elide;
+                    }
+                    Text {
+                        text: root.masked ? "" : root.is-final || !root.has-link ? root.source : @tr("Meeting link detected");
+                        color: Theme.text-muted;
+                        font-size: 12px * Zoom.factor;
+                        overflow: elide;
+                    }
                 }
-                Text {
-                    text: root.masked ? "" : root.is-final || !root.has-link ? root.calendar + "  ·  " + root.account : @tr("Meeting link detected");
-                    color: Theme.text-muted;
-                    font-size: 12px * Zoom.factor;
+                if root.waiting > 0 : VerticalLayout {
+                    alignment: center;
+                    WaitingPill { count: root.waiting; }
                 }
             }
 

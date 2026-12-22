@@ -159,6 +159,12 @@ pub fn run(cli: &Cli) {
     popup.set_privacy(cli.tag.contains("priv"));
     popup.set_revealed(cli.tag.contains("shown"));
     popup.set_confirm_dismiss(cli.tag.contains("confirm"));
+    // Tag "waiting": another alert is queued behind this one; "longname" has a calendar named by its address.
+    popup.set_waiting(i32::from(cli.tag.contains("waiting")));
+    if cli.tag.contains("longname") {
+        popup.set_calendar("firstname.lastname@example.com".into());
+        popup.set_account("firstname.lastname@example.com, second account".into());
+    }
     // Tag "listed": the shortcuts differ, so the buttons carry no key and a line lists them.
     if cli.tag.contains("listed") {
         popup.set_key_join("".into());

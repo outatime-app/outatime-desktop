@@ -22,7 +22,7 @@ use crate::config::Config;
 use crate::shortcut::hotkeys::{Binding, Hotkeys};
 use crate::ui::live::{fmt_span, fmt_time};
 use crate::model::{AlertState, EventRec, MeetingLink, StoredEvent};
-use crate::platform;
+use crate::platform::{self, MonitorInfo};
 use quiet::Quiet;
 use scheduler::Params;
 use crate::shortcut::{self, Action};
@@ -33,6 +33,12 @@ use crate::ui::{AlertPopup, Motion, Theme, Zoom};
 const POSTPONE_DEFAULT: [i32; 3] = [2, 5, 10];
 
 const TICK: Duration = Duration::from_secs(5);
+
+/// A final alert waits at most this many ticks for the pointer to leave the popup it replaces.
+const MAX_SWAP_HOLDS: u8 = 2;
+
+/// How often the connected screens are checked while an alert is on screen.
+const SCREENS_POLL: Duration = Duration::from_millis(500);
 
 type Key = (i64, String);
 
@@ -84,40 +90,67 @@ fn horizon_secs(p: &Params) -> i64 {
     i64::from(p.leads_minutes.iter().copied().max().unwrap_or(0).max(30)) * 60 + 60
 }
 
+/// An alert behind the one on screen. `is_final` tells the final alert of its event.
+#[derive(Debug, Clone)]
+struct Waiting {
+    event: StoredEvent,
+    is_final: bool,
+}
+
+impl Waiting {
+    /// The final alert of an event still about to start: the most urgent kind.
+    fn is_urgent(&self, now: i64) -> bool {
+        self.is_final && self.event.event.start >= now
+    }
+}
+
 /// What to do with an alert that just became due.
 #[derive(Debug, PartialEq, Eq)]
 enum Route {
-    /// Show it now: nothing is on screen, or it is the alert already on screen.
-    Show,
-    /// Another alert is on screen: wait for its turn.
+    /// It is the alert already on screen.
+    Refresh,
+    /// Not on screen: it goes with the ones waiting for their turn.
     Queue,
     /// Already waiting in the queue.
-    Skip,
+    Known,
 }
 
-fn route(current: Option<&StoredEvent>, queue: &VecDeque<StoredEvent>, e: &StoredEvent) -> Route {
-    if current.is_none_or(|c| key(c) == key(e)) {
-        Route::Show
-    } else if queue.iter().any(|q| key(q) == key(e)) {
-        Route::Skip
+fn route(current: Option<&StoredEvent>, queue: &VecDeque<Waiting>, e: &StoredEvent) -> Route {
+    if current.is_some_and(|c| key(c) == key(e)) {
+        Route::Refresh
+    } else if queue.iter().any(|q| key(&q.event) == key(e)) {
+        Route::Known
     } else {
         Route::Queue
     }
 }
 
-/// Take the next waiting alert that still matters: its event is not over and it was not dismissed.
-fn next_in_queue(queue: &mut VecDeque<StoredEvent>, now: i64, dismissed: impl Fn(&StoredEvent) -> bool) -> Option<StoredEvent> {
-    while let Some(next) = queue.pop_front() {
-        if next.event.end > now && !dismissed(&next) {
-            return Some(next);
-        }
-    }
-    None
+/// Take the most urgent waiting alert (final alerts, then the earliest start), after dropping
+/// those that no longer matter: the event is over or was dismissed.
+fn next_in_queue(queue: &mut VecDeque<Waiting>, now: i64, dismissed: impl Fn(&StoredEvent) -> bool) -> Option<Waiting> {
+    queue.retain(|w| w.event.event.end > now && !dismissed(&w.event));
+    let best = (0..queue.len()).min_by_key(|&i| (!queue[i].is_urgent(now), queue[i].event.event.start))?;
+    queue.remove(best)
+}
+
+/// The screens are not the ones the popups were placed on: one was plugged in or out, or moved,
+/// or its size or scale changed. An empty list says nothing (Windows is still switching).
+fn screens_changed(placed_on: &[MonitorInfo], now: &[MonitorInfo]) -> bool {
+    !now.is_empty() && placed_on != now
 }
 
 /// An alert nobody reacted to plays its sound again, up to `repeats_left` more times.
 fn sound_repeat_due(repeats_left: u8, on_screen: bool, since_sound_ended: Option<Duration>) -> bool {
     repeats_left > 0 && on_screen && since_sound_ended.is_some_and(|t| t >= SOUND_REPEAT_PAUSE)
+}
+
+/// What the alerts that just became due changed.
+#[derive(Default)]
+struct News {
+    /// The alert on screen is due again.
+    refreshed: bool,
+    /// An alert joined the queue, or one in it is due again.
+    queued: bool,
 }
 
 pub struct Alerts {
@@ -127,7 +160,9 @@ pub struct Alerts {
     /// The alert on screen.
     current: RefCell<Option<StoredEvent>>,
     /// Other events waiting for their turn.
-    queue: RefCell<VecDeque<StoredEvent>>,
+    queue: RefCell<VecDeque<Waiting>>,
+    /// How many ticks a final alert has waited because the pointer is on the popup.
+    swap_held: Cell<u8>,
     timer: Timer,
     /// Alerts are held back until this time (unix seconds); set from the tray menu.
     muted_until: Cell<i64>,
@@ -136,6 +171,10 @@ pub struct Alerts {
     /// The popup was shown before its window existed (the first tick runs before the event
     /// loop), so the monitors were unknown and it still has to be placed.
     needs_placement: Cell<bool>,
+    /// The screens as they were when the popups were placed, and as the last check saw them.
+    placed_on: RefCell<Vec<MonitorInfo>>,
+    seen_screens: RefCell<Vec<MonitorInfo>>,
+    screens_timer: Timer,
     privacy: Cell<bool>,
     retry: Timer,
     /// When the alert sound last played, and how many repeats are left while nobody reacts.
@@ -162,10 +201,14 @@ impl Alerts {
             config,
             current: RefCell::new(None),
             queue: RefCell::new(VecDeque::new()),
+            swap_held: Cell::new(0),
             timer: Timer::default(),
             muted_until: Cell::new(0),
             extras: RefCell::new(Vec::new()),
             needs_placement: Cell::new(false),
+            placed_on: RefCell::new(Vec::new()),
+            seen_screens: RefCell::new(Vec::new()),
+            screens_timer: Timer::default(),
             privacy: Cell::new(false),
             retry: Timer::default(),
             sound_ends: Cell::new(None),
@@ -184,6 +227,12 @@ impl Alerts {
         a.keys_timer.start(TimerMode::Repeated, Duration::from_millis(100), move || {
             if let Some(a) = weak.upgrade() {
                 a.poll_keys();
+            }
+        });
+        let weak = Rc::downgrade(&a);
+        a.screens_timer.start(TimerMode::Repeated, SCREENS_POLL, move || {
+            if let Some(a) = weak.upgrade() {
+                a.follow_screens();
             }
         });
         let weak = Rc::downgrade(&a);
@@ -278,6 +327,7 @@ impl Alerts {
                 })
                 .collect()
         };
+        let mut news = News::default();
         for (e, saved) in events {
             let state = saved.unwrap_or_else(|| AlertState::fresh(e.event.start));
             let Some(fire) = scheduler::evaluate(&e.event, &state, now, &params_for(&p, &e)) else { continue };
@@ -294,21 +344,15 @@ impl Alerts {
                 crate::alerts::support::count_alert(&mut c);
                 c.save();
             }
-            let is_final = fire.trigger == scheduler::Trigger::Final;
-            let (length, repeats) = self.play_first(is_final, e.event.start - now);
-            self.final_alert.set(is_final);
-            self.alert_started.set(Some(std::time::Instant::now()));
-            self.sound_ends.set(Some(std::time::Instant::now() + length));
-            self.repeats_left.set(repeats);
-            self.present(e, now);
+            self.arrive(e, fire.trigger == scheduler::Trigger::Final, now, &mut news);
         }
+        self.settle(&news, now);
         if self.needs_placement.get() && !self.retry.running() {
             self.place_again();
         }
         // The PC was locked during an alert: cut the sound (the countdown lasts up to a minute) and
         // drop its repeats, so it does not start again, louder, at the unlock.
-        let sounding = self.repeats_left.get() > 0 || self.sound_ends.get().is_some_and(|t| t > std::time::Instant::now());
-        if sounding && self.muted_by_lock() {
+        if self.sounding() && self.muted_by_lock() {
             sound::stop();
             self.repeats_left.set(0);
             self.sound_ends.set(None);
@@ -328,6 +372,11 @@ impl Alerts {
         } else if let Some(e) = self.current.borrow().as_ref() {
             self.each(|p| p.set_secs((e.event.start - now) as i32));
         }
+    }
+
+    /// Something plays now, or will again on its own.
+    fn sounding(&self) -> bool {
+        self.repeats_left.get() > 0 || self.sound_ends.get().is_some_and(|t| t > std::time::Instant::now())
     }
 
     /// The PC is locked and the user did not ask to hear alerts then.
@@ -386,24 +435,97 @@ impl Alerts {
         }
         // Behaves like a real reminder, fade in, repeats and louder repeats included, so the
         // volume settings can be tried by leaving the sample alone for a while.
-        let (length, repeats) = self.play_first(final_alert, left);
-        self.final_alert.set(final_alert);
+        self.queue.borrow_mut().retain(|w| w.event.calendar_id != TEST_CALENDAR);
+        let mut news = News::default();
+        self.arrive(e, final_alert, now, &mut news);
+        self.settle(&news, now);
+    }
+
+    /// Take in an alert that just became due. Nothing is shown or played until `settle`, so alerts
+    /// due together make one sound.
+    fn arrive(&self, e: StoredEvent, is_final: bool, now: i64, news: &mut News) {
+        let decision = route(self.current.borrow().as_ref(), &self.queue.borrow(), &e);
+        match decision {
+            Route::Refresh => {
+                self.final_alert.set(is_final);
+                self.show(e, now);
+                news.refreshed = true;
+            }
+            Route::Queue => {
+                self.queue.borrow_mut().push_back(Waiting { event: e, is_final });
+                news.queued = true;
+            }
+            Route::Known => {
+                for w in self.queue.borrow_mut().iter_mut().filter(|w| key(&w.event) == key(&e)) {
+                    w.is_final |= is_final;
+                }
+                news.queued = true;
+            }
+        }
+    }
+
+    /// Decide what is on screen after new alerts came in, and play one sound for all of them.
+    fn settle(&self, news: &News, now: i64) {
+        if self.current.borrow().is_none() {
+            self.show_next(now);
+        } else if self.final_alert_overtakes(now) {
+            // The alert on screen goes back to wait; it returns, with its sound, after the final one.
+            let old = self.current.borrow_mut().take();
+            let was_final = self.final_alert.get();
+            self.show_next(now);
+            if let Some(event) = old {
+                self.queue.borrow_mut().push_back(Waiting { event, is_final: was_final });
+            }
+        } else if news.refreshed {
+            let start = self.current.borrow().as_ref().map_or(now, |e| e.event.start);
+            self.start_sound(self.final_alert.get(), start - now);
+        } else if news.queued && !self.sounding() && !self.muted_by_lock() {
+            // One plain sound says that another alert waits. It never cuts the one that is playing.
+            let c = self.config.borrow();
+            let loud = c.loudness(false);
+            let length = sound::play(c.sound, loud.percent, loud.fade_in);
+            self.sound_ends.set(Some(std::time::Instant::now() + length));
+        }
+        self.show_waiting();
+    }
+
+    /// A final alert waits and the one on screen is less urgent. While the pointer is on the popup
+    /// the change is put off for a moment, so a click does not land on another event.
+    fn final_alert_overtakes(&self, now: i64) -> bool {
+        let urgent = self.queue.borrow().iter().any(|w| w.is_urgent(now) && !self.saved_state(&w.event).is_some_and(|s| s.dismissed));
+        let start = self.current.borrow().as_ref().map_or(now, |e| e.event.start);
+        let busy = self.final_alert.get() && (start >= now || self.sound_ends.get().is_some_and(|t| t > std::time::Instant::now()));
+        if !urgent || busy {
+            self.swap_held.set(0);
+            return false;
+        }
+        let pointed = std::cell::Cell::new(false);
+        self.each(|p| pointed.set(pointed.get() || (p.window().is_visible() && platform::cursor_over(p.window()))));
+        if pointed.get() && self.swap_held.get() < MAX_SWAP_HOLDS {
+            self.swap_held.set(self.swap_held.get() + 1);
+            return false;
+        }
+        self.swap_held.set(0);
+        true
+    }
+
+    /// Show the most urgent waiting alert that still matters, with its own sound.
+    fn show_next(&self, now: i64) {
+        // Take it in its own statement so the queue is not borrowed while `show` runs.
+        let next = next_in_queue(&mut self.queue.borrow_mut(), now, |e| self.saved_state(e).is_some_and(|s| s.dismissed));
+        if let Some(Waiting { event, is_final }) = next {
+            self.start_sound(is_final, event.event.start - now);
+            self.show(event, now);
+        }
+    }
+
+    /// Play the opening sound of the alert that takes the screen, `left` seconds before its start.
+    fn start_sound(&self, is_final: bool, left: i64) {
+        let (length, repeats) = self.play_first(is_final, left);
+        self.final_alert.set(is_final);
         self.alert_started.set(Some(std::time::Instant::now()));
         self.sound_ends.set(Some(std::time::Instant::now() + length));
         self.repeats_left.set(repeats);
-        self.present(e, now);
-    }
-
-    fn present(&self, e: StoredEvent, now: i64) {
-        let decision = route(self.current.borrow().as_ref(), &self.queue.borrow(), &e);
-        match decision {
-            Route::Show => self.show(e, now),
-            Route::Queue => {
-                self.queue.borrow_mut().push_back(e);
-                self.show_waiting();
-            }
-            Route::Skip => {}
-        }
     }
 
     /// Tell every popup how many alerts wait behind the one on screen.
@@ -430,6 +552,7 @@ impl Alerts {
         p.set_secs((e.event.start - now) as i32);
         p.set_duration_secs((e.event.end - e.event.start) as i32);
         p.set_postpone_open(false);
+        p.set_confirm_dismiss(false);
         p.set_privacy(self.privacy.get());
         p.set_revealed(false);
         p.set_postpone_mins(ModelRc::new(VecModel::from(postpone_choices(&c))));
@@ -468,6 +591,12 @@ impl Alerts {
                 });
             }
         }
+        // On other screens than before every popup is placed again: Windows moves the windows of an
+        // unplugged screen onto the ones left, on top of each other.
+        let moved = screens_changed(&self.placed_on.borrow(), &monitors);
+        if moved {
+            *self.placed_on.borrow_mut() = monitors.clone();
+        }
         let targets = platform::targets(mode, &chosen, &monitors);
         tracing::info!("alert on {} of {} screen(s), mode {mode:?}", targets.len(), monitors.len());
 
@@ -493,17 +622,32 @@ impl Alerts {
                 p.global::<Zoom>().set_factor(zoom);
             }
             platform::show_alert(p);
-            if !was {
+            if !was || moved {
                 platform::place_on(p.window(), &monitors[targets[k + 1]], position, zoom);
             }
         }
-        if !was_visible {
+        if !was_visible || moved {
             if let Some(&t) = targets.first() {
                 platform::place_on(self.popup.window(), &monitors[t], position, zoom);
             }
         }
         *self.current.borrow_mut() = Some(e);
         self.show_waiting();
+    }
+
+    /// A screen was plugged in or out while an alert is up: show it on the screens there are now.
+    /// Waits until two checks in a row agree, because the list changes in steps.
+    fn follow_screens(&self) {
+        if self.current.borrow().is_none() || self.needs_placement.get() {
+            return;
+        }
+        let now = platform::monitors(self.popup.window());
+        let settled = *self.seen_screens.borrow() == now;
+        if settled && screens_changed(&self.placed_on.borrow(), &now) {
+            tracing::info!("screens changed during an alert: {} now", now.len());
+            self.place_again();
+        }
+        *self.seen_screens.borrow_mut() = now;
     }
 
     fn place_again(&self) {
@@ -582,16 +726,14 @@ impl Alerts {
     fn advance(&self) {
         *self.current.borrow_mut() = None;
         self.repeats_left.set(0);
+        self.sound_ends.set(None);
+        self.final_alert.set(false);
         crate::alerts::sound::stop();
         self.each(|p| {
             p.window().hide().ok();
         });
         let now = jiff::Timestamp::now().as_second();
-        // Take it in its own statement so the queue is not borrowed while `show` runs.
-        let next = next_in_queue(&mut self.queue.borrow_mut(), now, |e| self.saved_state(e).is_some_and(|s| s.dismissed));
-        if let Some(next) = next {
-            self.show(next, now);
-        }
+        self.show_next(now);
     }
 
     fn saved_state(&self, e: &StoredEvent) -> Option<AlertState> {
@@ -750,15 +892,21 @@ mod tests {
         assert_eq!(horizon_secs(&p), 30 * 60 + 60);
     }
 
-    #[test]
-    fn an_alert_is_shown_at_once_when_nothing_is_on_screen() {
-        assert_eq!(route(None, &VecDeque::new(), &with_id("a", 5000)), Route::Show);
+    fn waiting(id: &str, start: i64, is_final: bool) -> Waiting {
+        let mut event = with_id(id, 5000);
+        event.event.start = start;
+        Waiting { event, is_final }
+    }
+
+    fn next_id(queue: &mut VecDeque<Waiting>, now: i64) -> Option<String> {
+        next_in_queue(queue, now, |_| false).map(|w| w.event.event.remote_id)
     }
 
     #[test]
     fn the_alert_on_screen_is_refreshed_not_queued() {
         let a = with_id("a", 5000);
-        assert_eq!(route(Some(&a), &VecDeque::new(), &a), Route::Show);
+        assert_eq!(route(Some(&a), &VecDeque::new(), &a), Route::Refresh);
+        assert_eq!(route(None, &VecDeque::new(), &a), Route::Queue);
     }
 
     #[test]
@@ -766,8 +914,8 @@ mod tests {
         let (a, b) = (with_id("a", 5000), with_id("b", 5000));
         let mut queue = VecDeque::new();
         assert_eq!(route(Some(&a), &queue, &b), Route::Queue);
-        queue.push_back(b.clone());
-        assert_eq!(route(Some(&a), &queue, &b), Route::Skip);
+        queue.push_back(Waiting { event: b.clone(), is_final: false });
+        assert_eq!(route(Some(&a), &queue, &b), Route::Known);
     }
 
     #[test]
@@ -780,18 +928,49 @@ mod tests {
 
     #[test]
     fn the_queue_skips_finished_and_dismissed_alerts() {
-        let mut queue: VecDeque<StoredEvent> = [with_id("over", 900), with_id("dismissed", 5000), with_id("ok", 5000), with_id("later", 5000)].into();
+        let mut over = waiting("over", 500, false);
+        over.event.event.end = 900;
+        let mut queue: VecDeque<Waiting> = [over, waiting("dismissed", 1100, false), waiting("ok", 1200, false), waiting("later", 1200, false)].into();
         let next = next_in_queue(&mut queue, 1000, |e| e.event.remote_id == "dismissed");
-        assert_eq!(next.map(|e| e.event.remote_id), Some("ok".to_string()));
+        assert_eq!(next.map(|w| w.event.event.remote_id), Some("ok".to_string()));
         assert_eq!(queue.len(), 1, "the rest keeps waiting");
     }
 
     #[test]
-    fn an_empty_or_useless_queue_gives_nothing() {
-        assert!(next_in_queue(&mut VecDeque::new(), 1000, |_| false).is_none());
-        let mut queue: VecDeque<StoredEvent> = [with_id("over", 900)].into();
-        assert!(next_in_queue(&mut queue, 1000, |_| false).is_none());
-        assert!(queue.is_empty());
+    fn the_queue_gives_final_alerts_first_then_the_earliest_start() {
+        let mut queue: VecDeque<Waiting> = [waiting("late", 3000, false), waiting("started", 900, false), waiting("final", 1030, true), waiting("soon", 2000, false)].into();
+        let order: Vec<_> = std::iter::from_fn(|| next_id(&mut queue, 1000)).collect();
+        assert_eq!(order, ["final", "started", "soon", "late"]);
+    }
+
+    #[test]
+    fn a_final_alert_is_urgent_only_until_its_event_starts() {
+        assert!(waiting("a", 1030, true).is_urgent(1000));
+        assert!(!waiting("a", 990, true).is_urgent(1000));
+        assert!(!waiting("a", 1030, false).is_urgent(1000));
+    }
+
+    #[test]
+    fn an_empty_queue_gives_nothing() {
+        assert_eq!(next_id(&mut VecDeque::new(), 1000), None);
+    }
+
+    fn screen(name: &str, x: i32, primary: bool) -> MonitorInfo {
+        MonitorInfo { name: name.into(), x, y: 0, width: 1920, height: 1080, work: (x, 0, 1920, 1040), primary, scale_pct: 100 }
+    }
+
+    #[test]
+    fn popups_are_placed_again_when_the_screens_change() {
+        let docked = [screen("dock", 0, true), screen("laptop", 1920, false)];
+        let laptop = [screen("laptop", 0, true)];
+        assert!(!screens_changed(&docked, &docked.clone()), "same screens");
+        assert!(screens_changed(&docked, &laptop), "unplugged");
+        assert!(screens_changed(&laptop, &docked), "plugged in");
+        assert!(screens_changed(&docked, &[screen("laptop", 0, true), screen("dock", 1920, false)]), "another primary");
+        let mut scaled = docked.clone();
+        scaled[1].scale_pct = 150;
+        assert!(screens_changed(&docked, &scaled), "another scale");
+        assert!(!screens_changed(&docked, &[]), "no list while Windows is switching");
     }
 
     #[test]
