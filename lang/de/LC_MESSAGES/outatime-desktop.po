@@ -1069,3 +1069,30 @@ msgstr "Glückwunsch! Du hast neue Funktionen freigeschaltet."
 
 msgid "{} in progress"
 msgstr "{} läuft"
+
+msgid "Sound & voice"
+msgstr "Ton und Stimme"
+
+msgid "What you hear when an alert appears."
+msgstr "Was du hörst, wenn eine Erinnerung erscheint."
+
+msgid "Needs the final alert, which is off. Turn it on in Alerts."
+msgstr "Braucht die letzte Erinnerung, die ausgeschaltet ist. Schalte sie unter Erinnerungen ein."
+
+msgid "When to stay quiet"
+msgstr "Wann nicht stören"
+
+msgid "When reminders leave you alone."
+msgstr "Wann Erinnerungen dich in Ruhe lassen."
+
+msgid "Key combinations"
+msgstr "Tastenkombinationen"
+
+msgid "During an alert"
+msgstr "Während einer Erinnerung"
+
+msgid "At any time"
+msgstr "Jederzeit"
+
+msgid "Keys to answer an alert or open the app."
+msgstr "Tasten, um auf eine Erinnerung zu reagieren oder die App zu öffnen."

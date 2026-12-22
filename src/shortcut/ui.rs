@@ -1,4 +1,4 @@
-//! The Shortcuts section of the Alerts page: a field per action that listens for the keys.
+//! The Shortcuts page of the settings: a field per action that listens for the keys.
 
 use std::cell::RefCell;
 use std::rc::Rc;

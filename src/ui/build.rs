@@ -269,7 +269,7 @@ pub fn build_popover(settings: &SettingsWindow, start_day: usize, source: Source
     let settings_weak = settings.as_weak();
     popover.on_open_update(move || {
         if let Some(s) = settings_weak.upgrade() {
-            s.set_page(3);
+            s.set_page(6); // Info
             platform::show_and_focus(s.window());
         }
     });
