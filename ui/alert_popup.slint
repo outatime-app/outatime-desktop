@@ -1,5 +1,5 @@
 import { Theme, Zoom } from "theme.slint";
-import { PrimaryButton, GhostButton, ProgressBar, Dot, EyeButton } from "widgets.slint";
+import { PrimaryButton, GhostButton, ProgressBar, Dot, EyeButton, ProviderLogo } from "widgets.slint";
 
 // How many other alerts wait behind the one on screen.
 component WaitingPill inherits Rectangle {
@@ -30,6 +30,7 @@ export component AlertPopup inherits Window {
     in property <color> calendar-tone: #5b6bb5;
     in property <string> calendar: "Work";
     in property <string> account: "matteo@example.com";
+    in property <string> provider: "google";
     in property <string> link-label: "Join Google Meet";
     in property <string> link-kind: "Meet";
     in-out property <bool> confirm-dismiss: false;
@@ -166,6 +167,10 @@ export component AlertPopup inherits Window {
                 if !root.is-final : VerticalLayout {
                     alignment: center;
                     Dot { tone: root.calendar-tone; }
+                }
+                if !root.masked : VerticalLayout {
+                    alignment: center;
+                    ProviderLogo { kind: root.provider; size: 13px * Zoom.factor; }
                 }
                 Text {
                     text: root.is-final ? (root.started ? @tr("Started") : @tr("Starting now")) : root.masked ? @tr("Details hidden") : root.source;

@@ -1,5 +1,5 @@
 import { Theme, Motion } from "theme.slint";
-import { PrimaryButton, GhostButton, Divider, Dot, EventItem, CalCell, EyeButton, FooterIcon, ResizeZone, LinkLogo } from "widgets.slint";
+import { PrimaryButton, GhostButton, Divider, Dot, EventItem, CalCell, EyeButton, FooterIcon, ResizeZone, LinkLogo, ProviderLogo } from "widgets.slint";
 
 export { AttendeeItem } from "widgets.slint";
 
@@ -336,11 +336,16 @@ component EventRow inherits Rectangle {
                 font-size: 14px;
                 overflow: elide;
             }
-            Text {
-                text: root.masked ? "" : root.ev.calendar + (root.ev.duration == "" ? "" : "  ·  " + root.ev.duration);
-                color: Theme.text-muted;
-                font-size: 12px;
-                overflow: elide;
+            HorizontalLayout {
+                spacing: 5px;
+                if !root.masked : VerticalLayout { alignment: center; ProviderLogo { kind: root.ev.source; size: 11px; } }
+                Text {
+                    horizontal-stretch: 1;
+                    text: root.masked ? "" : root.ev.calendar + (root.ev.duration == "" ? "" : "  ·  " + root.ev.duration);
+                    color: Theme.text-muted;
+                    font-size: 12px;
+                    overflow: elide;
+                }
             }
         }
         VerticalLayout {
@@ -731,6 +736,7 @@ export component TrayPopover inherits Window {
                     HorizontalLayout {
                         spacing: 6px;
                         VerticalLayout { alignment: center; if !root.masked : Dot { tone: root.next.tone; } }
+                        if !root.masked : VerticalLayout { alignment: center; ProviderLogo { kind: root.next.source; } }
                         Text {
                             text: root.masked ? "" : root.next.calendar;
                             color: Theme.text-muted;

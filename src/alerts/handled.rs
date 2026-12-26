@@ -44,7 +44,7 @@ mod tests {
     // A calendar id of its own: the log is shared by every test in the process.
     fn ev(id: &str) -> StoredEvent {
         let event = EventRec { remote_id: id.into(), start: 1000, end: i64::MAX, ..Default::default() };
-        StoredEvent { event, calendar_id: 9_001, calendar_name: String::new(), calendar_color: String::new(), account_email: String::new(), calendar_leads: None }
+        StoredEvent { event, calendar_id: 9_001, calendar_name: String::new(), calendar_color: String::new(), account_email: String::new(), provider: String::new(), calendar_leads: None }
     }
 
     #[test]

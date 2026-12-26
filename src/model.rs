@@ -5,16 +5,18 @@
 pub enum ProviderKind {
     Ics,
     Google,
+    Microsoft,
 }
 
 impl ProviderKind {
     /// Every provider, in the order the "Add account" menu lists them.
-    pub const ALL: [ProviderKind; 2] = [ProviderKind::Ics, ProviderKind::Google];
+    pub const ALL: [ProviderKind; 3] = [ProviderKind::Ics, ProviderKind::Google, ProviderKind::Microsoft];
 
     pub fn as_str(self) -> &'static str {
         match self {
             ProviderKind::Ics => "ics",
             ProviderKind::Google => "google",
+            ProviderKind::Microsoft => "microsoft",
         }
     }
 
@@ -27,6 +29,7 @@ impl ProviderKind {
         match self {
             ProviderKind::Ics => "ICS",
             ProviderKind::Google => "Google",
+            ProviderKind::Microsoft => "Microsoft",
         }
     }
 }
@@ -35,7 +38,7 @@ impl ProviderKind {
 pub struct Account {
     pub id: i64,
     pub provider: String,
-    /// Stable name of the account: the email for Google, a feed id for ICS.
+    /// Stable name of the account: the email for sign-in accounts, a feed id for ICS.
     pub email: String,
     /// Name to show instead of `email`, when the provider has a nicer one.
     pub label: Option<String>,
@@ -103,6 +106,8 @@ pub struct Calendar {
     pub remote_id: String,
     pub name: String,
     pub account_email: String,
+    /// `ProviderKind::as_str` of the account.
+    pub provider: String,
     /// Color the provider reports for the calendar ("#rrggbb").
     pub provider_color: String,
     pub color_override: Option<String>,
@@ -203,6 +208,7 @@ pub struct StoredEvent {
     pub calendar_name: String,
     pub calendar_color: String,
     pub account_email: String,
+    pub provider: String,
     /// The calendar's own lead times, if it has them.
     pub calendar_leads: Option<Vec<u32>>,
 }

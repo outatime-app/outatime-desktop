@@ -32,7 +32,7 @@ pub struct OAuthConfig {
 #[derive(Debug, Clone)]
 pub struct Tokens {
     pub access_token: String,
-    /// Absent on refresh responses.
+    /// On refresh only providers that replace it (Microsoft) send one.
     pub refresh_token: Option<String>,
     pub expires_in: u64,
     /// Space-separated scopes the user granted; empty when the response does not say.
@@ -190,13 +190,13 @@ pub async fn refresh(http: &reqwest::Client, cfg: &OAuthConfig, refresh_token: &
     if status.is_success() {
         return Ok(Tokens {
             access_token: body["access_token"].as_str().ok_or_else(|| ApiError::Other(crate::t!("no access token")))?.to_string(),
-            refresh_token: None,
+            refresh_token: body["refresh_token"].as_str().map(str::to_owned),
             expires_in: body["expires_in"].as_u64().unwrap_or(3600),
             scope: body["scope"].as_str().unwrap_or_default().to_string(),
         });
     }
     match body["error"].as_str() {
-        Some("invalid_grant") => Err(ApiError::ReauthRequired),
+        Some("invalid_grant" | "interaction_required" | "consent_required") => Err(ApiError::ReauthRequired),
         _ if status.is_server_error() => Err(ApiError::Http(status.as_u16(), body["error"].as_str().unwrap_or_default().into())),
         e => Err(ApiError::Other(crate::t!("token refresh failed: {}", e.map_or_else(|| crate::t!("unknown error"), str::to_string)))),
     }

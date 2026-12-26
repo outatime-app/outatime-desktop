@@ -8,7 +8,19 @@ use crate::providers::provider::ApiError;
 /// expects: 401 -> `Unauthorized`, 410 -> `Gone`, other failures -> `Http` with the API's
 /// `error.message` when it has one (Google and Microsoft Graph both use that shape).
 pub async fn get_json(http: &reqwest::Client, bearer: Option<&str>, url: &str, query: &[(&str, String)]) -> Result<Value, ApiError> {
-    let mut req = http.get(url).query(query);
+    get_json_with(http, bearer, url, query, &[]).await
+}
+
+/// `get_json` with extra request headers.
+pub async fn get_json_with(http: &reqwest::Client, bearer: Option<&str>, url: &str, query: &[(&str, String)], headers: &[(&str, &str)]) -> Result<Value, ApiError> {
+    let mut req = http.get(url);
+    // An empty list would still rewrite the address of a next-page link.
+    if !query.is_empty() {
+        req = req.query(query);
+    }
+    for (name, value) in headers {
+        req = req.header(*name, *value);
+    }
     if let Some(token) = bearer {
         req = req.bearer_auth(token);
     }

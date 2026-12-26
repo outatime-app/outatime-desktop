@@ -10,6 +10,12 @@ When you sign in with Google, Outatime asks for read-only access to the list of 
 list and your events, including titles, times, locations, descriptions, attendees and meeting
 links. It never creates, changes or deletes anything in your calendars.
 
+When you sign in with Microsoft (Outlook, personal or work/school account), Outatime asks for
+read-only access to your calendars (`Calendars.Read`), for your basic profile, to know the
+account's email address (`User.Read`), and to stay signed in (`offline_access`). It reads the same
+kind of calendar and event data through Microsoft Graph, and never creates, changes or deletes
+anything.
+
 If you add a calendar by its web address (an ICS feed), Outatime downloads that file from the
 address you gave it, and nothing else. The address of a private feed works like a password, so
 it is stored in the Windows Credential Manager, not in the database or the logs.
@@ -23,7 +29,8 @@ All data stays on your computer.
 - Outatime has no server. Your data is not sent to the developer or to any third party, and
   the app contains no analytics or advertising.
 - Your data is not used with any AI or machine-learning service, and not used to train models.
-- The app talks to Google's APIs (`googleapis.com`, `accounts.google.com`), to the servers of the
+- The app talks to Google's APIs (`googleapis.com`, `accounts.google.com`), to Microsoft's
+  (`login.microsoftonline.com`, `graph.microsoft.com`), only for accounts you add, to the servers of the
   ICS calendars you add, and, to look for
   updates, to the GitHub releases of this project (`api.github.com`, `github.com`). The update
   check sends no personal data and can be turned off in Settings, Info.
@@ -31,7 +38,7 @@ All data stays on your computer.
 
 ## Security
 
-- All communication with Google's APIs and with the update server uses HTTPS (TLS), so data is
+- All communication with Google's and Microsoft's APIs and with the update server uses HTTPS (TLS), so data is
   encrypted in transit.
 - Sign-in tokens and the addresses of ICS feeds are kept in the Windows Credential Manager,
   which protects them with your Windows account. They are never written to the database or the logs.
@@ -40,8 +47,8 @@ All data stays on your computer.
 
 ## How long data is kept
 
-Outatime keeps Google Calendar data on your computer only as long as the account is connected.
-The cache is refreshed at each sync, and events that are no longer returned by Google are dropped
+Outatime keeps calendar data on your computer only as long as the account is connected.
+The cache is refreshed at each sync, and events that are no longer returned by the calendar service are dropped
 from it, as are events that ended more than a day ago. When you remove an account, its token and cached data are deleted at once. Nothing is kept
 anywhere else, because the developer receives no data.
 
@@ -55,7 +62,9 @@ including the Limited Use requirements.
 
 - Remove an account in the app (Settings, Calendars, Remove) to delete its sign-in token or feed address and its
   cached data from your computer.
-- You can revoke Outatime's access at any time at https://myaccount.google.com/permissions.
+- You can revoke Outatime's access at any time: for Google at https://myaccount.google.com/permissions,
+  for personal Microsoft accounts at https://account.live.com/consent/Manage, for work or school
+  accounts at https://myapplications.microsoft.com.
 - Uninstalling the app and deleting `%APPDATA%\Outatime` removes everything it stored.
 
 ## Contact
