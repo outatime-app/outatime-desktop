@@ -108,6 +108,9 @@ msgstr "General"
 msgid "Google did not return a refresh token. Remove the app's access in your Google account and try again."
 msgstr "Google no devolvió un token de actualización. Quita el acceso de la aplicación en tu cuenta de Google e inténtalo de nuevo."
 
+msgid "Outatime needs both calendar permissions. Sign in again and select all of them."
+msgstr "Outatime necesita los dos permisos de calendario. Vuelve a iniciar sesión y selecciónalos todos."
+
 msgid "Hides event titles and details in popups until you click the eye."
 msgstr "Oculta los títulos y detalles de los eventos en las ventanas hasta que pulses el ojo."
 
