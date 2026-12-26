@@ -16,8 +16,8 @@ use crate::ui::{SettingsWindow, ShortcutItem, TrayPopover};
 /// How often the keyboard is looked at while a field listens.
 const POLL: Duration = Duration::from_millis(30);
 
-/// Join, Snooze, Close, the popover and Settings.
-const FIELDS: usize = 5;
+/// Join, Snooze, Close, the popover, Settings and join from anywhere.
+const FIELDS: usize = 6;
 
 fn saved(c: &Config, i: usize) -> &str {
     match i {
@@ -25,7 +25,8 @@ fn saved(c: &Config, i: usize) -> &str {
         1 => &c.alert_snooze_key,
         2 => &c.alert_close_key,
         3 => &c.popover_key,
-        _ => &c.settings_key,
+        4 => &c.settings_key,
+        _ => &c.join_next_key,
     }
 }
 
@@ -36,7 +37,8 @@ fn set_saved(c: &mut Config, i: usize, combo: &Combo) {
         1 => c.alert_snooze_key = text,
         2 => c.alert_close_key = text,
         3 => c.popover_key = text,
-        _ => c.settings_key = text,
+        4 => c.settings_key = text,
+        _ => c.join_next_key = text,
     }
 }
 
@@ -54,7 +56,8 @@ fn action_name(i: usize) -> String {
         1 => t!("Snooze"),
         2 => t!("Close"),
         3 => t!("Open Outatime"),
-        _ => t!("Open settings"),
+        4 => t!("Open settings"),
+        _ => t!("Join the next meeting"),
     }
 }
 
@@ -178,7 +181,7 @@ impl Shortcuts {
 
     /// When the page opens: warn about a saved combination another app has taken since.
     fn check_taken(&self) {
-        // The popover's and Settings' combinations are held by this app, so they can't be probed.
+        // The other combinations are held by this app, so they can't be probed.
         for i in 0..3 {
             let Some(combo) = Combo::parse(saved(&self.config.borrow(), i)) else { continue };
             let Some(vk) = combo.vk() else { continue };

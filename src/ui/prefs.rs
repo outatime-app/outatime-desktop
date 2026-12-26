@@ -184,6 +184,7 @@ pub fn reset_section(c: &mut Config, section: Section) {
             c.alert_close_key = d.alert_close_key;
             c.popover_key = d.popover_key;
             c.settings_key = d.settings_key;
+            c.join_next_key = d.join_next_key;
         }
         Section::Quiet => {
             c.quiet_enabled = d.quiet_enabled;

@@ -1096,3 +1096,15 @@ msgstr "Jederzeit"
 
 msgid "Keys to answer an alert or open the app."
 msgstr "Tasten, um auf eine Erinnerung zu reagieren oder die App zu öffnen."
+
+msgid "Join the next meeting"
+msgstr "Nächstem Meeting beitreten"
+
+msgid "Opens the meeting that is running or about to start."
+msgstr "Öffnet das laufende oder gleich beginnende Meeting."
+
+msgid "No meeting to join"
+msgstr "Kein Meeting zum Beitreten"
+
+msgid "Nothing with a meeting link is running or coming up today."
+msgstr "Heute läuft kein Meeting mit Link und keines steht mehr an."

@@ -187,6 +187,8 @@ pub struct Config {
     pub popover_key: String,
     /// Global shortcut that opens the Settings window, always active: the popover's with Shift.
     pub settings_key: String,
+    /// Global shortcut that joins the meeting running or coming up, always active.
+    pub join_next_key: String,
     pub quiet_enabled: bool,
     /// "HH:MM"; the window may cross midnight.
     pub quiet_from: String,
@@ -256,6 +258,7 @@ impl Default for Config {
             alert_snooze_key: "Alt+S".into(),
             alert_close_key: "Alt+C".into(),
             popover_key: "Ctrl+Alt+O".into(),
+            join_next_key: "Ctrl+Alt+J".into(),
             settings_key: "Ctrl+Alt+Shift+O".into(),
             quiet_enabled: true,
             quiet_from: "19:00".into(),

@@ -6,6 +6,7 @@ pub mod sound;
 pub mod voice;
 pub mod handled;
 pub mod countdown;
+pub mod join_next;
 pub mod toast;
 pub mod sync_alert;
 pub mod support;
@@ -227,6 +228,8 @@ pub struct Alerts {
     open_settings: RefCell<Option<Rc<dyn Fn()>>>,
     armed_keys: RefCell<Vec<Binding>>,
     keys_timer: Timer,
+    /// Shown when the join shortcut finds no meeting.
+    join_note: RefCell<Option<join_next::Note>>,
     me: Weak<Alerts>,
 }
 
@@ -257,6 +260,7 @@ impl Alerts {
             open_settings: RefCell::new(None),
             armed_keys: RefCell::new(Vec::new()),
             keys_timer: Timer::default(),
+            join_note: RefCell::new(None),
             me: me.clone(),
         });
         a.wire(&a.popup);
@@ -728,6 +732,7 @@ impl Alerts {
         };
         wanted.extend(shortcut::popover_binding(&c.popover_key));
         wanted.extend(shortcut::settings_binding(&c.settings_key));
+        wanted.extend(shortcut::join_next_binding(&c.join_next_key));
         drop(c);
         if *self.armed_keys.borrow() != wanted {
             self.hotkeys.set(wanted.clone());
@@ -748,6 +753,10 @@ impl Alerts {
                 }
                 continue;
             }
+            if action == Action::JoinNext {
+                self.join_next();
+                continue;
+            }
             let Some(e) = self.current() else { continue };
             match action {
                 Action::Join if !e.event.links.is_empty() => self.join(),
@@ -761,7 +770,7 @@ impl Alerts {
                     }
                 }
                 Action::Close => self.advance(),
-                Action::Join | Action::Popover | Action::Settings => {}
+                Action::Join | Action::Popover | Action::Settings | Action::JoinNext => {}
             }
         }
     }
@@ -804,13 +813,53 @@ impl Alerts {
 
     fn join(&self) {
         if let Some(e) = self.current() {
-            if let Some(l) = e.event.links.first().filter(|_| e.calendar_id != TEST_CALENDAR) {
-                crate::platform::links::open(&l.url);
-            }
-            self.with_state(&e, |s| s.dismissed = true);
-            self.note(&e, handled::Outcome::Joined);
+            self.join_event(&e);
         }
         self.advance();
+    }
+
+    /// Join from the shortcut, with or without an alert on screen (see `join_next::pick`).
+    fn join_next(&self) {
+        let now = jiff::Timestamp::now();
+        let day_end = now
+            .to_zoned_datetime(jiff::tz::TimeZone::system())
+            .tomorrow()
+            .and_then(|t| t.start_of_day())
+            .map_or(now.as_second() + 86_400, |t| t.timestamp().as_second());
+        let now = now.as_second();
+        // One past `now` at least, so a meeting just after midnight is found too.
+        let events = self.store.lock_recover().events_between(now, day_end.max(now + 3600)).unwrap_or_else(|e| {
+            tracing::error!("cannot read events: {e}");
+            Vec::new()
+        });
+        let p = params(&self.config.borrow());
+        let Some(e) = join_next::pick(&events, now, day_end, &p) else {
+            let mut note = self.join_note.borrow_mut();
+            if note.is_none() {
+                *note = join_next::Note::new();
+            }
+            if let Some(n) = note.as_ref() {
+                n.show(self.config.borrow().appearance.to_mode());
+            }
+            return;
+        };
+        if self.current().is_some_and(|c| key(&c) == key(e)) {
+            self.join();
+        } else if join_next::counts_as_joined(e.event.start, now) {
+            self.join_event(e);
+        } else if let Some(l) = e.event.links.first() {
+            // Too early to be joining: open the link and keep the alerts.
+            crate::platform::links::open(&l.url);
+        }
+    }
+
+    /// Open the meeting and stop alerting for the event.
+    fn join_event(&self, e: &StoredEvent) {
+        if let Some(l) = e.event.links.first().filter(|_| e.calendar_id != TEST_CALENDAR) {
+            crate::platform::links::open(&l.url);
+        }
+        self.with_state(e, |s| s.dismissed = true);
+        self.note(e, handled::Outcome::Joined);
     }
 
     fn dismiss(&self) {
