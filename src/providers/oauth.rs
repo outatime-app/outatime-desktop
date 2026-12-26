@@ -35,6 +35,8 @@ pub struct Tokens {
     /// Absent on refresh responses.
     pub refresh_token: Option<String>,
     pub expires_in: u64,
+    /// Space-separated scopes the user granted; empty when the response does not say.
+    pub scope: String,
 }
 
 // ---- PKCE ----
@@ -166,6 +168,7 @@ pub async fn login(http: &reqwest::Client, cfg: &OAuthConfig, login_hint: Option
         access_token: body["access_token"].as_str().ok_or("no access token in response")?.to_string(),
         refresh_token: body["refresh_token"].as_str().map(str::to_owned),
         expires_in: body["expires_in"].as_u64().unwrap_or(3600),
+        scope: body["scope"].as_str().unwrap_or_default().to_string(),
     })
 }
 
@@ -189,6 +192,7 @@ pub async fn refresh(http: &reqwest::Client, cfg: &OAuthConfig, refresh_token: &
             access_token: body["access_token"].as_str().ok_or_else(|| ApiError::Other(crate::t!("no access token")))?.to_string(),
             refresh_token: None,
             expires_in: body["expires_in"].as_u64().unwrap_or(3600),
+            scope: body["scope"].as_str().unwrap_or_default().to_string(),
         });
     }
     match body["error"].as_str() {

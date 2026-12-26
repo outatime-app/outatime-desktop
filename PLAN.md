@@ -101,7 +101,7 @@ Obiettivo: collegare uno o più account Google, scaricare calendari ed eventi, t
 - Il JSON scaricato da Google Cloud contiene client id e secret. Non va mai committato: sta in `secrets/google_client.json` (cartella in `.gitignore`).
 - `build.rs` legge il file (o le variabili `OUTATIME_GOOGLE_CLIENT_ID` / `OUTATIME_GOOGLE_CLIENT_SECRET`, usate dalla CI come secret) e le incorpora nel binario con `cargo:rustc-env`. Senza file né variabili la build funziona ma "Add Google account" mostra "client OAuth non configurato".
 - Nota: in un'app desktop il secret non è davvero segreto (si estrae dal binario); è accettato da Google per i client Desktop e la sicurezza regge su PKCE e sull'account dell'utente.
-- Scope solo lettura: `calendar.readonly` (calendari + eventi) più `openid email` per conoscere l'indirizzo dell'account. Il consent screen deve avere gli stessi scope.
+- Scope solo lettura: `calendar.calendarlist.readonly` (calendari) e `calendar.events.readonly` (eventi) più `openid email` per conoscere l'indirizzo dell'account. Il consent screen deve avere gli stessi scope.
 - Stato dell'app su Google: se è "Testing" i refresh token scadono dopo 7 giorni. Per uso personale/aziendale: tipo Internal (Workspace) oppure "In production" non verificata (avviso "app non verificata" al consenso, accettabile). Da decidere prima del rilascio: per passare a produzione servono una home page e una pagina con le norme sulla privacy raggiungibili online (bozza in `PRIVACY.md`, da pubblicare con il repo GitHub o il sito). Fino ad allora l'app resta in Testing: il tuo account va tra gli utenti di prova e ogni 7 giorni serve Reconnect.
 
 **Architettura**
