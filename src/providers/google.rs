@@ -26,11 +26,18 @@ fn oauth_config() -> OAuthConfig {
         name: "Google",
         auth_url: "https://accounts.google.com/o/oauth2/v2/auth",
         token_url: "https://oauth2.googleapis.com/token",
-        scopes: "openid email https://www.googleapis.com/auth/calendar.readonly",
+        scopes: "openid email https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events.readonly",
         client_id: CLIENT_ID,
         client_secret: Some(CLIENT_SECRET),
         extra_auth_params: &[("access_type", "offline"), ("prompt", "consent")],
     }
+}
+
+/// Google lets the user untick single permissions on the consent screen: both calendar ones are
+/// needed. An answer without a scope list is accepted.
+fn calendar_access_granted(scope: &str) -> bool {
+    let has = |name: &str| scope.split_whitespace().any(|s| s.strip_prefix("https://www.googleapis.com/auth/") == Some(name));
+    scope.is_empty() || (has("calendar.calendarlist.readonly") && has("calendar.events.readonly"))
 }
 
 fn configured() -> bool {
@@ -67,6 +74,9 @@ impl Provider for GoogleProvider {
             return Err(crate::t!("This build has no Google client configured (see secrets/google_client.json)."));
         }
         let tokens = oauth::login(&self.http, &oauth_config(), expect).await?;
+        if !calendar_access_granted(&tokens.scope) {
+            return Err(crate::t!("Outatime needs both calendar permissions. Sign in again and select all of them."));
+        }
         let identity = self.account_email(&tokens.access_token).await.map_err(|e| e.to_string())?;
         if let Some(expected) = expect {
             if expected != identity {
@@ -279,6 +289,16 @@ pub fn parse_event(e: &Value) -> Option<EventRec> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn both_calendar_permissions_are_required() {
+        const A: &str = "https://www.googleapis.com/auth/";
+        let all = format!("openid {A}calendar.events.readonly {A}calendar.calendarlist.readonly");
+        assert!(calendar_access_granted(&all));
+        assert!(calendar_access_granted(""));
+        assert!(!calendar_access_granted(&format!("openid {A}calendar.events.readonly")));
+        assert!(!calendar_access_granted(&format!("openid {A}calendar.calendarlist.readonly")));
+    }
     use serde_json::json;
 
     #[test]

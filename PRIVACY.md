@@ -4,8 +4,9 @@ Outatime is a Windows desktop app that shows alerts before your calendar events.
 
 ## What the app accesses
 
-When you sign in with Google, Outatime asks for read-only access to your calendars
-(`calendar.readonly`) and for your email address (`openid`, `email`). It reads your calendar
+When you sign in with Google, Outatime asks for read-only access to the list of your calendars
+(`calendar.calendarlist.readonly`), for read-only access to your events
+(`calendar.events.readonly`) and for your email address (`openid`, `email`). It reads your calendar
 list and your events, including titles, times, locations, descriptions, attendees and meeting
 links. It never creates, changes or deletes anything in your calendars.
 
@@ -21,6 +22,7 @@ All data stays on your computer.
 - Sign-in tokens and the addresses of ICS feeds are stored in the Windows Credential Manager.
 - Outatime has no server. Your data is not sent to the developer or to any third party, and
   the app contains no analytics or advertising.
+- Your data is not used with any AI or machine-learning service, and not used to train models.
 - The app talks to Google's APIs (`googleapis.com`, `accounts.google.com`), to the servers of the
   ICS calendars you add, and, to look for
   updates, to the GitHub releases of this project (`api.github.com`, `github.com`). The update
@@ -40,7 +42,7 @@ All data stays on your computer.
 
 Outatime keeps Google Calendar data on your computer only as long as the account is connected.
 The cache is refreshed at each sync, and events that are no longer returned by Google are dropped
-from it, as are events that ended a while ago. When you remove an account, its token and cached data are deleted at once. Nothing is kept
+from it, as are events that ended more than a day ago. When you remove an account, its token and cached data are deleted at once. Nothing is kept
 anywhere else, because the developer receives no data.
 
 ## Google API Services User Data Policy
@@ -60,4 +62,4 @@ including the Limited Use requirements.
 
 Questions about this policy: open an issue in the project's GitHub repository.
 
-_Last updated: 18 December 2026._
+_Last updated: 26 December 2026._
