@@ -215,6 +215,13 @@ pub fn run(cli: &Cli) {
     sync_toast.set_heading(h.into());
     sync_toast.set_body(b.into());
     sync_toast.set_action(a.into());
+    let join_toast = crate::ui::JoinToast::new().unwrap();
+    join_toast.global::<Theme>().set_mode(cli.theme);
+    join_toast.set_progress(0.7);
+    if view == "jointoast" {
+        join_toast.window().set_position(PhysicalPosition::new(40, 60));
+        join_toast.show().unwrap();
+    }
     let all = view == "all";
     if view == "synctoast" {
         sync_toast.window().set_position(PhysicalPosition::new(40, 60));
@@ -246,6 +253,7 @@ pub fn run(cli: &Cli) {
         let (popup_w, popover_w, settings_w) = (popup.as_weak(), popover.as_weak(), settings.as_weak());
         let toast_w = toast.clone_strong();
         let sync_w = sync_toast.clone_strong();
+        let join_w = join_toast.clone_strong();
         timer.start(slint::TimerMode::SingleShot, Duration::from_millis(900), move || {
             if let Some(w) = popup_w.upgrade().filter(|w| w.window().is_visible()) {
                 snapshot(w.window(), &dir, &format!("popup{tag}"));
@@ -259,6 +267,9 @@ pub fn run(cli: &Cli) {
             if sync_w.window().is_visible() {
                 snapshot(sync_w.window(), &dir, &format!("synctoast{tag}"));
             }
+            if join_w.window().is_visible() {
+                snapshot(join_w.window(), &dir, &format!("jointoast{tag}"));
+            }
             if toast_w.window().is_visible() {
                 snapshot(toast_w.window(), &dir, &format!("toast{tag}"));
             }
@@ -268,5 +279,5 @@ pub fn run(cli: &Cli) {
 
     slint::run_event_loop().unwrap();
     // Keep the windows alive until the event loop ends.
-    drop((popup, popover, settings, toast, sync_toast));
+    drop((popup, popover, settings, toast, sync_toast, join_toast));
 }

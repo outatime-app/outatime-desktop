@@ -19,6 +19,8 @@ pub enum Action {
     Popover,
     /// Open the Settings window (always registered, not part of the alert).
     Settings,
+    /// Join the meeting running or coming up, with or without an alert (always registered).
+    JoinNext,
 }
 
 impl Action {
@@ -32,11 +34,12 @@ impl Action {
             Action::Close => 3,
             Action::Popover => 4,
             Action::Settings => 5,
+            Action::JoinNext => 6,
         }
     }
 
     pub fn from_id(id: i32) -> Option<Action> {
-        Action::ALL.into_iter().chain([Action::Popover, Action::Settings]).find(|a| a.id() == id)
+        Action::ALL.into_iter().chain([Action::Popover, Action::Settings, Action::JoinNext]).find(|a| a.id() == id)
     }
 }
 
@@ -170,6 +173,11 @@ pub fn popover_binding(saved: &str) -> Option<(Action, u32, u32)> {
 /// The hotkey that opens Settings, if its saved combination can be used.
 pub fn settings_binding(saved: &str) -> Option<(Action, u32, u32)> {
     always_on_binding(Action::Settings, saved)
+}
+
+/// The hotkey that joins the meeting from anywhere, if its saved combination can be used.
+pub fn join_next_binding(saved: &str) -> Option<(Action, u32, u32)> {
+    always_on_binding(Action::JoinNext, saved)
 }
 
 fn always_on_binding(action: Action, saved: &str) -> Option<(Action, u32, u32)> {

@@ -1642,6 +1642,13 @@ component ShortcutsPage inherits VerticalLayout {
             Text { text: @tr("At any time"); color: Theme.text; font-size: 13px; font-weight: 600; }
         }
         SettingRow {
+            label: @tr("Join the next meeting");
+            hint: root.shortcuts[5].note != "" ? root.shortcuts[5].note : @tr("Opens the meeting that is running or about to start.");
+            hint-color: root.shortcuts[5].warn ? Theme.danger : Theme.text-muted;
+            ShortcutField { item: root.shortcuts[5]; start => { root.shortcut-start(5); } cancel => { root.shortcut-cancel(); } reset => { root.shortcut-reset(5); } }
+        }
+        Divider { }
+        SettingRow {
             label: @tr("Open Outatime");
             hint: root.shortcuts[3].note != "" ? root.shortcuts[3].note : @tr("Opens the calendar from any window, at any time.");
             hint-color: root.shortcuts[3].warn ? Theme.danger : Theme.text-muted;
@@ -1723,6 +1730,7 @@ component InfoPage inherits VerticalLayout {
             HorizontalLayout {
                 spacing: 8px;
                 alignment: end;
+                if root.update-busy : VerticalLayout { alignment: center; Spinner { } }
                 if !root.update-busy : GhostButton { text: @tr("Check for updates"); clicked => { root.check-now(); } }
                 if root.update-available && !root.update-busy : PrimaryButton { text: @tr("Install and restart"); compact: true; clicked => { root.install-update(); } }
             }
@@ -2006,6 +2014,7 @@ export component SettingsWindow inherits Window {
         { label: @tr("Join the meeting"), page: 4, place: @tr("Shortcuts"), hint: @tr("Shortcuts that work from any window while an alert is on screen."), glow: "" },
         { label: @tr("Snooze"), page: 4, place: @tr("Shortcuts"), hint: @tr("Shortcuts that work from any window while an alert is on screen."), glow: "" },
         { label: @tr("Close"), page: 4, place: @tr("Shortcuts"), hint: @tr("Shortcuts that work from any window while an alert is on screen."), glow: "" },
+        { label: @tr("Join the next meeting"), page: 4, place: @tr("Shortcuts"), hint: @tr("Opens the meeting that is running or about to start."), glow: "" },
         { label: @tr("Open Outatime"), page: 4, place: @tr("Shortcuts"), hint: @tr("Opens the calendar from any window, at any time."), glow: "" },
         { label: @tr("Open settings"), page: 4, place: @tr("Shortcuts"), hint: @tr("Opens the settings from any window, at any time."), glow: "" },
         { label: @tr("Check for updates"), page: 6, place: @tr("Info"), hint: @tr("Looks on GitHub at start and once a day. Nothing installs without your click."), glow: "" },

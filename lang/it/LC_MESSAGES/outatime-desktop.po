@@ -1099,3 +1099,15 @@ msgstr "In qualsiasi momento"
 
 msgid "Keys to answer an alert or open the app."
 msgstr "Tasti per rispondere a un avviso o aprire l'app."
+
+msgid "Join the next meeting"
+msgstr "Entra nel prossimo meeting"
+
+msgid "Opens the meeting that is running or about to start."
+msgstr "Apre il meeting in corso o in partenza."
+
+msgid "No meeting to join"
+msgstr "Nessun meeting in cui entrare"
+
+msgid "Nothing with a meeting link is running or coming up today."
+msgstr "Nessun meeting con link in corso o in programma oggi."

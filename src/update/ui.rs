@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use crate::store::LockExt;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use slint::ComponentHandle;
 
@@ -16,6 +16,8 @@ use crate::ui::{SettingsWindow, TrayPopover};
 use crate::update::{self, Release};
 
 type Pending = Arc<Mutex<Vec<Release>>>;
+
+const MIN_SPINNER: Duration = Duration::from_millis(800);
 
 #[derive(Clone)]
 struct State {
@@ -44,7 +46,12 @@ fn check(settings: &SettingsWindow, popover: &slint::Weak<TrayPopover>, state: &
     }
     let (weak, popover, state) = (settings.as_weak(), popover.clone(), state.clone());
     std::thread::spawn(move || {
+        let started = Instant::now();
         let result = runtime().and_then(|rt| rt.block_on(update::check()));
+        // A fast answer would only flash the spinner, and the click would look ignored.
+        if manual {
+            std::thread::sleep(MIN_SPINNER.saturating_sub(started.elapsed()));
+        }
         state.busy.store(false, Ordering::SeqCst);
         match &result {
             Ok(list) => tracing::info!("update check: {} newer release(s)", list.len()),
