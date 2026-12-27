@@ -104,7 +104,35 @@ ALTER TABLE calendars ADD COLUMN full_at INTEGER;
 ALTER TABLE calendars RENAME COLUMN google_color TO provider_color;
 "#, r#"
 ALTER TABLE accounts ADD COLUMN label TEXT;
+"#, r#"
+ALTER TABLE calendars ADD COLUMN fingerprint INTEGER;
 "#];
+
+/// A number that stands for a set of downloaded events, whatever their order. `raw` is left out: it
+/// carries version tags that may change while the event stays the same. Another version of the app
+/// may compute another number, which only means that the events are written once more.
+fn fingerprint(events: &[EventRec]) -> i64 {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    let mut each: Vec<u64> = events
+        .iter()
+        .map(|e| {
+            // Every field is named, so a new one cannot be forgotten here.
+            let EventRec {
+                remote_id, ical_uid, html_link, title, start, end, all_day, start_tz, location, description, status, recurring_id, organizer_email, organizer_self,
+                creator_email, creator_self, my_response, transparency, visibility, event_type, updated, attachments_json, attendees, links, raw: _,
+            } = e;
+            let mut h = DefaultHasher::new();
+            (remote_id, ical_uid, html_link, title, start, end, all_day, start_tz, location, description).hash(&mut h);
+            (status, recurring_id, organizer_email, organizer_self, creator_email, creator_self).hash(&mut h);
+            (my_response, transparency, visibility, event_type, updated, attachments_json, attendees, links).hash(&mut h);
+            h.finish()
+        })
+        .collect();
+    each.sort_unstable();
+    let mut h = DefaultHasher::new();
+    each.hash(&mut h);
+    h.finish() as i64
+}
 
 pub struct Store {
     conn: Connection,
@@ -295,9 +323,16 @@ impl Store {
 
     // ---- events ----
 
-    /// Apply one sync result atomically. `full` replaces every stored event of the calendar.
+    /// Apply one sync result atomically. `full` replaces every stored event of the calendar, unless
+    /// the source has no sync token and sent the same events as last time (Outlook sends the whole
+    /// window at every poll): then nothing is written.
     pub fn apply_events(&mut self, calendar_id: i64, full: bool, upserts: &[EventRec], deleted: &[String], token: Option<&str>) -> Result<()> {
         let tx = self.conn.transaction()?;
+        // Changes since the last sync leave no number: what is stored is no longer what was hashed.
+        let print = (full && token.is_none()).then(|| fingerprint(upserts));
+        if print.is_some() && print == tx.query_row("SELECT fingerprint FROM calendars WHERE id=?1", params![calendar_id], |r| r.get(0)).optional()?.flatten() {
+            return Ok(());
+        }
         if full {
             tx.execute("DELETE FROM events WHERE calendar_id=?1", params![calendar_id])?;
         }
@@ -326,7 +361,7 @@ impl Store {
             }
         }
         // A full download also stamps the time, so `sync_calendar` knows when the next one is due.
-        tx.execute("UPDATE calendars SET sync_token=?2, full_at=CASE WHEN ?3 THEN CAST(strftime('%s','now') AS INTEGER) ELSE full_at END WHERE id=?1", params![calendar_id, token, full])?;
+        tx.execute("UPDATE calendars SET sync_token=?2, full_at=CASE WHEN ?3 THEN CAST(strftime('%s','now') AS INTEGER) ELSE full_at END, fingerprint=?4 WHERE id=?1", params![calendar_id, token, full, print])?;
         tx.commit()
     }
 
@@ -645,6 +680,32 @@ mod tests {
         assert_eq!(evs[0].event.links[0].kind, "Meet");
         assert_eq!(s.calendars().unwrap().iter().find(|c| c.id == cal).unwrap().sync_token.as_deref(), Some("tok2"));
         assert_eq!(s.count("attendees"), 1, "old attendee rows are replaced, not accumulated");
+    }
+
+    #[test]
+    fn the_same_full_download_is_not_written_again() {
+        let (mut s, _, cal) = setup();
+        let count = |s: &Store, filter: &str| -> i64 { s.conn.query_row(&format!("SELECT COUNT(*) FROM events WHERE {filter}"), [], |r| r.get(0)).unwrap() };
+        let (a, b) = (event("a", 100, 200), event("b", 300, 400));
+        s.apply_events(cal, true, &[a.clone(), b.clone()], &[], None).unwrap();
+        // A row that is written again loses this mark.
+        s.conn.execute("UPDATE events SET raw = 'mark'", []).unwrap();
+        let tagged = EventRec { raw: "another version tag".into(), ..a.clone() };
+        s.apply_events(cal, true, &[b.clone(), tagged], &[], None).unwrap();
+        assert_eq!(count(&s, "raw = 'mark'"), 2, "same events in another order: nothing written");
+
+        let guest = crate::model::Attendee { email: "x@x.com".into(), response: "accepted".into(), ..Default::default() };
+        let answered = EventRec { attendees: vec![guest], ..a.clone() };
+        s.apply_events(cal, true, &[answered, b.clone()], &[], None).unwrap();
+        assert_eq!((count(&s, "raw = 'mark'"), count(&s, "1")), (0, 2), "a guest answered: written");
+
+        s.apply_events(cal, true, std::slice::from_ref(&b), &[], None).unwrap();
+        assert_eq!(count(&s, "1"), 1, "an event that is gone is removed");
+
+        // After a partial change the stored events are not the hashed ones any more.
+        s.apply_events(cal, false, &[a], &[], None).unwrap();
+        s.apply_events(cal, true, &[b], &[], None).unwrap();
+        assert_eq!(count(&s, "1"), 1);
     }
 
     #[test]
