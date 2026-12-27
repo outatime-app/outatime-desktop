@@ -134,7 +134,7 @@ impl Calendar {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, Hash)]
 pub struct Attendee {
     pub name: String,
     pub email: String,
@@ -145,7 +145,7 @@ pub struct Attendee {
     pub resource: bool,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Hash)]
 pub struct MeetingLink {
     /// "Meet", "Zoom", "Teams", "Webex" or "Link"
     pub kind: String,
