@@ -37,7 +37,7 @@ gives you a big **Join** button. Then it gets out of the way and lives in the tr
 - **Join from anywhere**: a shortcut (Ctrl+Alt+J) opens the meeting that is running or about to start, popup or not.
 - **Live tray icon** showing the time left to your next event (`2h`, `45m`, `<1m`).
 - **Day popover** on a click on the tray icon (or a shortcut): next event, the rest of the day, a month picker to jump to other days.
-- **Google Calendar** (multiple accounts) and **ICS calendars** by web address (iCloud, Outlook, Fastmail, Nextcloud and others), one expandable card per account, an Edit button per calendar for its color (palette, hex or a color picker) and its own reminder times, and a one-click **Sync now**.
+- **Google Calendar** and **Outlook / Microsoft 365** (multiple accounts) and **ICS calendars** by web address (iCloud, Outlook, Fastmail, Nextcloud and others), one expandable card per account, an Edit button per calendar for its color (palette, hex or a color picker) and its own reminder times, and a one-click **Sync now**.
 - **Quiet hours and mute**: silent days, a nightly mute window, a quick "mute 1 h" from the tray menu.
 - **Privacy mode** to hide event titles while you share your screen.
 - **Filters**: only events with a meeting link, skip all-day, skip declined.
@@ -57,7 +57,7 @@ gives you a big **Join** button. Then it gets out of the way and lives in the tr
 
 ## Privacy
 
-Outatime asks Google for **read-only** access to your calendars. Everything stays on your computer:
+Outatime asks Google and Microsoft for **read-only** access to your calendars. Everything stays on your computer:
 there is no server, no analytics and no ads. Sign-in tokens live in the Windows Credential Manager.
 Read the full [privacy policy](PRIVACY.md).
 
@@ -98,7 +98,7 @@ cargo run -- --view all
 
 **Alpha.** Versions like `0.1.0-alpha.N` are pre-releases: they work, but expect rough edges.
 People running an alpha get the next alpha (and the stable release) as updates; people on a
-stable version only get stable releases. Google Calendar and ICS feeds are supported; other
+stable version only get stable releases. Google Calendar, Outlook (Microsoft) and ICS feeds are supported; other
 calendar and meeting providers are on the roadmap.
 
 ## License

@@ -247,7 +247,7 @@ impl Store {
 
     pub fn calendars(&self) -> Result<Vec<Calendar>> {
         let mut st = self.conn.prepare(
-            "SELECT c.id, c.account_id, c.remote_id, c.name, COALESCE(NULLIF(a.label, ''), a.email), c.provider_color, c.color_override, c.enabled, c.sync_token, c.lead_minutes, c.full_at
+            "SELECT c.id, c.account_id, c.remote_id, c.name, COALESCE(NULLIF(a.label, ''), a.email), c.provider_color, c.color_override, c.enabled, c.sync_token, c.lead_minutes, c.full_at, a.provider
              FROM calendars c JOIN accounts a ON a.id = c.account_id
              ORDER BY a.id, c.is_primary DESC, c.name COLLATE NOCASE",
         )?;
@@ -264,6 +264,7 @@ impl Store {
                 sync_token: r.get(8)?,
                 lead_minutes: r.get::<_, Option<String>>(9)?.map(|s| parse_leads(&s)),
                 full_at: r.get(10)?,
+                provider: r.get(11)?,
             })
         })?;
         rows.collect()
@@ -393,7 +394,7 @@ impl Store {
             "SELECT e.id, e.remote_id, e.ical_uid, e.html_link, e.title, e.start_ts, e.end_ts, e.all_day, e.start_tz, e.location,
                     e.description, e.status, e.recurring_id, e.organizer_email, e.organizer_self, e.creator_email, e.creator_self,
                     e.my_response, e.transparency, e.visibility, e.event_type, e.updated, e.attachments_json, e.links_json, e.raw,
-                    c.id, c.name, COALESCE(c.color_override, c.provider_color), COALESCE(NULLIF(a.label, ''), a.email), c.lead_minutes
+                    c.id, c.name, COALESCE(c.color_override, c.provider_color), COALESCE(NULLIF(a.label, ''), a.email), c.lead_minutes, a.provider
              FROM events e JOIN calendars c ON c.id = e.calendar_id JOIN accounts a ON a.id = c.account_id
              WHERE c.enabled = 1 AND e.status != 'cancelled' /* model::EVENT_CANCELLED */ AND e.start_ts < ?2 AND e.end_ts > ?1
              ORDER BY e.start_ts, e.end_ts, e.title",
@@ -435,6 +436,7 @@ impl Store {
                     calendar_name: r.get(26)?,
                     calendar_color: r.get(27)?,
                     account_email: r.get(28)?,
+                    provider: r.get(30)?,
                     calendar_leads: r.get::<_, Option<String>>(29)?.map(|s| parse_leads(&s)),
                 },
             ))

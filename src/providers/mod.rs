@@ -4,6 +4,7 @@ pub mod provider;
 pub mod google;
 pub mod ics;
 pub mod ical;
+pub mod microsoft;
 pub mod oauth;
 pub mod secrets;
 pub mod http;
@@ -14,6 +15,7 @@ use std::sync::Arc;
 
 use crate::providers::google::GoogleProvider;
 use crate::providers::ics::IcsProvider;
+use crate::providers::microsoft::MicrosoftProvider;
 use crate::model::ProviderKind;
 use crate::providers::provider::Provider;
 
@@ -21,7 +23,7 @@ pub struct Registry(HashMap<ProviderKind, Arc<dyn Provider>>);
 
 impl Registry {
     pub fn new(http: &reqwest::Client) -> Self {
-        let all: Vec<Arc<dyn Provider>> = vec![Arc::new(GoogleProvider::new(http.clone())), Arc::new(IcsProvider::new(http.clone()))];
+        let all: Vec<Arc<dyn Provider>> = vec![Arc::new(GoogleProvider::new(http.clone())), Arc::new(IcsProvider::new(http.clone())), Arc::new(MicrosoftProvider::new(http.clone()))];
         Registry(all.into_iter().map(|p| (p.kind(), p)).collect())
     }
 

@@ -79,6 +79,7 @@ mod tests {
             calendar_name: "Work".into(),
             calendar_color: "#336699".into(),
             account_email: "a@example.com".into(),
+            provider: "google".into(),
             calendar_leads: None,
         }
     }

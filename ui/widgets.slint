@@ -13,6 +13,8 @@ export struct EventItem {
     duration: string,
     title: string,
     calendar: string,
+    // The service of the calendar's account, for its logo.
+    source: string,
     tone: color,
     link: string,
     live: bool,
@@ -53,6 +55,8 @@ export struct CalendarItem {
     id: int,
     name: string,
     account: string,
+    // Two accounts can have the same name (one email for Google and Microsoft): rows go by id.
+    account-id: int,
     tone: color,
     // The color as #rrggbb, for the hex box.
     hex: string,
@@ -882,6 +886,17 @@ export component GoogleLogo inherits Rectangle {
         commands: "M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"; }
 }
 
+// The four Microsoft squares.
+export component MicrosoftLogo inherits Rectangle {
+    in property <length> size: 20px;
+    width: root.size;
+    height: root.size;
+    Rectangle { x: 0; y: 0; width: root.size * 47%; height: self.width; background: #f25022; }
+    Rectangle { x: root.size * 53%; y: 0; width: root.size * 47%; height: self.width; background: #7fba00; }
+    Rectangle { x: 0; y: root.size * 53%; width: root.size * 47%; height: self.width; background: #00a4ef; }
+    Rectangle { x: root.size * 53%; y: root.size * 53%; width: root.size * 47%; height: self.width; background: #ffb900; }
+}
+
 // A small turning arc: something is in progress. The arc is redrawn every frame from the clock.
 export component Spinner inherits Rectangle {
     in property <length> size: 16px;
@@ -921,13 +936,26 @@ export component CalendarLogo inherits Rectangle {
     }
 }
 
-// A dropdown button: opens a small menu with one entry per provider (ICS first, then Google).
+// The mark of the service a calendar comes from: "google", "microsoft" or "ics" (nothing for "").
+export component ProviderLogo inherits Rectangle {
+    in property <string> kind;
+    in property <length> size: 12px;
+    width: root.kind == "" ? 0px : root.size;
+    height: root.size;
+    if root.kind == "google" : GoogleLogo { size: root.size; }
+    if root.kind == "microsoft" : MicrosoftLogo { size: root.size; }
+    if root.kind == "ics" : CalendarLogo { size: root.size; }
+}
+
+// A dropdown button: opens a small menu with one entry per provider (ICS first, then the sign-ins).
 export component AddMenuButton inherits Rectangle {
     in property <string> text;
     in property <string> ics-label;
     in property <string> google-label;
     callback ics();
     callback google();
+    in property <string> microsoft-label;
+    callback microsoft();
     height: 36px;
     preferred-width: lay.preferred-width;
     max-width: lay.preferred-width;
@@ -958,9 +986,10 @@ export component AddMenuButton inherits Rectangle {
         clicked => { menu.show(); }
     }
     // The menu is as wide as its longest label (translations differ), never narrower than 220px.
-    property <length> menu-width: max(220px, max(measure-ics.preferred-width, measure-google.preferred-width) + 78px);
+    property <length> menu-width: max(220px, max(measure-ics.preferred-width, max(measure-google.preferred-width, measure-microsoft.preferred-width)) + 78px);
     measure-ics := Text { text: root.ics-label; font-size: 14px; visible: false; }
     measure-google := Text { text: root.google-label; font-size: 14px; visible: false; }
+    measure-microsoft := Text { text: root.microsoft-label; font-size: 14px; visible: false; }
     menu := PopupWindow {
         x: root.width - root.menu-width;
         y: root.height + 6px;
@@ -1001,6 +1030,21 @@ export component AddMenuButton inherits Rectangle {
                     item := TouchArea {
                         mouse-cursor: pointer;
                         clicked => { menu.close(); root.google(); }
+                    }
+                }
+                Rectangle {
+                    height: 40px;
+                    border-radius: 6px;
+                    background: ms-item.has-hover ? Theme.surface : transparent;
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        spacing: 12px;
+                        VerticalLayout { alignment: center; MicrosoftLogo { size: 20px; } }
+                        Text { text: root.microsoft-label; color: Theme.text; font-size: 14px; vertical-alignment: center; }
+                    }
+                    ms-item := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { menu.close(); root.microsoft(); }
                     }
                 }
             }

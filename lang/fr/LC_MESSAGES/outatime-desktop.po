@@ -1111,3 +1111,9 @@ msgstr "Aucune réunion à rejoindre"
 
 msgid "Nothing with a meeting link is running or coming up today."
 msgstr "Aucune réunion avec lien en cours ou prévue aujourd’hui."
+
+msgid "Outatime needs permission to read your calendars. Sign in again and accept it."
+msgstr "Outatime a besoin de l'autorisation de lire vos agendas. Reconnectez-vous et acceptez-la."
+
+msgid "Microsoft did not return a refresh token. Try again."
+msgstr "Microsoft n'a pas renvoyé de jeton d'actualisation. Réessayez."

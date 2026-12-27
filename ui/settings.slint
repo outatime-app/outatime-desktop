@@ -1,6 +1,6 @@
 import { Theme, Motion } from "theme.slint";
 import "../assets/fonts/RacingSansOne-Regular.ttf";
-import { Card, SettingRow, StackedRow, Toggle, VolumeSlider, Chip, Segmented, ChoiceGrid, GhostButton, ButtonIcon, PrimaryButton, CoffeeButton, Divider, Dot, CalendarItem, AccountItem, GoogleLogo, CalendarLogo, AddMenuButton, Spinner, SearchEntry, Highlight, RowGlow, ShortcutItem } from "widgets.slint";
+import { Card, SettingRow, StackedRow, Toggle, VolumeSlider, Chip, Segmented, ChoiceGrid, GhostButton, ButtonIcon, PrimaryButton, CoffeeButton, Divider, Dot, CalendarItem, AccountItem, GoogleLogo, MicrosoftLogo, CalendarLogo, AddMenuButton, Spinner, SearchEntry, Highlight, RowGlow, ShortcutItem } from "widgets.slint";
 
 component NavItem inherits Rectangle {
     in property <string> label;
@@ -621,6 +621,7 @@ component CalendarsPage inherits VerticalLayout {
     callback ics-url-edited(string);
     callback open-link(string);
     callback add();
+    callback add-microsoft();
     callback add-ics(string, string);
     callback cancel-login();
     callback reconnect(int);
@@ -650,6 +651,8 @@ component CalendarsPage inherits VerticalLayout {
             google-label: "Google";
             ics => { root.ics-open = true; root.name-touched = false; root.ics-name = ""; }
             google => { root.ics-open = false; root.add(); }
+            microsoft-label: "Microsoft (Outlook)";
+            microsoft => { root.ics-open = false; root.add-microsoft(); }
         }
         if root.login-pending : GhostButton {
             text: @tr("Cancel");
@@ -813,7 +816,8 @@ component CalendarsPage inherits VerticalLayout {
                         background: Theme.bg;
                         border-width: 1px;
                         border-color: Theme.border;
-                        if a.kind != "ics" : GoogleLogo { size: 20px; x: 9px; y: 9px; }
+                        if a.kind == "google" : GoogleLogo { size: 20px; x: 9px; y: 9px; }
+                        if a.kind == "microsoft" : MicrosoftLogo { size: 20px; x: 9px; y: 9px; }
                         if a.kind == "ics" : CalendarLogo { size: 20px; x: 9px; y: 9px; }
                     }
                 }
@@ -916,8 +920,8 @@ component CalendarsPage inherits VerticalLayout {
                 wrap: word-wrap;
             }
             for c[i] in root.calendars : VerticalLayout {
-                if c.account == a.email : VerticalLayout {
-                    if i > 0 && root.calendars[i - 1].account == c.account : Divider { }
+                if c.account-id == a.id : VerticalLayout {
+                    if i > 0 && root.calendars[i - 1].account-id == c.account-id : Divider { }
                     Rectangle {
                         height: 56px;
                         HorizontalLayout {
@@ -1968,6 +1972,7 @@ export component SettingsWindow inherits Window {
     in-out property <string> ics-name;
     callback ics-url-edited(string);
     callback add-account();
+    callback add-microsoft();
     callback add-ics(string, string);
     callback cancel-login();
     callback reconnect-account(int);
@@ -2281,6 +2286,7 @@ export component SettingsWindow inherits Window {
                     ics-url-edited(u) => { root.ics-url-edited(u); }
                     open-link(u) => { root.open-link(u); }
                     add => { root.add-account(); }
+                    add-microsoft => { root.add-microsoft(); }
                     add-ics(url, name) => { root.add-ics(url, name); }
                     cancel-login => { root.cancel-login(); }
                     reconnect(i) => { root.reconnect-account(i); }
