@@ -432,7 +432,6 @@ impl Panel {
         }
         self.closing.stop();
         self.closed_at.set(0);
-        let status = self.status();
         if let (Some(m), Some(icon)) = (self.menu.borrow().as_ref(), tray::last_rect()) {
             self.dress(m);
             {
@@ -440,7 +439,7 @@ impl Panel {
                 m.set_keys_show(keys(&c.popover_key).into());
                 m.set_keys_settings(keys(&c.settings_key).into());
             }
-            self.show_switches(m, &status);
+            self.show_switches(m);
             m.set_current(if by_keyboard { 0 } else { -1 });
             platform::place_by_icon(m.window(), MENU_SIZE, icon);
             platform::show_panel(m.window());
@@ -448,10 +447,10 @@ impl Panel {
         }
     }
 
-    fn show_switches(&self, m: &TrayMenu, s: &Status) {
-        m.set_muted(s.muted);
+    fn show_switches(&self, m: &TrayMenu) {
+        m.set_muted(self.links.alerts.muted_until() > jiff::Timestamp::now().as_second());
         m.set_muted_until(t!("until {}", fmt_time(self.links.alerts.muted_until())).into());
-        m.set_privacy(s.privacy);
+        m.set_privacy(self.links.config.borrow().privacy_mode);
     }
 
     fn hide_menu(&self) {
@@ -475,7 +474,7 @@ impl Panel {
             1 => {
                 self.hide_menu();
                 if let Some(s) = self.links.settings.upgrade() {
-                    platform::show_and_focus(s.window());
+                    platform::show_settings(&s);
                 }
             }
             2 | 3 => {
@@ -488,9 +487,8 @@ impl Panel {
                     (self.links.on_privacy)(!on);
                 }
                 tray::request_refresh();
-                let status = self.status();
                 if let Some(m) = self.menu.borrow().as_ref() {
-                    self.show_switches(m, &status);
+                    self.show_switches(m);
                 }
                 let me = Rc::downgrade(self);
                 self.closing.start(TimerMode::SingleShot, Duration::from_millis(SWITCH_MS), move || {

@@ -1,6 +1,6 @@
-import { Theme, Pal, Motion } from "theme.slint";
+import { Theme, Motion } from "theme.slint";
 import { Icon } from "icons.slint";
-import { Tx, Para, Press, KeyCap, Btn, TextBtn, IconBtn, ProviderChip, ProviderLogo, EventItem, HoverTip } from "widgets.slint";
+import { Tx, Para, Press, KeyCap, Btn, TextBtn, IconBtn, ProviderChip, ProviderLogo, EventItem, Label } from "widgets.slint";
 
 // The pieces of the schedule near the tray. Each takes a scale `k`, and with `live` off it is a
 // drawing without clicks and focus: Settings shows the day made of the same pieces.
@@ -50,7 +50,6 @@ export component DayHead inherits Rectangle {
     }
     Icon { x: name.x + name.width + 6px * root.k; y: 25px * root.k; size: 18px * root.k; name: root.open ? "up" : "down"; tone: Theme.mute; }
     sub := Tx { x: 20px * root.k; cy: 60px * root.k; width: root.room - 8px * root.k; text: root.day-sub; color: Theme.mute; font-size: 14px * root.k; font-weight: 400; overflow: elide; }
-    if root.away : Rectangle { }
     today-btn := Rectangle {
         visible: root.away;
         x: left.x - 8px * root.k - self.width;
@@ -72,11 +71,10 @@ export component DayHead inherits Rectangle {
 
 component Caption inherits Tx {
     in property <bool> on;
-    in property <float> k;
     x: 0;
-    cy: 7px * root.k;
+    cy: 7px;
     color: root.on ? #ffffffcc : Theme.mute;
-    font-size: 12px * root.k;
+    font-size: 12px;
 }
 
 component Body inherits Para {
@@ -107,19 +105,19 @@ export component EventDetails inherits Rectangle {
         spacing: 7px;
         alignment: start;
         if root.ev.location != "" : VerticalLayout {
-            Rectangle { height: 19px; Caption { k: 1; on: root.on; text: @tr("Where"); } }
+            Rectangle { height: 19px; Caption { on: root.on; text: @tr("Where"); } }
             Body { on: root.on; text: root.ev.location; }
         }
         if root.ev.organizer != "" : VerticalLayout {
-            Rectangle { height: 19px; Caption { k: 1; on: root.on; text: @tr("Organizer"); } }
+            Rectangle { height: 19px; Caption { on: root.on; text: @tr("Organizer"); } }
             Body { on: root.on; text: root.ev.organizer; }
         }
         if root.ev.description != "" : VerticalLayout {
-            Rectangle { height: 19px; Caption { k: 1; on: root.on; text: @tr("Notes"); } }
+            Rectangle { height: 19px; Caption { on: root.on; text: @tr("Notes"); } }
             Body { on: root.on; text: root.ev.description; }
         }
         if root.ev.attendees.length > 0 : VerticalLayout {
-            Rectangle { height: 17px; Caption { k: 1; on: root.on; text: @tr("Guests"); } }
+            Rectangle { height: 17px; Caption { on: root.on; text: @tr("Guests"); } }
             Rectangle {
                 height: Math.ceil(root.ev.attendees.length / 2) * 22px;
                 for a[i] in root.ev.attendees : Rectangle {
@@ -190,14 +188,13 @@ export component NextBlock inherits Rectangle {
         font-weight: 600;
     }
     // Two lines where the words are longer.
-    Text {
+    Label {
         property <length> from: root.masked ? 200px * root.k : end.x + end.width + 10px * root.k;
         x: self.from;
         y: 42px * root.k - self.height / 2 - self.font-size * 0.05;
         width: root.right - self.from;
         text: root.when;
         color: root.ev.live ? Theme.yellow : #ffffff;
-        font-family: "Barlow";
         font-size: 17px * root.k;
         font-weight: 600;
         horizontal-alignment: TextHorizontalAlignment.right;
@@ -268,7 +265,7 @@ export component EventRow inherits Rectangle {
     }
     Rectangle { x: 0; y: 8px * root.k; width: 6px * root.k; height: 48px * root.k; background: root.ev.tone; }
     // "All day" takes two lines where it is longer.
-    if root.ev.end == "" : Text {
+    if root.ev.end == "" : Label {
         x: 20px * root.k;
         y: 0;
         width: 78px * root.k;
@@ -276,7 +273,6 @@ export component EventRow inherits Rectangle {
         vertical-alignment: center;
         text: root.ev.start;
         color: root.ev.live ? Theme.live : Theme.ink;
-        font-family: "Barlow";
         font-size: 15px * root.k;
         font-weight: 600;
         wrap: word-wrap;

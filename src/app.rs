@@ -84,7 +84,6 @@ pub fn run(cli: &Cli) -> Exit {
             }
         });
     }
-    live::refresh_settings(&settings, &store);
     settings.set_start_with_windows(config.start_with_windows);
     settings.set_tray_countdown(config.tray_countdown);
     settings.set_privacy_mode(config.privacy_mode);
@@ -140,7 +139,6 @@ pub fn run(cli: &Cli) -> Exit {
             }
         });
     }
-    refresh_popover();
     // The previews in the settings show the same day, and follow the clock while the window is open.
     let refresh_previews: Rc<dyn Fn()> = {
         let (weak, source, config) = (settings.as_weak(), source.clone(), config.clone());
@@ -152,7 +150,7 @@ pub fn run(cli: &Cli) -> Exit {
     };
     {
         let refresh = refresh_previews.clone();
-        platform::on_window_shown(move || refresh());
+        platform::on_settings_shown(move || refresh());
     }
     let preview_clock = slint::Timer::default();
     {
@@ -176,8 +174,7 @@ pub fn run(cli: &Cli) -> Exit {
                 tracing::warn!("cannot select language {code}: {err:?}");
             }
             if let Some(s) = settings.upgrade() {
-                s.set_language_options(slint::ModelRc::new(slint::VecModel::from(i18n::options().into_iter().map(Into::into).collect::<Vec<slint::SharedString>>())));
-                s.set_language_index(i18n::index_of(setting));
+                prefs::show_languages(&s, setting);
                 live::refresh_settings(&s, &store);
             }
             refresh_popover();
@@ -260,9 +257,9 @@ pub fn run(cli: &Cli) -> Exit {
     alerts.tick();
     {
         let a = alerts.clone();
-        settings.on_test_alert(move || a.show_test());
+        settings.on_test_alert(move || a.show_test(false));
         let a = alerts.clone();
-        settings.on_test_final_alert(move || a.show_test_final());
+        settings.on_test_final_alert(move || a.show_test(true));
     }
 
     {
@@ -331,18 +328,18 @@ pub fn run(cli: &Cli) -> Exit {
         Err(err) => {
             // Without a tray icon the app would be unreachable, so keep the settings window open.
             tracing::error!("cannot create tray icon: {err}");
-            platform::show_and_focus(settings.window());
+            platform::show_settings(&settings);
             None
         }
     };
 
     if show_settings_at_start {
-        platform::show_and_focus(settings.window());
+        platform::show_settings(&settings);
     }
     {
         let weak = settings.as_weak();
         platform::listen_for_second_launch(move || {
-            let _ = weak.upgrade_in_event_loop(|s| platform::show_and_focus(s.window()));
+            let _ = weak.upgrade_in_event_loop(|s| platform::show_settings(&s));
         });
     }
 

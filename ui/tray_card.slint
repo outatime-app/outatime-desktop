@@ -57,7 +57,7 @@ export component TrayCard inherits Window {
     in property <bool> shown: true;
 
     out property <length> tall: 64px + (root.first-status.text != "" ? 16px + first.space + second.space : 0px);
-    property <color> on-badge: root.tone == 1 ? #0f1b2d : #ffffff;
+    property <color> on-badge: root.tone == 1 ? Theme.on-yellow : #ffffff;
 
     Rectangle {
         background: Theme.card;
@@ -73,7 +73,7 @@ export component TrayCard inherits Window {
             width: 48px;
             height: 48px;
             border-radius: 8px;
-            background: root.tone == 1 ? Theme.yellow : root.tone == 2 ? Theme.final : root.tone == 3 ? #1e7a4c : root.tone == 4 ? #566275 : Theme.blue;
+            background: root.tone == 1 ? Theme.yellow : root.tone == 2 ? Theme.final : root.tone == 3 ? Theme.day.success : root.tone == 4 ? Theme.day.mute : Theme.blue;
             if root.symbol != "" : Icon { x: 12px; y: 12px; size: 24px; line: 2.4px; name: root.symbol; tone: root.on-badge; }
             if root.symbol == "" : Tx {
                 x: (parent.width - self.width) / 2;

@@ -325,9 +325,10 @@ export component AlertView inherits Rectangle {
             y: (parent.height - self.height) / 2;
             k: root.cap-k;
             text: root.key-join;
-            fill: root.caps-lit ? Theme.yellow : transparent;
-            edge: root.caps-lit ? Theme.yellow : parent.tone;
-            tone: root.caps-lit ? Theme.on-yellow : parent.tone;
+            lit: root.caps-lit;
+            fill: transparent;
+            edge: parent.tone;
+            tone: parent.tone;
         }
     }
 
@@ -413,8 +414,8 @@ export component AlertView inherits Rectangle {
             }
         }
     }
-    if root.can-snooze && root.key-snooze != "" : KeyCap { x: b-snooze.x + b-snooze.width + (root.caps-lit ? 4px : -6px * root.k) - self.width; y: b-snooze.y - self.height / 2; k: root.cap-k; text: root.key-snooze; fill: root.caps-lit ? Theme.yellow : root.pal.bg; edge: root.caps-lit ? Theme.yellow : root.pal.off; tone: root.caps-lit ? Theme.on-yellow : root.pal.ink; }
-    if root.key-close != "" : KeyCap { x: b-close.x + b-close.width + (root.caps-lit ? 4px : -6px * root.k) - self.width; y: b-close.y - self.height / 2; k: root.cap-k; text: root.key-close; fill: root.caps-lit ? Theme.yellow : root.pal.bg; edge: root.caps-lit ? Theme.yellow : root.pal.off; tone: root.caps-lit ? Theme.on-yellow : root.pal.ink; }
+    if root.can-snooze && root.key-snooze != "" : KeyCap { x: b-snooze.x + b-snooze.width + (root.caps-lit ? 4px : -6px * root.k) - self.width; y: b-snooze.y - self.height / 2; k: root.cap-k; text: root.key-snooze; lit: root.caps-lit; fill: root.pal.bg; edge: root.pal.off; tone: root.pal.ink; }
+    if root.key-close != "" : KeyCap { x: b-close.x + b-close.width + (root.caps-lit ? 4px : -6px * root.k) - self.width; y: b-close.y - self.height / 2; k: root.cap-k; text: root.key-close; lit: root.caps-lit; fill: root.pal.bg; edge: root.pal.off; tone: root.pal.ink; }
 
     if root.key-hint != "" : Para {
         x: 24px * root.k;
@@ -432,7 +433,7 @@ export component AlertView inherits Rectangle {
     Rectangle {
         border-radius: root.border-radius;
         border-width: 1px;
-        border-color: root.pal.dark ? root.pal.line : #c9d0dc;
+        border-color: root.pal.frame;
     }
 
     if root.postpone-open && root.can-postpone : Rectangle {

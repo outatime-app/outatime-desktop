@@ -10,7 +10,15 @@ use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use crate::config::{AlertPosition, AlertScreen, AlertSize, Config, Sound, VoiceKind, LOUDER_STEPS, VOLUME_MAX, VOLUME_MIN};
 use crate::platform::{self, MonitorInfo};
 use crate::alerts::quiet::parse_hm;
+use crate::shortcut::Action;
 use crate::ui::SettingsWindow;
+
+/// The languages to choose from, with the saved one selected.
+pub fn show_languages(s: &SettingsWindow, setting: &str) {
+    let names: Vec<slint::SharedString> = crate::i18n::options().into_iter().map(Into::into).collect();
+    s.set_language_options(slint::ModelRc::new(slint::VecModel::from(names)));
+    s.set_language_index(crate::i18n::index_of(setting));
+}
 
 /// Indices of the settings (`(name, page, description)`) that match every word of `query`, case
 /// ignored. Matches in the name or the page come before those found only in the description.
@@ -21,9 +29,10 @@ pub fn search_matches(entries: &[(String, String, String)], query: &str) -> Vec<
     }
     let all_in = |hay: &str| words.iter().all(|w| hay.contains(w));
     let by_name = |(label, place, _): &(String, String, String)| all_in(&format!("{label} {place}").to_lowercase());
-    let found: Vec<usize> = (0..entries.len()).filter(|&i| by_name(&entries[i])).collect();
-    let in_text = (0..entries.len()).filter(|&i| !by_name(&entries[i]) && all_in(&format!("{} {} {}", entries[i].0, entries[i].1, entries[i].2).to_lowercase()));
-    found.iter().copied().chain(in_text).collect()
+    let (mut found, mut rest): (Vec<usize>, Vec<usize>) = (0..entries.len()).partition(|&i| by_name(&entries[i]));
+    rest.retain(|&i| all_in(&format!("{} {} {}", entries[i].0, entries[i].1, entries[i].2).to_lowercase()));
+    found.append(&mut rest);
+    found
 }
 
 /// Bars of a drawn sound.
@@ -246,12 +255,9 @@ pub fn reset_section(c: &mut Config, section: Section) {
             c.skip_declined = d.skip_declined;
         }
         Section::Shortcuts => {
-            c.alert_join_key = d.alert_join_key;
-            c.alert_snooze_key = d.alert_snooze_key;
-            c.alert_close_key = d.alert_close_key;
-            c.popover_key = d.popover_key;
-            c.settings_key = d.settings_key;
-            c.join_next_key = d.join_next_key;
+            for a in Action::ALL {
+                a.save(c, a.saved(&d).to_string());
+            }
         }
         Section::Quiet => {
             c.quiet_enabled = d.quiet_enabled;

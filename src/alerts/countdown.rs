@@ -38,35 +38,33 @@ pub struct Plan {
 pub fn plan(left: f32, nearest: Option<u32>, sound_len: f32, clip_len: &dyn Fn(u32) -> f32) -> Plan {
     let has_sound = sound_len > 0.0;
     let mut sounds = Vec::new();
-    let mut voices: Vec<(f32, u32)> = Vec::new();
     let mut cursor = 0.0;
     if has_sound {
         sounds.push(0.0);
         cursor = sound_len;
     }
     // Voices first (they are fixed), then the sounds go in the gaps.
-    let mut fixed: Vec<(f32, u32)> = Vec::new();
+    let mut voices: Vec<(f32, u32)> = Vec::new();
     let mut end = cursor;
     if let Some(first) = nearest {
         let at = cursor + if has_sound { GAP } else { 0.0 };
-        fixed.push((at, first));
+        voices.push((at, first));
         end = at + clip_len(first);
         for m in voice::MARKS.into_iter().filter(|&m| m < first) {
             let at = left - m as f32;
             if at >= end + 1.0 {
-                fixed.push((at, m));
+                voices.push((at, m));
                 end = at + clip_len(m);
             }
         }
     }
     let started = left.max(end + MIN_SPACE);
-    fixed.push((started, 0));
+    voices.push((started, 0));
     let mut prev_end = cursor;
-    for (at, say) in fixed {
+    for &(at, say) in &voices {
         if has_sound {
             sounds.extend(fill(prev_end, at, sound_len));
         }
-        voices.push((at, say));
         prev_end = at + clip_len(say);
     }
     Plan { sounds, voices, end: prev_end }

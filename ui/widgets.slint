@@ -1,4 +1,4 @@
-import { Theme, Pal, Zoom, Motion, Preview } from "theme.slint";
+import { Theme, Pal, Zoom, Motion } from "theme.slint";
 import { Icon } from "icons.slint";
 import "../assets/fonts/Barlow-Regular.ttf";
 import "../assets/fonts/Barlow-Medium.ttf";
@@ -64,7 +64,6 @@ export struct ShortcutItem {
 export struct CalendarItem {
     id: int,
     name: string,
-    account: string,
     // Two accounts can have the same name (one email for Google and Microsoft): rows go by id.
     account-id: int,
     tone: color,
@@ -143,7 +142,7 @@ export component Para inherits Text {
 export component LinkLogo inherits Rectangle {
     in property <string> kind;
     in property <length> size: 18px * Zoom.factor;
-    in property <color> tone: Theme.text-dim;
+    in property <color> tone: Theme.mute;
     width: root.size;
     height: root.size;
     if root.kind == "Meet" : Image { width: parent.width; height: parent.height; source: @image-url("../assets/logos/meet.svg"); image-fit: contain; }
@@ -202,7 +201,6 @@ export component Press inherits Rectangle {
     property <length> off: (root.inset ? 3px : -4px) * root.k;
     out property <bool> has-hover: ta.has-hover;
     out property <bool> pressed: ta.pressed;
-    out property <bool> focused: fs.has-focus;
     callback clicked();
     callback key(KeyEvent) -> EventResult;
     key(e) => { reject }
@@ -236,17 +234,19 @@ export component KeyCap inherits Rectangle {
     in property <color> fill: Theme.bg;
     in property <color> edge: Theme.off;
     in property <color> tone: Theme.ink;
+    // Yellow, while the modifiers of the shortcut are held.
+    in property <bool> lit: false;
     width: max(18px * root.k, t.preferred-width + 10px * root.k);
     height: 18px * root.k;
     border-radius: 5px * root.k;
     border-width: max(1px, 1px * root.k);
-    border-color: root.edge;
-    background: root.fill;
+    border-color: root.lit ? Theme.yellow : root.edge;
+    background: root.lit ? Theme.yellow : root.fill;
     t := Tx {
         x: (parent.width - self.width) / 2;
         cy: parent.height / 2;
         text: root.text;
-        color: root.tone;
+        color: root.lit ? Theme.on-yellow : root.tone;
         font-size: 11px * root.k;
         font-weight: 600;
     }
@@ -258,7 +258,6 @@ export component Btn inherits Rectangle {
     in property <string> text;
     in property <string> kind: "line";
     in property <string> icon;
-    in property <bool> icon-solid: false;
     // Meeting service ("Meet", "Teams", ...) whose logo comes before the text.
     in property <string> service;
     in property <Pal> pal: Theme.pal;
@@ -276,7 +275,7 @@ export component Btn inherits Rectangle {
     in property <color> tone: root.kind == "line" ? root.pal.ink
         : root.kind == "danger" ? root.pal.danger
         : root.kind == "join" ? root.pal.on-join
-        : root.kind == "yellow" || root.kind == "white" ? #0f1b2d : #ffffff;
+        : root.kind == "yellow" || root.kind == "white" ? Theme.on-yellow : #ffffff;
     in property <color> ring: root.pal.link;
     // Moves the label, to make room for something at one side.
     in property <length> inner-shift: 0px;
@@ -331,7 +330,7 @@ export component Btn inherits Rectangle {
         }
         if root.icon != "" : VerticalLayout {
             alignment: center;
-            Icon { name: root.icon; solid: root.icon-solid; size: root.size * root.k * 1.3; tone: root.tone; }
+            Icon { name: root.icon; size: root.size * root.k * 1.3; tone: root.tone; }
         }
         Label {
             text: root.text;
@@ -359,7 +358,6 @@ export component TextBtn inherits Rectangle {
     in property <string> text;
     in property <color> tone: Theme.link;
     in property <length> size: 13px;
-    in property <float> k: 1;
     in property <bool> enabled: true;
     in property <color> ring: Theme.link;
     in property <string> icon;
@@ -367,31 +365,31 @@ export component TextBtn inherits Rectangle {
     out property <bool> has-hover: press.has-hover;
     width: self.preferred-width;
     height: self.preferred-height;
-    preferred-width: t.preferred-width + (root.icon != "" ? root.size * root.k * 1.1 : 0px);
-    preferred-height: root.size * root.k * 1.5;
+    preferred-width: t.preferred-width + (root.icon != "" ? root.size * 1.1 : 0px);
+    preferred-height: root.size * 1.5;
     opacity: root.enabled ? 1 : 0.4;
     t := Tx {
         x: 0;
         cy: parent.height / 2;
         text: root.text;
         color: root.tone;
-        font-size: root.size * root.k;
+        font-size: root.size;
         font-weight: 600;
     }
     if root.icon != "" : Icon {
-        x: t.preferred-width + 1px * root.k;
+        x: t.preferred-width + 1px;
         y: (parent.height - self.height) / 2;
         name: root.icon;
-        size: root.size * root.k;
+        size: root.size;
         tone: root.tone;
     }
     Rectangle {
         visible: press.has-hover;
-        y: parent.height - 1.5px * root.k;
-        height: 1px * root.k;
+        y: parent.height - 1.5px;
+        height: 1px;
         background: root.tone;
     }
-    press := Press { k: root.k; radius: 2px; ring: root.ring; enabled: root.enabled; clicked => { root.clicked(); } }
+    press := Press { radius: 2px; ring: root.ring; enabled: root.enabled; clicked => { root.clicked(); } }
 }
 
 // A square button with an icon, outlined or flat, with a tip above it.
@@ -399,7 +397,6 @@ export component IconBtn inherits Rectangle {
     in property <string> name;
     in property <string> tip;
     in property <bool> flat: false;
-    in property <bool> hot: false;
     in property <bool> enabled: true;
     in property <bool> live: true;
     in property <length> size: 36px;
@@ -419,7 +416,7 @@ export component IconBtn inherits Rectangle {
     border-width: root.flat ? 0px : max(1px, 1px * root.k);
     border-color: Theme.off;
     opacity: root.enabled ? 1 : 0.3;
-    background: press.pressed ? Theme.line : press.has-hover || root.hot ? root.hover : root.hover.with-alpha(0);
+    background: press.pressed ? Theme.line : press.has-hover ? root.hover : root.hover.with-alpha(0);
     animate background { duration: Motion.quick; }
     Icon { name: root.name; size: root.icon-size * root.k; line: max(1.3px, root.icon-size / 24 * 1.9) * root.k; tone: root.tone; }
     press := Press { k: root.k; radius: 6px * root.k; ring: root.ring; enabled: root.enabled && root.live; clicked => { root.clicked(); } }
@@ -438,7 +435,6 @@ export component Segments inherits Rectangle {
     in property <int> columns: 0;
     // Choices after this one are greyed out and cannot be picked.
     in property <int> max-index: 1000;
-    in property <bool> enabled: true;
     in property <length> size: 14px;
     in property <length> tall: 30px;
     in property <color> fill: Theme.soft;
@@ -455,7 +451,6 @@ export component Segments inherits Rectangle {
     horizontal-stretch: 1;
     border-radius: 8px;
     background: root.fill;
-    opacity: root.enabled ? 1 : 0.45;
     for opt[i] in root.options : Rectangle {
         property <bool> on: root.multi ? root.flags[i] : root.index == i;
         x: 3px + Math.mod(i, root.cols) * (root.cell + 3px);
@@ -479,7 +474,7 @@ export component Segments inherits Rectangle {
         full := Label { visible: false; text: opt; font-size: root.size; font-weight: parent.on ? 600 : 500; }
         p := Press {
             radius: 4px;
-            enabled: root.enabled && i <= root.max-index;
+            enabled: i <= root.max-index;
             clicked => {
                 if (root.multi) {
                     root.toggled(i, !root.flags[i]);
@@ -525,9 +520,9 @@ export component Toggle inherits Rectangle {
 /// the arrow keys.
 export component VolumeSlider inherits Rectangle {
     in-out property <float> value: 70;
-    in property <float> min: 10;
-    in property <float> max: 100;
-    in property <float> step: 5;
+    property <float> min: 10;
+    property <float> max: 100;
+    property <float> step: 5;
     callback released(float);
     preferred-width: 190px;
     horizontal-stretch: 1;
@@ -598,12 +593,9 @@ export component VolumeSlider inherits Rectangle {
 
 export component Divider inherits Rectangle {
     height: 1px;
-    background: Theme.border;
+    background: Theme.line;
 }
 
-// The yellow "Buy me a coffee" button, in the colors of the official badge (same in light and dark).
-// Small line icon for buttons: "snooze", "postpone", "close", "dismiss", "check", "trash", "edit".
-// Pick one of several options laid out in a grid of `columns` columns.
 /// The setting a search result points at: its row glows for a moment.
 export global Highlight {
     in-out property <string> label;
@@ -635,8 +627,6 @@ export component RowGlow inherits Rectangle {
     }
 }
 
-/// A setting whose control is wide: the label sits above it instead of beside it.
-// An icon button of the popover footer (glyph from the Segoe MDL2 Assets icon font).
 // A thin strip along an edge or corner that starts a native resize drag.
 export component ResizeZone inherits TouchArea {
     in property <int> dir;
@@ -681,11 +671,15 @@ export component CalendarLogo inherits Icon {
     tone: #b07a1c;
 }
 
-// Something is in progress: eight dots, one after the other brighter. Redrawn from the clock.
+// Something is in progress: eight dots, one after the other brighter.
 export component Spinner inherits Rectangle {
     in property <length> size: 16px;
-    in property <color> tone: Theme.link;
-    property <int> step: Motion.reduced ? 0 : Math.floor(mod(animation-tick() / 1s, 1) * 8);
+    property <int> step: 0;
+    Timer {
+        interval: 125ms;
+        running: !Motion.reduced;
+        triggered => { root.step = Math.mod(root.step + 1, 8); }
+    }
     width: root.size;
     height: root.size;
     for i in 8 : Rectangle {
@@ -694,7 +688,7 @@ export component Spinner inherits Rectangle {
         width: root.size * 0.17;
         height: self.width;
         border-radius: self.width / 2;
-        background: root.tone;
+        background: Theme.link;
         opacity: 0.2 + 0.11 * Math.mod(i - root.step + 8, 8);
     }
 }
@@ -720,5 +714,3 @@ export component ProviderChip inherits Rectangle {
     background: #ffffff;
     ProviderLogo { kind: root.kind; size: root.size * 0.65; }
 }
-
-// A dropdown button: opens a small menu with one entry per provider (ICS first, then the sign-ins).

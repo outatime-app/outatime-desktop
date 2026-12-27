@@ -1,4 +1,4 @@
-import { Theme, Zoom } from "theme.slint";
+import { Zoom } from "theme.slint";
 import { AlertView } from "alert_view.slint";
 
 export component AlertPopup inherits Window {
@@ -9,8 +9,7 @@ export component AlertPopup inherits Window {
     height: 392px * Zoom.factor;
 
     in property <string> event-title: "Product sync";
-    in property <string> time-range: "2:45 - 4:30 PM  ·  1h 45m";
-    // The same, in the pieces of the popup: "2:45", "PM" (nothing with the 24-hour clock) and
+    // The time, in the pieces of the popup: "2:45", "PM" (nothing with the 24-hour clock) and
     // "until 4:30 PM, 1h 45m".
     in property <string> start-clock: "2:45";
     in property <string> start-suffix: "PM";

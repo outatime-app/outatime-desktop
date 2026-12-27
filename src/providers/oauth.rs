@@ -7,11 +7,14 @@ use std::time::Duration;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
 use rand::RngExt;
+use serde_json::Value;
 use sha2::{Digest, Sha256};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
-use crate::providers::provider::ApiError;
+use crate::providers::provider::{ApiError, Connected, Credential};
+use crate::providers::{http, secrets};
+use crate::model::ProviderKind;
 
 const LOGIN_TIMEOUT: Duration = Duration::from_secs(300);
 
@@ -37,6 +40,18 @@ pub struct Tokens {
     pub expires_in: u64,
     /// Space-separated scopes the user granted; empty when the response does not say.
     pub scope: String,
+}
+
+impl Tokens {
+    /// A token response; None without an access token.
+    fn parse(body: &Value) -> Option<Tokens> {
+        Some(Tokens {
+            access_token: body["access_token"].as_str()?.to_string(),
+            refresh_token: body["refresh_token"].as_str().map(str::to_owned),
+            expires_in: body["expires_in"].as_u64().unwrap_or(3600),
+            scope: http::text(&body["scope"]),
+        })
+    }
 }
 
 // ---- PKCE ----
@@ -210,16 +225,22 @@ pub async fn login(http: &reqwest::Client, cfg: &OAuthConfig, login_hint: Option
         .await
         .map_err(|e| crate::t!("network error: {}", e.without_url()))?;
     let status = resp.status();
-    let body: serde_json::Value = resp.json().await.map_err(|e| crate::t!("bad response: {}", e))?;
+    let body: Value = resp.json().await.map_err(|e| crate::t!("bad response: {}", e))?;
     if !status.is_success() {
         return Err(crate::t!("token exchange failed: {}", body["error_description"].as_str().or(body["error"].as_str()).map_or_else(|| crate::t!("unknown error"), str::to_string)));
     }
-    Ok(Tokens {
-        access_token: body["access_token"].as_str().ok_or("no access token in response")?.to_string(),
-        refresh_token: body["refresh_token"].as_str().map(str::to_owned),
-        expires_in: body["expires_in"].as_u64().unwrap_or(3600),
-        scope: body["scope"].as_str().unwrap_or_default().to_string(),
-    })
+    Tokens::parse(&body).ok_or_else(|| "no access token in response".into())
+}
+
+/// The last steps of a sign-in, the same for every provider: a reconnect must end on the account it
+/// started from (`expect`), and the refresh token is stored. `no_refresh` says what to do without one.
+pub fn finish_sign_in(kind: ProviderKind, identity: String, expect: Option<&str>, tokens: Tokens, no_refresh: String) -> Result<Connected, String> {
+    if let Some(expected) = expect.filter(|e| *e != identity) {
+        return Err(crate::t!("You signed in as {}, but this account is {}.", identity, expected));
+    }
+    let refresh = tokens.refresh_token.ok_or(no_refresh)?;
+    secrets::save(kind, &identity, &refresh).map_err(|e| crate::t!("Cannot store the sign-in securely: {}", e))?;
+    Ok(Connected { identity, label: None, credential: Credential::bearer(tokens.access_token, tokens.expires_in) })
 }
 
 /// Exchange a refresh token for a new access token.
@@ -236,14 +257,9 @@ pub async fn refresh(http: &reqwest::Client, cfg: &OAuthConfig, refresh_token: &
         .await
         .map_err(|e| ApiError::Network(e.without_url().to_string()))?;
     let status = resp.status();
-    let body: serde_json::Value = resp.json().await.map_err(|e| ApiError::Other(crate::t!("bad response: {}", e)))?;
+    let body: Value = resp.json().await.map_err(|e| ApiError::Other(crate::t!("bad response: {}", e)))?;
     if status.is_success() {
-        return Ok(Tokens {
-            access_token: body["access_token"].as_str().ok_or_else(|| ApiError::Other(crate::t!("no access token")))?.to_string(),
-            refresh_token: body["refresh_token"].as_str().map(str::to_owned),
-            expires_in: body["expires_in"].as_u64().unwrap_or(3600),
-            scope: body["scope"].as_str().unwrap_or_default().to_string(),
-        });
+        return Tokens::parse(&body).ok_or_else(|| ApiError::Other(crate::t!("no access token")));
     }
     match body["error"].as_str() {
         Some("invalid_grant" | "interaction_required" | "consent_required") => Err(ApiError::ReauthRequired),

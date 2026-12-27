@@ -121,7 +121,7 @@ fn install(settings: &SettingsWindow, state: &State) {
 }
 
 /// Wires the Updates card, checks shortly after start and then once a day. `just_updated` is set
-/// when the installer started this run after an update: Settings opens on General with a note.
+/// when the installer started this run after an update: Settings opens on Info with a note.
 pub fn attach(settings: &SettingsWindow, popover: &TrayPopover, config: Rc<RefCell<Config>>, just_updated: bool) -> slint::Timer {
     let state = State { pending: Arc::new(Mutex::new(Vec::new())), busy: Arc::new(AtomicBool::new(false)) };
     settings.set_app_version(update::current_version().into());

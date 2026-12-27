@@ -1,7 +1,7 @@
 import "../assets/fonts/RacingSansOne-Regular.ttf";
 import { Theme, Motion } from "theme.slint";
 import { Icon } from "icons.slint";
-import { Tx } from "widgets.slint";
+import { Tx, Label } from "widgets.slint";
 
 // One line of the menu.
 component MenuRow inherits Rectangle {
@@ -51,15 +51,13 @@ component MenuRow inherits Rectangle {
         overflow: elide;
     }
     if root.shortened : Tx { x: 46px; cy: 14px; width: root.text-width; text: root.short; font-size: 14px; font-weight: 600; overflow: elide; }
-    if root.two-lines : Text {
+    if root.two-lines : Label {
         x: 46px;
         y: 0;
         width: root.text-width;
         height: parent.height;
         vertical-alignment: center;
-        font-family: "Barlow";
         text: root.text;
-        color: Theme.ink;
         font-size: 14px;
         font-weight: 600;
         wrap: word-wrap;

@@ -2,7 +2,7 @@
 @font-face { font-family: "Barlow"; src: url("Barlow-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Barlow"; src: url("Barlow-SemiBold.ttf") format("truetype"); font-weight: 600 700; font-display: swap; }
 @font-face { font-family: "Barlow Condensed"; src: url("BarlowCondensed-Bold.ttf") format("truetype"); font-weight: 700; font-display: swap; }
-/* The colors of the app: Theme in ui/widgets.slint. */
+/* The colors of the app: Theme in ui/theme.slint. */
 :root {
   --bg: #ffffff; --band: #f3f5f9; --ink: #0f1b2d; --mute: #566176; --line: #d5dae4;
   --link: #3d4fc4; --blue: #3d4fc4; --orange: #c24e00; --yellow: #ffc233; --button: #0f1b2d; --on-button: #ffffff;

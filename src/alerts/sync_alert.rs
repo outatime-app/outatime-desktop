@@ -13,8 +13,8 @@ use slint::ComponentHandle;
 use crate::config::Config;
 use crate::providers::sync::{Cmd, Service};
 use crate::alerts::toast::Countdown;
-use crate::ui::{SettingsWindow, SyncToast, Theme};
-use crate::{platform, t, ui::tray};
+use crate::ui::{SettingsWindow, SyncToast};
+use crate::{platform, t};
 
 const SHOW_FOR: Duration = Duration::from_secs(30);
 
@@ -100,16 +100,12 @@ impl SyncAlert {
         self.toast.set_heading(heading.into());
         self.toast.set_body(body.into());
         self.toast.set_action(action.into());
-        self.toast.global::<Theme>().set_mode(self.config.borrow().appearance.to_mode());
-        if !self.toast.window().is_visible() {
-            platform::show_toast(self.toast.window(), tray::last_rect());
-        }
-        self.countdown.start(&self.toast, SyncToast::set_progress);
+        let theme = self.config.borrow().appearance.to_mode();
+        self.countdown.show(&self.toast, theme, SyncToast::set_progress);
     }
 
     fn hide(&self) {
-        self.countdown.stop();
-        let _ = self.toast.hide();
+        self.countdown.hide(&self.toast);
     }
 
     /// Sign in again (one account whose sign-in expired), or try the failing ones now.
@@ -129,7 +125,7 @@ impl SyncAlert {
     fn open_settings(&self) {
         if let Some(s) = self.settings.upgrade() {
             s.set_page(0);
-            platform::show_and_focus(s.window());
+            platform::show_settings(&s);
         }
         self.hide();
     }

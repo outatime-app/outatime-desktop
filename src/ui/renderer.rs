@@ -72,13 +72,17 @@ pub fn running_software() -> bool {
     std::env::var(ENV).as_deref() == Ok(SOFTWARE)
 }
 
+fn write_marker(why: &str) {
+    let _ = std::fs::create_dir_all(crate::config::app_dir());
+    if let Err(err) = std::fs::write(marker(), why) {
+        tracing::warn!("cannot save the renderer choice: {err}");
+    }
+}
+
 /// Saves the choice for the next start: the marker file is what `prepare` looks for.
 pub fn set_software(on: bool) {
     if on {
-        let _ = std::fs::create_dir_all(crate::config::app_dir());
-        if let Err(err) = std::fs::write(marker(), "Software renderer chosen in Settings (or OpenGL was not available).\n") {
-            tracing::warn!("cannot save the renderer choice: {err}");
-        }
+        write_marker("Software renderer chosen in Settings (or OpenGL was not available).\n");
     } else if let Err(err) = std::fs::remove_file(marker()) {
         if err.kind() != std::io::ErrorKind::NotFound {
             tracing::warn!("cannot clear the renderer choice: {err}");
@@ -122,10 +126,7 @@ pub fn should_fall_back(error: &str) -> bool {
 
 /// Remembers the choice and starts this program again with the software renderer.
 pub fn relaunch_with_software() {
-    let _ = std::fs::create_dir_all(crate::config::app_dir());
-    if let Err(err) = std::fs::write(marker(), "OpenGL was not available; drawing with the software renderer.\n") {
-        tracing::warn!("cannot save the renderer choice: {err}");
-    }
+    write_marker("OpenGL was not available; drawing with the software renderer.\n");
     let Ok(exe) = std::env::current_exe() else { return };
     match std::process::Command::new(exe).args(std::env::args_os().skip(1)).env(ENV, SOFTWARE).spawn() {
         Ok(_) => tracing::info!("OpenGL is not available: restarted with the software renderer"),

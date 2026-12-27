@@ -48,7 +48,6 @@ export component SearchBox inherits Rectangle {
     callback accepted();
     // Down / Up arrows: step through the results (+1 / -1).
     callback step(int);
-    out property <bool> focused: input.has-focus;
     public function focus-input() { input.focus(); }
     height: 36px;
     border-radius: 8px;
@@ -141,14 +140,11 @@ export component Section inherits Rectangle {
 export component Stack inherits Rectangle {
     in property <string> label;
     in property <string> hint;
-    in property <color> hint-color: Theme.mute;
-    // The name the search looks for, when it is not the label.
-    in property <string> glow: root.label;
     in property <length> below: 16px;
     // From the words to the control.
     in property <length> gap: root.label == "" ? 7px : root.hint != "" ? 6.6px : 7.6px;
     preferred-height: lay.preferred-height;
-    RowGlow { label: root.glow; x: -10px; y: -7px; width: parent.width + 20px; height: parent.height - root.below + 14px; }
+    RowGlow { label: root.label; x: -10px; y: -7px; width: parent.width + 20px; height: parent.height - root.below + 14px; }
     lay := VerticalLayout {
         padding-bottom: root.below;
         alignment: start;
@@ -160,7 +156,7 @@ export component Stack inherits Rectangle {
                 height: self.preferred-height;
                 spacing: 2.6px;
                 if root.label != "" : Label { text: root.label; font-size: 15px; font-weight: 600; wrap: word-wrap; }
-                if root.hint != "" : Para { text: root.hint; color: root.hint-color; }
+                if root.hint != "" : Para { text: root.hint; }
             }
         }
         @children
@@ -173,11 +169,10 @@ export component SwitchRow inherits Rectangle {
     in property <string> hint;
     in-out property <bool> checked;
     in property <bool> enabled: true;
-    in property <string> glow: root.label;
     in property <length> below: 14px;
     callback toggled(bool);
     preferred-height: max(words.preferred-height + (root.hint != "" ? 0.4px : 1.4px), 24px) + root.below;
-    RowGlow { label: root.glow; x: -10px; y: -9px; width: parent.width + 20px; height: parent.height - root.below + 16px; }
+    RowGlow { label: root.label; x: -10px; y: -9px; width: parent.width + 20px; height: parent.height - root.below + 16px; }
     words := VerticalLayout {
         x: 0;
         y: -0.75px;
@@ -218,7 +213,6 @@ export component Field inherits Rectangle {
     in-out property <string> value;
     in property <string> placeholder;
     in property <bool> bad: false;
-    in property <bool> enabled: true;
     in property <color> fill: Theme.soft;
     // A thin outline instead of the filled box, and smaller text.
     in property <bool> small: false;
@@ -235,7 +229,6 @@ export component Field inherits Rectangle {
         width: parent.width - 2 * root.pad;
         height: parent.height;
         text <=> root.value;
-        enabled: root.enabled;
         accepted => { root.accepted(self.text); }
         edited => { root.edited(); }
         color: Theme.ink;

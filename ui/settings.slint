@@ -1,7 +1,7 @@
 import { Theme, Motion, Preview } from "theme.slint";
 import { Icon } from "icons.slint";
 import "../assets/fonts/RacingSansOne-Regular.ttf";
-import { Tx, Label, Para, Press, Btn, TextBtn, IconBtn, Segments, Toggle, Divider, CalendarItem, AccountItem, EventItem, ProviderLogo, Spinner, SearchEntry, Highlight, RowGlow, ShortcutItem } from "widgets.slint";
+import { Tx, Para, Press, Btn, TextBtn, IconBtn, Segments, Toggle, Divider, CalendarItem, AccountItem, EventItem, ProviderLogo, Spinner, SearchEntry, Highlight, RowGlow, ShortcutItem } from "widgets.slint";
 import { TimeFmt, RailItem, SearchBox, Section, Stack, SwitchRow, Notice, Field, TimeBox, ShortcutRow, ColorPicker, VolumeRows } from "settings_parts.slint";
 import { ScreenPreview, DayPreview, SoundPreview, QuietPreview, KeysPreview, LookPreview, InfoPreview, NoteLine, Sample } from "settings_previews.slint";
 
@@ -830,24 +830,22 @@ export component SettingsWindow inherits Window {
         if (top + 48px > view - root.search-scroll) { root.search-scroll = -(top + 48px - view); }
         if (top < -root.search-scroll) { root.search-scroll = -top; }
     }
-    function choose(hit: SearchEntry) {
+    // Open a page and make one of its rows glow.
+    function point-at(label: string, page: int) {
         Highlight.peak = false;
         Highlight.pinned = false;
-        Highlight.label = hit.glow != "" ? hit.glow : hit.label;
+        Highlight.label = label;
         root.hl-tick = 1;
-        root.page = hit.page;
+        root.page = page;
+    }
+    function choose(hit: SearchEntry) {
+        root.point-at(hit.glow != "" ? hit.glow : hit.label, hit.page);
         root.search-text = "";
         root.search-sel = 0;
         root.search-scroll = 0px;
     }
     // After an update: open Info and scroll to the Updates row, as a search result would.
-    public function show-updates() {
-        Highlight.peak = false;
-        Highlight.pinned = false;
-        Highlight.label = @tr("Check for updates");
-        root.hl-tick = 1;
-        root.page = 6;
-    }
+    public function show-updates() { root.point-at(@tr("Check for updates"), 6); }
     // Sequence after a result is clicked, in 100 ms steps: glow in, scroll to the row, glow out.
     in-out property <int> hl-tick: 0;
     Timer {
@@ -981,7 +979,6 @@ export component SettingsWindow inherits Window {
     in property <string> update-status;
     in property <bool> update-available;
     in property <bool> update-busy;
-    in property <string> update-notes;
     in property <int> update-tone;
     in property <string> update-notice;
     in-out property <bool> graphics-software;
@@ -1000,13 +997,14 @@ export component SettingsWindow inherits Window {
     in property <string> preview-sync;
     in property <bool> preview-sync-problem;
     in property <string> preview-quiet;
+    property <int> snooze-minutes: [1, 2, 5, 10][root.snooze-index];
     // Reminder or Final alert, on the Alerts page. Not saved.
     in-out property <bool> preview-final;
     // Minutes since midnight and day of the week (0 Monday), for the line at the current time.
     in property <int> now-minutes;
     in property <int> today-index: -1;
     in property <[string]> week-letters: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
-    // `update-notes` in lines.
+    // The release notes, in lines.
     in property <[NoteLine]> note-lines;
 
     // The three parts: the rail (96 px), the column of settings and the preview. The column and the
@@ -1243,19 +1241,22 @@ export component SettingsWindow inherits Window {
                 }
                 bar := TouchArea {
                     mouse-cursor: pointer;
+                    function follow() {
+                        fl.content-y = -parent.range * min(max((self.mouse-y - parent.grab) / parent.travel, 0), 1);
+                    }
                     pointer-event(e) => {
                         if e.kind == PointerEventKind.down && e.button == PointerEventButton.left {
                             if self.mouse-y >= parent.thumb-y && self.mouse-y <= parent.thumb-y + parent.thumb-h {
                                 parent.grab = self.mouse-y - parent.thumb-y;
                             } else {
                                 parent.grab = parent.thumb-h / 2;
-                                fl.content-y = -parent.range * min(max((self.mouse-y - parent.grab) / parent.travel, 0), 1);
+                                self.follow();
                             }
                         }
                     }
                     moved => {
                         if self.pressed && parent.travel > 0px {
-                            fl.content-y = -parent.range * min(max((self.mouse-y - parent.grab) / parent.travel, 0), 1);
+                            self.follow();
                         }
                     }
                 }
@@ -1298,7 +1299,7 @@ export component SettingsWindow inherits Window {
                 size-index <=> root.size-index;
                 sizes: (root.secret || root.size-index == 3) ? [@tr("Normal"), @tr("Large"), @tr("Huge"), @tr("Random") + " xD"] : [@tr("Normal"), @tr("Large"), @tr("Huge")];
                 final-seconds: [0, 15, 30, 60][root.final-index];
-                snooze-minutes: [1, 2, 5, 10][root.snooze-index];
+                snooze-minutes: root.snooze-minutes;
                 masked: root.privacy-mode;
                 room: root.height - 346px;
                 changed => { root.alerts-changed(); root.saved-shown = true; }
@@ -1337,7 +1338,7 @@ export component SettingsWindow inherits Window {
                 today: root.today-index;
                 room: root.height - 120px;
             }
-            if root.page == 4 : KeysPreview { y: 0; snooze-minutes: [1, 2, 5, 10][root.snooze-index]; }
+            if root.page == 4 : KeysPreview { y: 0; snooze-minutes: root.snooze-minutes; }
             if root.page == 5 : LookPreview { y: 0; theme-changed(i) => { Theme.mode = i; root.theme-changed(i); root.saved-shown = true; } }
             if root.page == 6 : InfoPreview { y: 0; notes: root.note-lines; status: root.update-status; room: root.height - 120px; }
         }
@@ -1354,7 +1355,7 @@ export component SettingsWindow inherits Window {
         y: root.height - (i == 1 && root.sync-state >= 2 ? 112px : 62px);
         border-radius: 21px;
         background: Theme.join;
-        Icon { x: 14px; y: 11px; size: 20px; line: 2.4px; name: note.good ? "check" : "alert"; tone: note.good ? (Theme.dark ? #1e7a4c : #5cc58b) : (Theme.dark ? Theme.final : Theme.yellow); }
+        Icon { x: 14px; y: 11px; size: 20px; line: 2.4px; name: note.good ? "check" : "alert"; tone: note.good ? (Theme.dark ? Theme.day.success : Theme.night.success) : (Theme.dark ? Theme.final : Theme.yellow); }
         note-text := Tx { x: 40px; cy: 21px; width: parent.width - 54px; text: note.text; color: Theme.on-join; font-weight: 600; overflow: elide; }
     }
 

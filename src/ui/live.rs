@@ -138,7 +138,7 @@ pub fn sync_status(accounts: &[crate::model::Account], now: i64) -> (String, boo
 }
 
 /// [start, end) of the local day `offset` days from today, as unix seconds.
-fn day_bounds(offset: usize) -> (i64, i64) {
+pub(crate) fn day_bounds(offset: usize) -> (i64, i64) {
     let today = ZonedDateTime::now().date();
     let at = |d: Date| crate::timeutil::local_day_start(d).unwrap_or_else(|| d.to_zoned_datetime(TimeZone::UTC).map(|z| z.timestamp().as_second()).unwrap_or_default());
     let d = today.checked_add(Span::new().days(offset as i64)).unwrap_or(today);
@@ -397,7 +397,6 @@ pub fn refresh_settings(settings: &SettingsWindow, store: &Mutex<Store>) {
         .map(|c| CalendarItem {
             id: c.id as i32,
             name: c.name.clone().into(),
-            account: c.account_email.clone().into(),
             account_id: c.account_id as i32,
             tone: color_from_hex(c.color()),
             hex: c.color().into(),
@@ -433,7 +432,10 @@ pub fn notifier(settings: slint::Weak<SettingsWindow>, popover: slint::Weak<Tray
         let _ = settings.upgrade_in_event_loop(move |s| match note {
             Note::Changed => {
                 refresh_settings(&s, &store);
-                crate::ui::samples::day(&s, preview.as_ref());
+                // Hidden previews catch up when Settings is shown.
+                if s.window().is_visible() {
+                    crate::ui::samples::day(&s, preview.as_ref());
+                }
             }
             Note::LoginPending(p) => {
                 s.set_login_pending(p);
@@ -459,7 +461,9 @@ pub fn notifier(settings: slint::Weak<SettingsWindow>, popover: slint::Weak<Tray
                 if s.get_sync_id() == id as i32 && s.get_sync_state() == 1 {
                     s.set_sync_state(if ok { 2 } else { 3 });
                 }
-                crate::ui::samples::day(&s, preview.as_ref());
+                if s.window().is_visible() {
+                    crate::ui::samples::day(&s, preview.as_ref());
+                }
             }
         });
         // A hidden popover catches up when it is shown.
@@ -508,30 +512,18 @@ pub fn attach_settings(settings: &SettingsWindow, service: Rc<Service>) {
         let svc = service.clone();
         settings.on_cancel_login(move || svc.send(Cmd::CancelLogin));
     }
-    {
+    // Sends a command about the account of a row.
+    let on_account = |cmd: fn(i64) -> Cmd| {
         let (svc, weak) = (service.clone(), settings.as_weak());
-        settings.on_sync_account(move |i| {
+        move |i| {
             if let Some(id) = weak.upgrade().and_then(|s| id_of_account(&s, i)) {
-                svc.send(Cmd::SyncAccount(id));
+                svc.send(cmd(id));
             }
-        });
-    }
-    {
-        let (svc, weak) = (service.clone(), settings.as_weak());
-        settings.on_reconnect_account(move |i| {
-            if let Some(id) = weak.upgrade().and_then(|s| id_of_account(&s, i)) {
-                svc.send(Cmd::Reconnect(id));
-            }
-        });
-    }
-    {
-        let (svc, weak) = (service.clone(), settings.as_weak());
-        settings.on_remove_account(move |i| {
-            if let Some(id) = weak.upgrade().and_then(|s| id_of_account(&s, i)) {
-                svc.send(Cmd::RemoveAccount(id));
-            }
-        });
-    }
+        }
+    };
+    settings.on_sync_account(on_account(Cmd::SyncAccount));
+    settings.on_reconnect_account(on_account(Cmd::Reconnect));
+    settings.on_remove_account(on_account(Cmd::RemoveAccount));
     {
         let (svc, weak) = (service.clone(), settings.as_weak());
         settings.on_calendar_toggled(move |i, enabled| {

@@ -9,38 +9,12 @@ use slint::{ComponentHandle, Model, ModelRc, Timer, TimerMode, VecModel};
 use crate::alerts::Alerts;
 use crate::config::Config;
 use crate::shortcut::hotkeys;
-use crate::shortcut::{Capture, Combo, Problem, Step};
+use crate::shortcut::{Action, Capture, Combo, Problem, Step};
 use crate::t;
 use crate::ui::{SettingsWindow, ShortcutItem, TrayPopover};
 
 /// How often the keyboard is looked at while a field listens.
 const POLL: Duration = Duration::from_millis(30);
-
-/// Join, Snooze, Close, the popover, Settings and join from anywhere.
-const FIELDS: usize = 6;
-
-fn saved(c: &Config, i: usize) -> &str {
-    match i {
-        0 => &c.alert_join_key,
-        1 => &c.alert_snooze_key,
-        2 => &c.alert_close_key,
-        3 => &c.popover_key,
-        4 => &c.settings_key,
-        _ => &c.join_next_key,
-    }
-}
-
-/// An empty text turns the shortcut off.
-fn set_saved(c: &mut Config, i: usize, text: String) {
-    match i {
-        0 => c.alert_join_key = text,
-        1 => c.alert_snooze_key = text,
-        2 => c.alert_close_key = text,
-        3 => c.popover_key = text,
-        4 => c.settings_key = text,
-        _ => c.join_next_key = text,
-    }
-}
 
 /// Why a combination can't be used, in words.
 fn problem_note(p: Problem) -> String {
@@ -50,23 +24,13 @@ fn problem_note(p: Problem) -> String {
     }
 }
 
-fn action_name(i: usize) -> String {
-    match i {
-        0 => t!("Join the meeting"),
-        1 => t!("Snooze"),
-        2 => t!("Close"),
-        3 => t!("Open Outatime"),
-        4 => t!("Open settings"),
-        _ => t!("Join the next meeting"),
-    }
-}
-
 /// The fields as the saved configuration shows them.
 pub fn items(c: &Config) -> Vec<ShortcutItem> {
-    (0..FIELDS)
-        .map(|i| {
-            let combo = Combo::parse(saved(c, i));
-            let shown = combo.as_ref().map_or_else(|| saved(c, i).to_string(), Combo::shown);
+    Action::ALL
+        .iter()
+        .map(|a| {
+            let combo = Combo::parse(a.saved(c));
+            let shown = combo.as_ref().map_or_else(|| a.saved(c).to_string(), Combo::shown);
             // A saved combination that can't work (an old or hand-edited file) says why.
             let note = match combo.as_ref().map(Combo::check) {
                 Some(Err(p)) => problem_note(p),
@@ -102,8 +66,14 @@ impl Shortcuts {
         }
     }
 
-    fn start(&self, i: usize) {
+    fn start(self: &Rc<Self>, i: usize) {
         self.stop();
+        let weak = Rc::downgrade(self);
+        self.timer.start(TimerMode::Repeated, POLL, move || {
+            if let Some(ui) = weak.upgrade() {
+                ui.tick();
+            }
+        });
         *self.listening.borrow_mut() = Some((i, Capture::default()));
         self.edit(i, |it| {
             it.capturing = true;
@@ -115,6 +85,7 @@ impl Shortcuts {
 
     /// Stop listening, whatever the reason.
     fn stop(&self) {
+        self.timer.stop();
         if let Some((i, _)) = self.listening.borrow_mut().take() {
             self.edit(i, |it| {
                 it.capturing = false;
@@ -146,7 +117,7 @@ impl Shortcuts {
 
     fn reset(&self, i: usize) {
         let default = Config::default();
-        if let Some(combo) = Combo::parse(saved(&default, i)) {
+        if let Some(combo) = Combo::parse(Action::ALL[i].saved(&default)) {
             self.apply(i, &combo);
         }
     }
@@ -155,7 +126,7 @@ impl Shortcuts {
     fn turn_off(&self, i: usize) {
         {
             let mut c = self.config.borrow_mut();
-            set_saved(&mut c, i, String::new());
+            Action::ALL[i].save(&mut c, String::new());
             c.save();
         }
         self.edit(i, |it| {
@@ -172,8 +143,8 @@ impl Shortcuts {
             return Some(problem_note(p));
         }
         let c = self.config.borrow();
-        if let Some(j) = (0..FIELDS).find(|&j| j != i && Combo::parse(saved(&c, j)).as_ref() == Some(combo)) {
-            return Some(t!("Already used for {}", action_name(j)));
+        if let Some(other) = Action::ALL.into_iter().find(|&a| a != Action::ALL[i] && Combo::parse(a.saved(&c)).as_ref() == Some(combo)) {
+            return Some(t!("Already used for {}", other.name()));
         }
         drop(c);
         let free = combo.vk().is_none_or(|vk| self.alerts.hotkey_is_free(combo.flags(), vk));
@@ -182,7 +153,7 @@ impl Shortcuts {
 
     fn apply(&self, i: usize, combo: &Combo) {
         // Putting back the combination it already has is always fine.
-        let same = Combo::parse(saved(&self.config.borrow(), i)).as_ref() == Some(combo);
+        let same = Combo::parse(Action::ALL[i].saved(&self.config.borrow())).as_ref() == Some(combo);
         if let Some(note) = (!same).then(|| self.problem(i, combo)).flatten() {
             self.edit(i, |it| {
                 it.note = note.into();
@@ -192,7 +163,7 @@ impl Shortcuts {
         }
         {
             let mut c = self.config.borrow_mut();
-            set_saved(&mut c, i, combo.saved());
+            Action::ALL[i].save(&mut c, combo.saved());
             c.save();
         }
         self.edit(i, |it| {
@@ -206,8 +177,8 @@ impl Shortcuts {
     /// When the page opens: warn about a saved combination another app has taken since.
     fn check_taken(&self) {
         // The other combinations are held by this app, so they can't be probed.
-        for i in 0..3 {
-            let Some(combo) = Combo::parse(saved(&self.config.borrow(), i)) else { continue };
+        for (i, action) in Action::ALERT.into_iter().enumerate() {
+            let Some(combo) = Combo::parse(action.saved(&self.config.borrow())) else { continue };
             let Some(vk) = combo.vk() else { continue };
             if combo.check().is_ok() && !self.alerts.hotkey_is_free(combo.flags(), vk) {
                 self.edit(i, |it| {
@@ -224,12 +195,6 @@ pub fn attach(s: &SettingsWindow, popover: &TrayPopover, config: Rc<RefCell<Conf
     s.set_shortcuts(ModelRc::from(model.clone()));
     let settings = s.as_weak();
     let ui = Rc::new(Shortcuts { config, alerts, model, listening: RefCell::new(None), timer: Timer::default(), settings: settings.clone() });
-    let weak = Rc::downgrade(&ui);
-    ui.timer.start(TimerMode::Repeated, POLL, move || {
-        if let Some(ui) = weak.upgrade() {
-            ui.tick();
-        }
-    });
     // The popover shortcut works from any window; the alerts' listener watches for it.
     let popover = popover.as_weak();
     ui.alerts.on_popover_shortcut(move || {
@@ -239,7 +204,7 @@ pub fn attach(s: &SettingsWindow, popover: &TrayPopover, config: Rc<RefCell<Conf
     });
     ui.alerts.on_settings_shortcut(move || {
         if let Some(s) = settings.upgrade() {
-            crate::platform::show_and_focus(s.window());
+            crate::platform::show_settings(&s);
         }
     });
     // The window owns these handlers, so they keep the state alive; the timer only watches it.

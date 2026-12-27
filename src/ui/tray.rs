@@ -175,12 +175,17 @@ macro_rules! tray_art {
 }
 tray_art!("base-normal", "base-soon", "base-urgent", "now", "joined", "quiet", "muted", "privacy-normal", "privacy-urgent", "idle", "idle-on-blue");
 
+/// The RGBA pixels of an embedded PNG.
+fn pixels(png: &[u8]) -> Vec<u8> {
+    image::load_from_memory(png).expect("embedded art is a valid PNG").to_rgba8().into_raw()
+}
+
 /// RGBA pixels and side of the drawing of `state` that suits a tray of `n` pixels (the next size
 /// up when there is no exact one, 32 at most; Windows scales the rest).
 fn art(state: &str, n: usize) -> (Vec<u8>, usize) {
     let size = SIZES.iter().copied().find(|&s| s >= n).unwrap_or(32);
     let bytes = art_bytes(state, size).expect("every tray state has a drawing at every size");
-    (image::load_from_memory(bytes).expect("embedded tray art is a valid PNG").to_rgba8().into_raw(), size)
+    (pixels(bytes), size)
 }
 
 /// Quiet hours: the grey icon with a moon.
@@ -220,7 +225,7 @@ pub fn taskbar_icon(scale: f32) -> (Vec<u8>, usize) {
         (128, include_bytes!("../../assets/icon/icon-128.png")),
     ];
     let (size, bytes) = DRAWN.into_iter().find(|&(s, _)| s as f32 >= 24.0 * scale).unwrap_or(DRAWN[5]);
-    (image::load_from_memory(bytes).expect("embedded icon is a valid PNG").to_rgba8().into_raw(), size)
+    (pixels(bytes), size)
 }
 
 /// The strokes of a character, like on a calculator: a top, b/c right, d bottom, e/f left, g middle.
@@ -374,9 +379,9 @@ pub struct Status {
 
 pub fn status(store: &Mutex<Store>, cfg: &Config, alerts: &Alerts, now: i64) -> Status {
     let accounts = store.lock().ok().and_then(|s| s.accounts().ok()).unwrap_or_default();
-    let quiet = crate::alerts::params(cfg).quiet.is_muted(jiff::ZonedDateTime::now().datetime());
+    let quiet = crate::alerts::quiet::Quiet::from_config(cfg).is_muted(jiff::ZonedDateTime::now().datetime());
     Status {
-        next: if cfg.tray_countdown { next_event(store, now, cfg.privacy_mode, cfg) } else { None },
+        next: if cfg.tray_countdown { next_event(store, now, cfg) } else { None },
         counting: cfg.tray_countdown,
         muted: alerts.muted_until() > now,
         quiet_until: quiet.then(|| cfg.quiet_to.to_string()),
@@ -399,13 +404,13 @@ fn tip(n: &NextEvent, now: i64) -> String {
 /// a start, unless the user already closed, dismissed or joined it. A meeting the user joined
 /// shows as in progress until it ends, but a countdown that is close (10 minutes or less) comes
 /// first.
-pub fn next_event(store: &Mutex<Store>, now: i64, privacy: bool, cfg: &Config) -> Option<NextEvent> {
+pub fn next_event(store: &Mutex<Store>, now: i64, cfg: &Config) -> Option<NextEvent> {
     use crate::alerts::handled::{self, Outcome};
     let events = store.lock().ok()?.events_between(now - JOINED_LOOKBACK_SECS, now + LOOKAHEAD_SECS).ok()?;
     // Same filters as the alerts: no countdown for an event that will never alert.
     let params = crate::alerts::params(cfg);
     let usable: Vec<_> = events.into_iter().filter(|e| !e.event.all_day && e.event.end > now && !crate::alerts::scheduler::is_filtered(&e.event, &params)).collect();
-    let title_of = |e: &crate::model::StoredEvent| if privacy { t!("Next event") } else { e.event.title.clone() };
+    let title_of = |e: &crate::model::StoredEvent| if cfg.privacy_mode { t!("Next event") } else { e.event.title.clone() };
     let upcoming = usable.iter().find(|e| {
         e.event.start >= now - CATCHUP_SECS && (e.event.start > now || handled::outcome(e).is_none())
     });
@@ -551,7 +556,7 @@ pub fn connect(popover: &TrayPopover, settings: &SettingsWindow, alerts: Rc<Aler
                 }
                 ID_SETTINGS => {
                     if let Some(s) = settings_weak.upgrade() {
-                        platform::show_and_focus(s.window());
+                        platform::show_settings(&s);
                     }
                 }
                 ID_MUTE => {
@@ -592,7 +597,7 @@ mod tests {
             let a = s.events_between(now - 3600, now + 7200).unwrap().into_iter().find(|e| e.event.title == "A").unwrap();
             handled::record(&a, d);
         }
-        next_event(&Mutex::new(s), now, false, &Config::default()).map(|n| (n.countdown.clone(), tip(&n, now)))
+        next_event(&Mutex::new(s), now, &Config::default()).map(|n| (n.countdown.clone(), tip(&n, now)))
     }
 
     #[test]

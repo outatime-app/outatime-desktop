@@ -158,7 +158,6 @@ fn popup_tags(p: &crate::ui::AlertPopup, tag: &str) {
         p.set_duration_secs(1);
     }
     if tag.contains("clock24") || !crate::i18n::uses_12h() {
-        p.set_time_range("14:45 – 16:30 · 1h 45m".into());
         p.set_start_clock("14:45".into());
         p.set_start_suffix("".into());
         p.set_until_text(format!("{}, 1h 45m", crate::t!("until {}", "16:30")).into());
@@ -307,10 +306,7 @@ pub fn run(cli: &Cli) {
         }
     }
     if let Some(setting) = &cli.lang {
-        settings.set_language_options(slint::ModelRc::new(slint::VecModel::from(
-            crate::i18n::options().into_iter().map(Into::into).collect::<Vec<slint::SharedString>>(),
-        )));
-        settings.set_language_index(crate::i18n::index_of(setting));
+        crate::ui::prefs::show_languages(&settings, setting);
     }
     settings.set_app_version(env!("CARGO_PKG_VERSION").into());
     if cli.tag.contains("uptodate") {

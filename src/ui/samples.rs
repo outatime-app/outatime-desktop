@@ -69,9 +69,8 @@ pub fn tray_icons(s: &SettingsWindow) {
     s.global::<Sample>().set_tray(ModelRc::new(VecModel::from(icons)));
 }
 
-/// The release notes, as text and in lines for "What's new".
+/// The release notes, in lines for "What's new".
 pub fn set_notes(s: &SettingsWindow, text: &str) {
-    s.set_update_notes(text.into());
     let lines: Vec<NoteLine> = note_lines(text).into_iter().map(|(text, kind)| NoteLine { text: text.into(), kind }).collect();
     s.set_note_lines(ModelRc::new(VecModel::from(lines)));
 }

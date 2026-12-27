@@ -16,6 +16,8 @@ export struct Pal {
     mute: color,
     // borders and dividers
     line: color,
+    // around a popup, popover or toast
+    frame: color,
     // fields, unselected segments
     soft: color,
     // switch off, scrollbar, outlines
@@ -49,8 +51,8 @@ export global Theme {
     in-out property <int> mode: 0;
     out property <bool> dark: root.mode == 2 || (root.mode == 0 && Palette.color-scheme == ColorScheme.dark);
 
-    out property <Pal> day: { dark: false, bg: #f3f5f9, card: #ffffff, column: #ffffff, ink: #0f1b2d, mute: #566275, line: #d9dee6, soft: #e9ecf5, off: #b9c1cf, blue: #3d4fc4, link: #3d4fc4, yellow: #ffc233, final: #c24e00, live: #b34700, danger: #b42318, danger-fill: #b42318, success: #1e7a4c, join: #0f1b2d, on-join: #ffffff, rail: #3d4fc4 };
-    out property <Pal> night: { dark: true, bg: #131a29, card: #1b2437, column: #0c111d, ink: #eef1f7, mute: #9aa5b8, line: #2e384c, soft: #232e46, off: #46526b, blue: #3d4fc4, link: #aeb8ff, yellow: #ffc233, final: #c24e00, live: #ff9a52, danger: #ff8a7e, danger-fill: #c6352b, success: #5cc58b, join: #eef1f7, on-join: #0f1b2d, rail: #0c111d };
+    out property <Pal> day: { dark: false, bg: #f3f5f9, card: #ffffff, column: #ffffff, ink: #0f1b2d, mute: #566275, line: #d9dee6, frame: #c9d0dc, soft: #e9ecf5, off: #b9c1cf, blue: #3d4fc4, link: #3d4fc4, yellow: #ffc233, final: #c24e00, live: #b34700, danger: #b42318, danger-fill: #b42318, success: #1e7a4c, join: #0f1b2d, on-join: #ffffff, rail: #3d4fc4 };
+    out property <Pal> night: { dark: true, bg: #131a29, card: #1b2437, column: #0c111d, ink: #eef1f7, mute: #9aa5b8, line: #2e384c, frame: #2e384c, soft: #232e46, off: #46526b, blue: #3d4fc4, link: #aeb8ff, yellow: #ffc233, final: #c24e00, live: #ff9a52, danger: #ff8a7e, danger-fill: #c6352b, success: #5cc58b, join: #eef1f7, on-join: #0f1b2d, rail: #0c111d };
     out property <Pal> pal: root.dark ? root.night : root.day;
 
     out property <color> bg: root.pal.bg;
@@ -59,6 +61,7 @@ export global Theme {
     out property <color> ink: root.pal.ink;
     out property <color> mute: root.pal.mute;
     out property <color> line: root.pal.line;
+    out property <color> frame: root.pal.frame;
     out property <color> soft: root.pal.soft;
     out property <color> off: root.pal.off;
     out property <color> blue: root.pal.blue;
@@ -75,26 +78,8 @@ export global Theme {
 
     // text on yellow
     out property <color> on-yellow: #0f1b2d;
-
-    // The same colors under the names used before.
-    out property <color> surface: root.pal.soft;
-    out property <color> surface-2: root.pal.line;
-    out property <color> border: root.pal.line;
-    out property <color> border-strong: root.pal.off;
-    out property <color> text: root.pal.ink;
-    out property <color> text-dim: root.pal.mute;
-    out property <color> text-muted: root.pal.mute;
-    out property <color> primary: root.pal.blue;
-    out property <color> on-primary: #ffffff;
-    out property <color> accent: root.pal.final;
-    out property <color> accent-text: root.pal.live;
-    out property <color> on-accent: #ffffff;
-    out property <color> selected: root.pal.soft;
 }
 
-/// Scale of the alert popup (Settings: Normal / Large / Huge / Random). Every length in the popup
-/// and in the widgets it uses is multiplied by it, so text stays sharp (unlike a render transform).
-/// Each window has its own copy; everything else leaves it at 1.
 /// Animation lengths. "Reduce animations" (Settings) sets `reduced`, which turns every transition into
 /// an instant change; each window has its own copy of this.
 export global Motion {
@@ -104,6 +89,9 @@ export global Motion {
     out property <duration> glow: reduced ? 0ms : 1s;
 }
 
+/// Scale of the alert popup (Settings: Normal / Large / Huge / Random). Every length in the popup
+/// and in the widgets it uses is multiplied by it, so text stays sharp (unlike a render transform).
+/// Each window has its own copy; everything else leaves it at 1.
 export global Zoom {
     in-out property <float> factor: 1.0;
 }

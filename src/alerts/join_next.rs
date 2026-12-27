@@ -7,8 +7,7 @@ use slint::ComponentHandle;
 use super::scheduler::{self, Params};
 use super::toast::Countdown;
 use crate::model::{StoredEvent, EVENT_CANCELLED};
-use crate::ui::{JoinToast, Theme};
-use crate::{platform, ui::tray};
+use crate::ui::JoinToast;
 
 /// A meeting this close to its start counts as joined when opened.
 const SOON_SECS: i64 = 10 * 60;
@@ -55,11 +54,7 @@ impl Note {
     }
 
     pub fn show(&self, theme_mode: i32) {
-        self.toast.global::<Theme>().set_mode(theme_mode);
-        if !self.toast.window().is_visible() {
-            platform::show_toast(self.toast.window(), tray::last_rect());
-        }
-        self.countdown.start(&self.toast, JoinToast::set_progress);
+        self.countdown.show(&self.toast, theme_mode, JoinToast::set_progress);
     }
 }
 
