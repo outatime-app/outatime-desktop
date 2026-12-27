@@ -40,7 +40,7 @@ Demo names, dates and times on the boards are examples. Do not hard-code them.
   software renderer (the ticks stay vertical), which the app uses when OpenGL is missing or "Low-memory graphics" is on. A `Path` with
   `MoveTo`/`LineTo` computed from `sin` and `cos` looks the same in both renderers. The same goes for any other
   rotated shape.
-- The new tray PNGs pass the 12 current tray tests, including "text stays on the flat colour" and "every countdown text fits".
+- The new tray PNGs pass the 12 current tray tests with the current `draw_text`. The new characters are not in Rust yet.
 - Labels in all five languages fit in the four popup buttons with the rule of section 5.2.
 - `check-interface.sh` and `compare.py` run on the current app.
 
@@ -243,8 +243,13 @@ The global "Sync now" shown in earlier sketches is not part of the design.
 - Mark: blue rounded square, dial with the first quarter gone, white double chevron. 24 ticks from 96 px, 12 below. The logo never loses a part at small sizes: at 16, 20 and 24 px the 12 ticks and both chevrons are drawn on whole pixels (`screens/r5-brand/02-logo-small-sizes.png`), so use the ready PNG of that size and never scale a bigger one down. On blue, the square is `#0F1B2D`.
 - The user has confirmed this logo.
 - `assets/icon/`: replace the ICO and PNG files with the ones in `design/redesign/assets/icon`, keeping the current file names. Replace any other embedded copy of the logo.
-- `assets/tray/`: copy the 40 files. States: normal blue, soon yellow, urgent orange, now "!", joined check, quiet moon, muted pause, privacy crossed eye (two), idle: the logo on whole pixels.
-- `draw_text` in `src/ui/tray.rs`: cream `#FBFAF7` as today, but **`#0F1B2D` on the yellow icon**. Update the test that looks for the cream colour, without making it weaker for the other two.
+- `assets/tray/`: copy the 40 PNG files. States: normal blue, soon yellow, urgent orange, now "!", joined check, quiet moon, muted pause, privacy crossed eye (two), idle: the logo on whole pixels.
+- Countdown text: replace the 3 × 5 characters of `draw_text` in `src/ui/tray.rs` with the large ones of `glyph`, `TRAY_FONT` and `trayText` in `tool/b-brand.mjs`. They fill the icon and have strokes of at least 2 px, except three characters at 16 px.
+  - Minutes are a bare number ("45"), hours and days keep the letter ("2h", "3d"), under a minute is "<1". Drop the "m" only while drawing: `countdown()` and its tests do not change.
+  - The text box becomes the whole icon, centred. The row of ticks at the top is gone from every state.
+  - Colour: cream `#FBFAF7` as today, but **`#0F1B2D` on the yellow icon**. Update the test that looks for the cream colour, without making it weaker for the other two.
+  - `design/redesign/assets/tray/countdown.txt` has the exact pixels of all 90 texts at the four sizes. Copy it next to the test data and add a test that compares every one of them.
+  - The hover card always gives the unit in words, so nobody has to guess what the number means.
 - Tray menu and hover card: section 9.1.
 - Title bar: `frame_theme::colors` in `src/platform/mod.rs`: `#3D4FC4` with white text and border in light, `#0C111D`, `#EEF1F7`, `#2E384C` in dark. The function `rgb` already converts to COLORREF.
 - `src/providers/auth_page.html`: new colours and logo, all its states, light and dark, no external requests.
@@ -304,7 +309,7 @@ New texts need all five languages: English in the source, `lang/{it,es,fr,de}`. 
 - Sound: "What you will hear", "Before a meeting", "Gets louder if you ignore it.", "After 30 s, {}", "Chirp, then the voice" as one text with a placeholder for the sound.
 - Quiet hours: "Your quiet week", "Blue means no alerts", "Alerts are always on".
 - Shortcuts: "On the alert".
-- General: "Look", "Theme, as you will see it", "In the tray", "Blue when there is time, yellow in the last 10 minutes, orange in the last 2." Check these numbers against `countdown()` in `tray.rs` and correct the text if they differ.
+- General: "Look", "Theme, as you will see it", "In the tray", "A number alone is minutes. Blue when there is time, yellow in the last 10 minutes, orange in the last 2." Check these numbers against `countdown()` in `tray.rs` and correct the text if they differ.
 - Info: "Your data stays here" and its cards. Each sentence must be true according to `PRIVACY.md`.
 
 Check each text on the boards against the source before calling it new; the texts in the app win over small differences on the boards.

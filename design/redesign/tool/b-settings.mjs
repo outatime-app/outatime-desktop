@@ -208,7 +208,7 @@ function general(s, o = {}) {
   if (o.restart) { b.r(X, s.y, s.cw, 54, P.yel, { rad: 8 }); b.para('Restart OUTATIME to apply the change.', X + 14, s.y + 19, 13.5, '#0F1B2D', 190, { w: 600, lh: 17 }); b.r(X + s.cw - 122, s.y + 10, 110, 34, '#0F1B2D', { rad: 8 }); b.t('Restart now', X + s.cw - 67, s.y + 27, 14, '#FFFFFF', { w: 600, al: 'c' }); s.y += 70; }
   s.head('Look', 'Theme, as you will see it'); [false, true].forEach((dk, i) => { const Q = pal(dk), w = (s.vw - 12) / 2, x = s.vx + i * (w + 12), on = dk === s.d; b.embed(popup(dk, { keys: false }), x, 96, w / 470); if (on) b.r(x - 4, 92, w + 8, 392 * w / 470 + 8, null, { rad: 9, s: P.link, sw: 2.5 }); b.t(dk ? 'Dark' : 'Light', x + w / 2, 96 + 392 * w / 470 + 24, 14, P.ink, { w: 600, al: 'c' }); });
   b.t('In the tray', s.vx, 296, 18, P.ink, { w: 700 }); b.r(s.vx, 314, s.vw, 64, P.d ? '#070A12' : '#1F2A40', { rad: 10 }); [['base-normal', '2h'], ['base-normal', '45m'], ['base-soon', '9m'], ['base-urgent', '<1m'], ['now']].forEach(([st, t], i) => trayIcon(b, st, 32, s.vx + 20 + i * 62, 330, 1, t));
-  b.para('Blue when there is time, yellow in the last 10 minutes, orange in the last 2.', s.vx, 400, 13, P.mute, s.vw, { lh: 18 });
+  b.para('A number alone is minutes. Blue when there is time, yellow in the last 10 minutes, orange in the last 2.', s.vx, 400, 13, P.mute, s.vw, { lh: 18 });
 }
 const ge = [['60 General', 930, (s) => general(s)], ['61 General, restart needed', 1000, (s) => general(s, { restart: true })]];
 // ---------- Info ----------
