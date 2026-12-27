@@ -1,32 +1,95 @@
 import { Palette } from "std-widgets.slint";
 
-// Design tokens ("Paper"). mode: 0 = follow system, 1 = light, 2 = dark.
+/// The colors of one appearance. Drawings that must show a given one (the two alerts side by side in
+/// Settings) take a `Pal`; everything else reads `Theme`.
+export struct Pal {
+    dark: bool,
+    // behind the previews
+    bg: color,
+    // popup, popover and toast body
+    card: color,
+    // the column of Settings
+    column: color,
+    // text
+    ink: color,
+    // secondary text
+    mute: color,
+    // borders and dividers
+    line: color,
+    // fields, unselected segments
+    soft: color,
+    // switch off, scrollbar, outlines
+    off: color,
+    // brand, headers, selected, main button
+    blue: color,
+    // text links, focus ring
+    link: color,
+    // lit ticks and time bars; its text is always #0F1B2D
+    yellow: color,
+    // final alert and started
+    final: color,
+    // orange text on a card
+    live: color,
+    // text of Dismiss, Remove and errors
+    danger: color,
+    // fill of a confirmation
+    danger-fill: color,
+    // connected, synced, up to date
+    success: color,
+    // the Join button of the popup
+    join: color,
+    // its text
+    on-join: color,
+    // the rail of Settings
+    rail: color,
+}
+
+// Design tokens. mode: 0 = follow system, 1 = light, 2 = dark.
 export global Theme {
     in-out property <int> mode: 0;
     out property <bool> dark: root.mode == 2 || (root.mode == 0 && Palette.color-scheme == ColorScheme.dark);
 
-    // surfaces
-    out property <color> bg: dark ? #1a1917 : #fbfaf7;
-    out property <color> surface: dark ? #22211e : #f4f2ec;
-    out property <color> surface-2: dark ? #2a2925 : #ebe8df;
-    out property <color> border: dark ? #34322d : #e4e1d8;
-    out property <color> border-strong: dark ? #4a473f : #cfcabd;
+    out property <Pal> day: { dark: false, bg: #f3f5f9, card: #ffffff, column: #ffffff, ink: #0f1b2d, mute: #566275, line: #d9dee6, soft: #e9ecf5, off: #b9c1cf, blue: #3d4fc4, link: #3d4fc4, yellow: #ffc233, final: #c24e00, live: #b34700, danger: #b42318, danger-fill: #b42318, success: #1e7a4c, join: #0f1b2d, on-join: #ffffff, rail: #3d4fc4 };
+    out property <Pal> night: { dark: true, bg: #131a29, card: #1b2437, column: #0c111d, ink: #eef1f7, mute: #9aa5b8, line: #2e384c, soft: #232e46, off: #46526b, blue: #3d4fc4, link: #aeb8ff, yellow: #ffc233, final: #c24e00, live: #ff9a52, danger: #ff8a7e, danger-fill: #c6352b, success: #5cc58b, join: #eef1f7, on-join: #0f1b2d, rail: #0c111d };
+    out property <Pal> pal: root.dark ? root.night : root.day;
 
-    // text
-    out property <color> text: dark ? #efece4 : #1d1c19;
-    out property <color> text-dim: dark ? #bdb8ab : #4a473f;
-    out property <color> text-muted: dark ? #a09b8b : #6b675c;
+    out property <color> bg: root.pal.bg;
+    out property <color> card: root.pal.card;
+    out property <color> column: root.pal.column;
+    out property <color> ink: root.pal.ink;
+    out property <color> mute: root.pal.mute;
+    out property <color> line: root.pal.line;
+    out property <color> soft: root.pal.soft;
+    out property <color> off: root.pal.off;
+    out property <color> blue: root.pal.blue;
+    out property <color> link: root.pal.link;
+    out property <color> yellow: root.pal.yellow;
+    out property <color> final: root.pal.final;
+    out property <color> live: root.pal.live;
+    out property <color> danger: root.pal.danger;
+    out property <color> danger-fill: root.pal.danger-fill;
+    out property <color> success: root.pal.success;
+    out property <color> join: root.pal.join;
+    out property <color> on-join: root.pal.on-join;
+    out property <color> rail: root.pal.rail;
 
-    // primary action (ink) and the single accent, used only for urgency
-    out property <color> primary: dark ? #efece4 : #1d1c19;
-    out property <color> on-primary: dark ? #1a1917 : #fbfaf7;
-    out property <color> accent: dark ? #ff8a3c : #d95f06;
-    // The accent as text: darker in light mode so small text keeps 4.5:1 against the surfaces.
-    out property <color> accent-text: dark ? #ff8a3c : #b34b00;
+    // text on yellow
+    out property <color> on-yellow: #0f1b2d;
+
+    // The same colors under the names used before.
+    out property <color> surface: root.pal.soft;
+    out property <color> surface-2: root.pal.line;
+    out property <color> border: root.pal.line;
+    out property <color> border-strong: root.pal.off;
+    out property <color> text: root.pal.ink;
+    out property <color> text-dim: root.pal.mute;
+    out property <color> text-muted: root.pal.mute;
+    out property <color> primary: root.pal.blue;
+    out property <color> on-primary: #ffffff;
+    out property <color> accent: root.pal.final;
+    out property <color> accent-text: root.pal.live;
     out property <color> on-accent: #ffffff;
-    out property <color> selected: text.with-alpha(0.08);
-    out property <color> success: dark ? #6fb383 : #3f7d4e;
-    out property <color> danger: dark ? #ef6b61 : #c62f25;
+    out property <color> selected: root.pal.soft;
 }
 
 /// Scale of the alert popup (Settings: Normal / Large / Huge / Random). Every length in the popup
@@ -43,4 +106,10 @@ export global Motion {
 
 export global Zoom {
     in-out property <float> factor: 1.0;
+}
+
+/// Preview mode only (`--view`): opens, a moment after the window, something that needs a click:
+/// "add", "color", "clock", "remove" or "saved".
+export global Preview {
+    in-out property <string> show;
 }

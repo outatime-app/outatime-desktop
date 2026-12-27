@@ -73,6 +73,17 @@ pub fn fmt_time(ts: i64) -> String {
     if crate::i18n::uses_12h() { t.strftime("%-I:%M %p").to_string() } else { t.strftime("%H:%M").to_string() }
 }
 
+/// The clock of [`fmt_time`] and what follows it, which the interface draws smaller: ("2:45", "PM"),
+/// or ("14:45", "") with the 24-hour clock.
+pub fn split_time(time: &str) -> (&str, &str) {
+    time.split_once(' ').unwrap_or((time, ""))
+}
+
+/// "until 4:30 PM, 1h 45m"
+pub fn until_text(start: i64, end: i64) -> String {
+    format!("{}, {}", t!("until {}", fmt_time(end)), fmt_span(end - start))
+}
+
 /// "45m", "2h", "1h 45m"
 pub fn fmt_span(secs: i64) -> String {
     let m = secs.max(0) / 60;
@@ -248,13 +259,17 @@ fn to_item(e: &StoredEvent, now: i64, today: bool) -> (EventItem, Urls) {
     let ev = &e.event;
     let guests: Vec<&crate::model::Attendee> = ev.attendees.iter().filter(|a| !a.resource).collect();
     let organizer = if ev.organizer_self { t!("You") } else { ev.organizer_email.clone() };
+    let start = if ev.all_day { t!("All day") } else { fmt_time(ev.start) };
+    let (clock, suffix) = if ev.all_day { (start.as_str(), "") } else { split_time(&start) };
     let item = EventItem {
+        clock: clock.into(),
+        suffix: suffix.into(),
         location: ev.location.clone().into(),
         description: plain_text(&ev.description).into(),
         organizer: organizer.into(),
         attendees: ModelRc::new(VecModel::from(guests.iter().take(MAX_GUESTS).map(|a| guest_item(a)).collect::<Vec<_>>())),
         more_attendees: guests.len().saturating_sub(MAX_GUESTS) as i32,
-        start: if ev.all_day { t!("All day").into() } else { fmt_time(ev.start).into() },
+        start: start.as_str().into(),
         end: if ev.all_day { "".into() } else { fmt_time(ev.end).into() },
         duration: if ev.all_day { "".into() } else { fmt_span(ev.end - ev.start).into() },
         title: ev.title.clone().into(),
@@ -414,9 +429,12 @@ pub fn notifier(settings: slint::Weak<SettingsWindow>, popover: slint::Weak<Tray
             let _ = slint::invoke_from_event_loop(move || crate::alerts::sync_alert::report(crate::alerts::sync_alert::Failing { id, title, reason, reauth }));
             return;
         }
-        let (store, source) = (store.clone(), source.clone());
+        let (store, source, preview) = (store.clone(), source.clone(), source.clone());
         let _ = settings.upgrade_in_event_loop(move |s| match note {
-            Note::Changed => refresh_settings(&s, &store),
+            Note::Changed => {
+                refresh_settings(&s, &store);
+                crate::ui::samples::day(&s, preview.as_ref());
+            }
             Note::LoginPending(p) => {
                 s.set_login_pending(p);
                 if p {
@@ -441,6 +459,7 @@ pub fn notifier(settings: slint::Weak<SettingsWindow>, popover: slint::Weak<Tray
                 if s.get_sync_id() == id as i32 && s.get_sync_state() == 1 {
                     s.set_sync_state(if ok { 2 } else { 3 });
                 }
+                crate::ui::samples::day(&s, preview.as_ref());
             }
         });
         // A hidden popover catches up when it is shown.

@@ -24,6 +24,9 @@ UninstallDisplayName=Outatime
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+; Drawn by tools\make-installer-images.py, at 100, 150 and 200 %.
+WizardImageFile=wizard-side-100.bmp,wizard-side-150.bmp,wizard-side-200.bmp
+WizardSmallImageFile=wizard-corner-100.bmp,wizard-corner-150.bmp,wizard-corner-200.bmp
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 ; Closes a running Outatime before replacing it, and starts it again after a silent update.

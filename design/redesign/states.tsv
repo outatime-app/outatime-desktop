@@ -11,12 +11,12 @@ r1-popup/09-postpone-menu-open	--view popup --secs 116 --tag menu
 r1-popup/10-dismiss-asks-to-confirm	--view popup --secs 116 --tag confirm	
 r1-popup/11-more-alerts-waiting	--view popup --secs 116 --tag waiting	
 r1-popup/12-privacy-details-hidden	--view popup --secs 116 --tag priv	
-r1-popup/13-privacy-details-shown	--view popup --secs 116 --tag priv-shown	
+r1-popup/13-privacy-details-shown	--view popup --secs 116 --tag priv-shown-waiting	
 r1-popup/14-privacy-final-alert-hidden	--view popup --secs 24 --tag priv-final	
 r1-popup/15-long-names-24-hour-clock	--view popup --secs 116 --tag longname-clock24	clock24
 r1-popup/16-different-modifier-per-shortcut	--view popup --secs 116 --tag listed	
 r1-popup/17-no-shortcuts-set	--view popup --secs 116 --tag nokeys	nokeys
-r1-popup/18-french	--view popup --secs 116 --lang fr --tag fr	
+r1-popup/18-french	--view popup --secs 116 --lang fr --tag fr-confirm	
 r1-popup/19-german	--view popup --secs 116 --lang de --tag de	
 r1-popup/20-italian-started	--view popup --secs -180 --lang it --tag it-late	
 r1-popup/21-italian-reminder	--view popup --secs 116 --lang it --tag it	
@@ -58,9 +58,9 @@ r4-settings/12-calendars-sync-feedback	--view settings --page 0 --tag syncing
 r4-settings/13-calendars-remove-an-account	--view settings --page 0 --tag open-removing	removing
 r4-settings/20-alerts-whole-page	--view settings --page 1 --tag xtall	
 r4-settings/21-alerts-window-size	--view settings --page 1 --tag a	
-r4-settings/22-alerts-final-alert-preview	--view settings --page 1 --tag finaltab	finaltab
+r4-settings/22-alerts-final-alert-preview	--view settings --page 1 --tag finaltab-spot4	finaltab
 r4-settings/23-alerts-final-alert-off	--view settings --page 1 --tag finaltab-finaloff	finaltab, finaloff
-r4-settings/24-alerts-chosen-screen-and-privacy	--view settings --page 1 --tag choose-tall	
+r4-settings/24-alerts-chosen-screen-and-privacy	--view settings --page 1 --tag choose-priv-spot2-xtall	
 r4-settings/30-sound-whole-page	--view settings --page 2 --tag voice-xtall	voice
 r4-settings/31-sound-window-size	--view settings --page 2 --tag voice	voice
 r4-settings/32-sound-silent	--view settings --page 2 --tag silent-tall	silent
@@ -82,11 +82,11 @@ r4-settings/73-info-update-available	--view settings --page 6 --tag update
 r4-settings/74-info-downloading	--view settings --page 6 --tag update-loading	loading
 r4-settings/75-info-just-updated	--view settings --page 6 --tag justnow	justnow
 r4-settings/76-info-check-failed	--view settings --page 6 --tag checkbad	checkbad
-r4-settings/80-search-results	--view settings --page 1 --tag find_sound	
+r4-settings/80-search-results	--view settings --page 1 --tag find_snooze	
 r4-settings/81-search-no-match	--view settings --page 1 --tag find_zzz	
 r4-settings/82-search-the-setting-glows	--view settings --page 1 --tag "glow_Snooze for"	
 r4-settings/83-saved	--view settings --page 1 --tag savedpill	savedpill
 r4-settings/84-smallest-window	--view settings --page 1 --tag smallest	smallest
 r4-settings/85-large-window	--view settings --page 1 --tag large	settings size for "large"
-r4-settings/86-italian-labels	--view settings --page 1 --lang it --tag it	
-r4-settings/87-spanish-and-french-labels	--view settings --page 2 --lang fr --tag fr	
+r4-settings/86-italian-labels	--view settings --page 4 --lang it --tag it	
+r4-settings/87-spanish-and-french-labels	--view settings --page 3 --lang fr --tag fr	

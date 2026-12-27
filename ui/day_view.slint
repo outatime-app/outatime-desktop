@@ -1,0 +1,382 @@
+import { Theme, Pal, Motion } from "theme.slint";
+import { Icon } from "icons.slint";
+import { Tx, Para, Press, KeyCap, Btn, TextBtn, IconBtn, ProviderChip, ProviderLogo, EventItem, HoverTip } from "widgets.slint";
+
+// The pieces of the schedule near the tray. Each takes a scale `k`, and with `live` off it is a
+// drawing without clicks and focus: Settings shows the day made of the same pieces.
+
+component Clock inherits Tx {
+    font-family: "Barlow Condensed";
+    font-weight: 700;
+}
+
+export global Join {
+    pure public function label(link: string) -> string {
+        link == "Meet" ? @tr("Join Google Meet") : link == "Link" ? @tr("Open link") : link == "" ? "" : @tr("Join {}", link)
+    }
+}
+
+// The day at the top, with the arrows: 84 px high.
+export component DayHead inherits Rectangle {
+    in property <float> k: 1;
+    in property <bool> live: true;
+    in property <string> day-label;
+    in property <string> day-sub;
+    in property <bool> away: false;
+    in property <bool> open: false;
+    callback title();
+    callback prev();
+    callback next();
+    callback today();
+    property <length> room: (root.away ? today-btn.x : left.x) - 20px * root.k;
+    height: 84px * root.k;
+    Rectangle {
+        x: 12px * root.k;
+        y: 10px * root.k;
+        width: min(max(name.width + 24px * root.k, sub.preferred-width) + 16px * root.k, root.room);
+        height: 64px * root.k;
+        border-radius: 8px * root.k;
+        background: title.pressed ? Theme.line : title.has-hover ? Theme.soft : Theme.soft.with-alpha(0);
+        title := Press { k: root.k; enabled: root.live; radius: 6px; clicked => { root.title(); } }
+    }
+    name := Tx {
+        x: 20px * root.k;
+        cy: 33px * root.k;
+        width: min(self.preferred-width, root.room - 34px * root.k);
+        text: root.day-label;
+        font-size: 30px * root.k;
+        font-weight: 700;
+        overflow: elide;
+    }
+    Icon { x: name.x + name.width + 6px * root.k; y: 25px * root.k; size: 18px * root.k; name: root.open ? "up" : "down"; tone: Theme.mute; }
+    sub := Tx { x: 20px * root.k; cy: 60px * root.k; width: root.room - 8px * root.k; text: root.day-sub; color: Theme.mute; font-size: 14px * root.k; font-weight: 400; overflow: elide; }
+    if root.away : Rectangle { }
+    today-btn := Rectangle {
+        visible: root.away;
+        x: left.x - 8px * root.k - self.width;
+        y: 24px * root.k;
+        width: today-text.preferred-width + 42px * root.k;
+        height: 36px * root.k;
+        border-radius: 8px * root.k;
+        border-width: max(1px, 1px * root.k);
+        border-color: Theme.off;
+        background: today-press.pressed ? Theme.line : today-press.has-hover ? Theme.soft : Theme.soft.with-alpha(0);
+        today-text := Tx { x: 12px * root.k; cy: 18px * root.k; text: @tr("Today"); font-size: 14px * root.k; font-weight: 600; }
+        // The shortcut.
+        KeyCap { k: root.k; x: parent.width - 26px * root.k; y: 9px * root.k; text: "T"; }
+        today-press := Press { k: root.k; enabled: root.live && root.away; radius: 6px; clicked => { root.today(); } }
+    }
+    left := IconBtn { x: root.width - 96px * root.k; y: 24px * root.k; k: root.k; name: "left"; live: root.live; clicked => { root.prev(); } }
+    IconBtn { x: root.width - 56px * root.k; y: 24px * root.k; k: root.k; name: "right"; live: root.live; clicked => { root.next(); } }
+}
+
+component Caption inherits Tx {
+    in property <bool> on;
+    in property <float> k;
+    x: 0;
+    cy: 7px * root.k;
+    color: root.on ? #ffffffcc : Theme.mute;
+    font-size: 12px * root.k;
+}
+
+component Body inherits Para {
+    in property <bool> on;
+    color: root.on ? #ffffff : Theme.ink;
+    font-size: 14px;
+    leading: 19px;
+    // A long address without spaces must not make the text wider than the window.
+    wrap: word-wrap;
+}
+
+// What the calendar knows about an event beyond its time: place, organizer, notes, guests.
+export component EventDetails inherits Rectangle {
+    in property <EventItem> ev;
+    // On the blue band.
+    in property <bool> on: false;
+    // False on the next event, which has its own Join button right below.
+    in property <bool> show-join: true;
+    callback open-calendar();
+    callback join();
+    preferred-height: lay.preferred-height;
+    // Fades in when it opens.
+    property <float> shown: 0;
+    init => { self.shown = 1; }
+    opacity: root.shown;
+    animate opacity { duration: Motion.normal; easing: ease-out; }
+    lay := VerticalLayout {
+        spacing: 7px;
+        alignment: start;
+        if root.ev.location != "" : VerticalLayout {
+            Rectangle { height: 19px; Caption { k: 1; on: root.on; text: @tr("Where"); } }
+            Body { on: root.on; text: root.ev.location; }
+        }
+        if root.ev.organizer != "" : VerticalLayout {
+            Rectangle { height: 19px; Caption { k: 1; on: root.on; text: @tr("Organizer"); } }
+            Body { on: root.on; text: root.ev.organizer; }
+        }
+        if root.ev.description != "" : VerticalLayout {
+            Rectangle { height: 19px; Caption { k: 1; on: root.on; text: @tr("Notes"); } }
+            Body { on: root.on; text: root.ev.description; }
+        }
+        if root.ev.attendees.length > 0 : VerticalLayout {
+            Rectangle { height: 17px; Caption { k: 1; on: root.on; text: @tr("Guests"); } }
+            Rectangle {
+                height: Math.ceil(root.ev.attendees.length / 2) * 22px;
+                for a[i] in root.ev.attendees : Rectangle {
+                    x: Math.mod(i, 2) * root.width / 2;
+                    y: Math.floor(i / 2) * 22px;
+                    width: root.width / 2 - 8px;
+                    height: 22px;
+                    Rectangle {
+                        x: 0;
+                        width: 8px;
+                        height: 8px;
+                        border-radius: 4px;
+                        background: a.status == 1 ? (root.on ? #8fe3b4 : Theme.success) : a.status == 2 ? (root.on ? #ffb3ab : Theme.danger) : a.status == 3 ? Theme.yellow : root.on ? #a9b2e6 : Theme.off;
+                    }
+                    who := Tx { x: 14px; cy: 11px; width: min(self.preferred-width, parent.width - 14px - (a.status-text == "" ? 0px : answer.preferred-width + 6px)); text: a.name; color: root.on ? #ffffff : Theme.ink; font-size: 13px; font-weight: 400; overflow: elide; }
+                    answer := Tx { x: who.x + who.width + 6px; cy: 11px; text: a.status-text; color: root.on ? #ffffffcc : Theme.mute; font-size: 12px; font-weight: 400; }
+                }
+            }
+            if root.ev.more-attendees > 0 : Rectangle {
+                height: 20px;
+                Tx { x: 0; cy: 10px; text: @tr("+{} more", root.ev.more-attendees); color: root.on ? #ffffff : Theme.mute; font-size: 12px; }
+            }
+        }
+        Rectangle {
+            height: 26px;
+            TextBtn { x: 0; y: 0; text: @tr("Open in calendar"); icon: "arrow"; tone: root.on ? #ffffff : Theme.link; ring: root.on ? #ffffff : Theme.link; clicked => { root.open-calendar(); } }
+            if root.show-join && root.ev.link != "" : TextBtn {
+                x: parent.width - self.width;
+                y: 0;
+                text: Join.label(root.ev.link);
+                clicked => { root.join(); }
+            }
+        }
+    }
+}
+
+// The next event: a blue block over the whole width.
+export component NextBlock inherits Rectangle {
+    in property <EventItem> ev;
+    in property <string> when;
+    in property <bool> masked: false;
+    in property <bool> expanded: false;
+    in property <float> k: 1;
+    in property <bool> live: true;
+    callback toggle();
+    callback join();
+    callback open-calendar();
+    property <length> right: root.width - 20px * root.k;
+    property <length> top: 138px * root.k + (root.expanded ? 4px + info.preferred-height : 0px);
+    preferred-height: root.top + (root.ev.link != "" ? 52px : 6px) * root.k;
+    height: self.preferred-height;
+    background: Theme.blue;
+    // The whole block toggles the details; the buttons above it keep their own clicks.
+    press := Press { k: root.k; inset: true; enabled: root.live && !root.masked; ring: #ffffff; clicked => { root.toggle(); } }
+    if !root.masked : Rectangle { x: 0; width: 6px * root.k; background: root.ev.tone; }
+    if !root.masked : Rectangle { x: 6px * root.k; width: 2px * root.k; background: #ffffffd9; }
+
+    if root.masked : Tx { x: 20px * root.k; cy: 50px * root.k; text: @tr("Next event"); color: #ffffff; font-size: 26px * root.k; font-weight: 700; }
+    start := Clock { visible: !root.masked; x: 19px * root.k; cy: 42px * root.k; text: root.ev.clock; color: #ffffff; font-size: 58px * root.k; }
+    end := Tx {
+        visible: !root.masked;
+        x: start.x + start.width + 9px * root.k;
+        cy: 55px * root.k;
+        text: root.ev.end == "" ? root.ev.suffix : "– " + root.ev.end;
+        color: #ffffff;
+        font-family: "Barlow Condensed";
+        font-size: 18px * root.k;
+        font-weight: 600;
+    }
+    // Two lines where the words are longer.
+    Text {
+        property <length> from: root.masked ? 200px * root.k : end.x + end.width + 10px * root.k;
+        x: self.from;
+        y: 42px * root.k - self.height / 2 - self.font-size * 0.05;
+        width: root.right - self.from;
+        text: root.when;
+        color: root.ev.live ? Theme.yellow : #ffffff;
+        font-family: "Barlow";
+        font-size: 17px * root.k;
+        font-weight: 600;
+        horizontal-alignment: TextHorizontalAlignment.right;
+        wrap: word-wrap;
+    }
+    if !root.masked : Tx { x: 20px * root.k; cy: 88px * root.k; width: root.right - self.x; text: root.ev.title; color: #ffffff; font-size: 22px * root.k; font-weight: 700; overflow: elide; }
+    if !root.masked : ProviderChip { x: 20px * root.k; y: 107px * root.k; size: 18px * root.k; kind: root.ev.source; }
+    if !root.masked : Tx { x: 46px * root.k; cy: 116px * root.k; width: more.x - self.x - 10px * root.k; text: root.ev.calendar + (root.ev.duration == "" ? "" : ", " + root.ev.duration); color: #ffffff; font-size: 13px * root.k; font-weight: 400; overflow: elide; }
+    more := Tx { visible: !root.masked; x: root.right - 20px * root.k - self.width; cy: 116px * root.k; text: root.expanded ? @tr("Hide details") : @tr("Details"); color: #ffffff; font-size: 13px * root.k; font-weight: 600; }
+    Rectangle {
+        visible: press.has-hover && !root.masked;
+        x: more.x;
+        y: 125px * root.k;
+        width: more.width;
+        height: 1px * root.k;
+        background: #ffffff;
+    }
+    if !root.masked : Icon { x: root.right - 16px * root.k; y: 108px * root.k; size: 16px * root.k; name: root.expanded ? "up" : "down"; tone: #ffffff; }
+
+    info := VerticalLayout {
+        x: 20px;
+        y: 142px;
+        width: root.right - 20px;
+        height: self.preferred-height;
+        if root.expanded : EventDetails { ev: root.ev; on: true; show-join: false; open-calendar => { root.open-calendar(); } }
+    }
+    if root.ev.link != "" : Btn {
+        x: 20px * root.k;
+        y: root.top;
+        width: root.right - 20px * root.k;
+        tall: 38px;
+        size: 15px;
+        k: root.k;
+        kind: "white";
+        ring: #ffffff;
+        live: root.live;
+        service: root.masked ? "" : root.ev.link;
+        text: root.masked ? @tr("Join meeting") : Join.label(root.ev.link);
+        clicked => { root.join(); }
+    }
+    // An event in progress shows how far it has got.
+    if root.ev.live : Rectangle {
+        y: parent.height - 4px * root.k;
+        height: 4px * root.k;
+        background: #ffffff40;
+        Rectangle { x: 0; width: parent.width * root.ev.progress; background: Theme.yellow; }
+    }
+}
+
+// One event of the list: 64 px.
+export component EventRow inherits Rectangle {
+    in property <EventItem> ev;
+    in property <bool> masked: false;
+    in property <bool> expanded: false;
+    in property <float> k: 1;
+    in property <bool> live: true;
+    callback open();
+    property <length> right: root.width - 20px * root.k;
+    property <bool> lit: press.has-hover || root.expanded;
+    height: 64px * root.k;
+    Rectangle {
+        x: 8px * root.k;
+        width: parent.width - 16px * root.k;
+        border-radius: 8px * root.k;
+        background: press.pressed ? Theme.line : root.lit ? Theme.soft : Theme.soft.with-alpha(0);
+        // Tab reaches the row, Space or Enter opens its details.
+        press := Press { k: root.k; inset: true; enabled: root.live; clicked => { root.open(); } }
+    }
+    Rectangle { x: 0; y: 8px * root.k; width: 6px * root.k; height: 48px * root.k; background: root.ev.tone; }
+    // "All day" takes two lines where it is longer.
+    if root.ev.end == "" : Text {
+        x: 20px * root.k;
+        y: 0;
+        width: 78px * root.k;
+        height: parent.height;
+        vertical-alignment: center;
+        text: root.ev.start;
+        color: root.ev.live ? Theme.live : Theme.ink;
+        font-family: "Barlow";
+        font-size: 15px * root.k;
+        font-weight: 600;
+        wrap: word-wrap;
+        overflow: elide;
+    }
+    if root.ev.end != "" : Clock {
+        x: 20px * root.k;
+        cy: 24px * root.k;
+        text: root.ev.clock;
+        color: root.ev.live ? Theme.live : Theme.ink;
+        font-size: 28px * root.k;
+        Tx { x: parent.width + 4px * root.k; cy: 29px * root.k - parent.y; text: root.ev.suffix; color: Theme.mute; font-family: "Barlow Condensed"; font-size: 13px * root.k; font-weight: 600; }
+    }
+    // Only a dash and the time when the words would reach the logo beside them.
+    if root.ev.end != "" : Tx { x: 20px * root.k; cy: 48px * root.k; width: 76px * root.k; text: whole-end.preferred-width > 76px * root.k ? "– " + root.ev.end : whole-end.text; color: Theme.mute; font-size: 12px * root.k; font-weight: 400; overflow: elide; }
+    whole-end := Tx { visible: false; text: @tr("to {}", root.ev.end); font-size: 12px * root.k; font-weight: 400; }
+    Tx {
+        x: 104px * root.k;
+        cy: (root.masked ? 32px : 22px) * root.k;
+        width: (root.masked ? root.right : tag.visible ? tag.x - 8px * root.k : root.right - 26px * root.k) - self.x;
+        text: root.masked ? @tr("Meeting") : root.ev.title;
+        font-size: 16px * root.k;
+        font-weight: 600;
+        overflow: elide;
+    }
+    if !root.masked : ProviderLogo { x: 104px * root.k; y: 38px * root.k; size: 13px * root.k; kind: root.ev.source; }
+    if !root.masked : Tx {
+        x: (root.ev.source == "" ? 104px : 124px) * root.k;
+        cy: 45px * root.k;
+        width: (tag.visible ? tag.x - 8px * root.k : root.right - 26px * root.k) - self.x;
+        text: root.ev.calendar + (root.ev.duration == "" ? "" : ", " + root.ev.duration);
+        color: Theme.mute;
+        font-size: 13px * root.k;
+        font-weight: 400;
+        overflow: elide;
+    }
+    tag := Rectangle {
+        visible: root.ev.link != "" && !root.masked;
+        x: root.right - 26px * root.k - self.width;
+        y: 21px * root.k;
+        width: tag-text.preferred-width + 16px * root.k;
+        height: 22px * root.k;
+        border-radius: 6px * root.k;
+        border-width: root.lit ? max(1px, 1px * root.k) : 0px;
+        border-color: Theme.off;
+        background: Theme.soft;
+        tag-text := Tx { x: 8px * root.k; cy: 11px * root.k; text: root.ev.link; font-size: 12px * root.k; font-weight: 600; }
+    }
+    if !root.masked : Icon { x: root.right - 18px * root.k; y: 23px * root.k; size: 18px * root.k; name: root.expanded ? "up" : "down"; tone: root.lit ? Theme.ink : Theme.mute; }
+    if root.ev.live : Rectangle {
+        x: 104px * root.k;
+        y: 58px * root.k;
+        width: root.right - self.x;
+        height: 3px * root.k;
+        border-radius: 1.5px * root.k;
+        background: Theme.line;
+        Rectangle { x: 0; width: parent.width * root.ev.progress; border-radius: 1.5px * root.k; background: Theme.live; }
+    }
+}
+
+// Quiet hours and freshness of the data on the left, icons on the right: 58 px.
+export component DayFoot inherits Rectangle {
+    in property <float> k: 1;
+    in property <bool> live: true;
+    in property <string> quiet-text;
+    in property <string> sync-text;
+    in property <bool> sync-problem;
+    in property <bool> custom-size;
+    in property <bool> privacy;
+    in property <bool> revealed;
+    callback sync();
+    callback reset-size();
+    callback reveal();
+    callback settings();
+    property <length> right: root.width - (54px + (root.custom-size ? 38px : 0px) + (root.privacy ? 38px : 0px)) * root.k;
+    property <color> tone: root.sync-problem ? Theme.live : sync-press.has-hover ? Theme.ink : Theme.mute;
+    property <length> line: (root.quiet-text != "" ? 38px : 29px) * root.k;
+    height: 58px * root.k;
+    if root.quiet-text != "" : Tx { x: 20px * root.k; cy: 20px * root.k; width: root.right - 28px * root.k; text: root.quiet-text; color: Theme.mute; font-size: 13px * root.k; font-weight: 400; overflow: elide; }
+    if root.sync-text != "" : Icon { x: 19px * root.k; y: root.line - 7px * root.k; size: 14px * root.k; name: "sync"; tone: root.tone; }
+    // The whole text of a problem; a shorter one is shown where it does not fit.
+    whole-sync := Tx { visible: false; text: root.sync-text; font-size: 12px * root.k; font-weight: 600; }
+    sync-label := Tx { x: 38px * root.k; cy: root.line; width: min(self.preferred-width, root.right - 46px * root.k); text: root.sync-problem && whole-sync.preferred-width > root.right - 46px * root.k ? @tr("Calendar sync problem") : root.sync-text; color: root.tone; font-size: 12px * root.k; font-weight: root.sync-problem ? 600 : 400; overflow: elide; }
+    Rectangle {
+        visible: root.sync-text != "";
+        x: 17px * root.k;
+        y: root.line - 9px * root.k;
+        width: sync-label.x + sync-label.width - self.x + 3px * root.k;
+        height: 18px * root.k;
+        // A click syncs now.
+        sync-press := Press { k: root.k; radius: 2px; enabled: root.live && root.sync-text != ""; clicked => { root.sync(); } }
+    }
+    IconBtn { x: parent.width - 54px * root.k; y: 12px * root.k; k: root.k; size: 34px; flat: true; live: root.live; name: "gear"; tip: @tr("Settings"); clicked => { root.settings(); } }
+    if root.privacy : IconBtn { x: parent.width - 92px * root.k; y: 12px * root.k; k: root.k; size: 34px; flat: true; live: root.live; name: root.revealed ? "eye" : "eyeoff"; tip: root.revealed ? @tr("Hide event details") : @tr("Show event details"); tip-room: 38px; clicked => { root.reveal(); } }
+    if root.custom-size : IconBtn { x: parent.width - (root.privacy ? 130px : 92px) * root.k; y: 12px * root.k; k: root.k; size: 34px; flat: true; live: root.live; name: "shrink"; tip: @tr("Reset size"); tip-room: 46px; clicked => { root.reset-size(); } }
+}
+
+export component ListCaption inherits Rectangle {
+    in property <string> text;
+    in property <float> k: 1;
+    height: 38px * root.k;
+    Tx { x: 20px * root.k; cy: 22px * root.k; text: root.text; color: Theme.mute; font-size: 13px * root.k; font-weight: 600; }
+}

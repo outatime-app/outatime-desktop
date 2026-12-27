@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>{{title}}</title>
 <meta name="description" content="{{description}}">
 <link rel="canonical" href="{{canonical}}">
@@ -11,14 +12,19 @@
 </head>
 <body>
 <header class="bar">
-  <a class="brand" href="{{root}}"><img src="{{root}}img/icon-128.png" alt="" width="32" height="32"><span>OUTATIME</span></a>
-  <nav><a href="{{root}}privacy/">Privacy</a><a href="{{repo}}">GitHub</a></nav>
+  <div class="wrap">
+    <a class="brand" href="{{root}}"><img src="{{root}}img/mark-on-blue.svg" alt="" width="36" height="36"><span>OUTATIME</span></a>
+    <nav><a href="{{root}}privacy/">Privacy</a><a href="{{repo}}">GitHub</a></nav>
+  </div>
 </header>
 <main>
 {{body}}
 </main>
 <footer>
-  <p>Outatime is free and open source (MIT). <a href="{{root}}privacy/">Privacy policy</a> &middot; <a href="{{repo}}">GitHub</a> &middot; <a href="{{repo}}/releases">Releases</a></p>
+  <div class="wrap">
+    <p>Outatime is free and open source, under the MIT license.</p>
+    <nav><a href="{{root}}privacy/">Privacy policy</a><a href="{{repo}}/releases">Releases</a><a href="{{repo}}/issues">Issues</a></nav>
+  </div>
 </footer>
 </body>
 </html>

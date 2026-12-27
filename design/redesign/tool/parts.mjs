@@ -44,34 +44,11 @@ export function prov(b, kind, x, y, s) {
   else { const c = (a0, a1, f) => b.p(tf(arc(12, 12, 9, a0, a1), k, x, y), { s: f, sw: 4.6 * k }); c(-52, 45, '#EA4335'); c(232, 300, '#FBBC05'); c(136, 228, '#34A853'); c(90, 134, '#4285F4'); b.p(tf('M 12.5 12 L 21 12', k, x, y), { s: '#4285F4', sw: 4.2 * k }); }
 }
 
-/** The mark: a tick dial (the alert's own dial) with two forward chevrons. Three levels of detail by size. */
-/** The logo on a pixel grid (16, 20, 24, 32): the same 12 ticks, first quarter faded, and double chevron, each on whole pixels. */
-const PIX = {
-  16: { v: [7, 1, 2, 2], t: [[10, 1], [11, 1], [10, 2], [11, 2]], c: [4, 5, 3, 2, 4] },
-  20: { v: [9, 1, 2, 3], t: [[13, 2], [14, 2], [13, 3], [14, 3]], c: [5, 6, 4, 2, 4] },
-  24: { v: [11, 2, 2, 3], t: [[16, 3], [17, 3], [16, 4], [17, 4], [15, 5], [16, 5]], c: [7, 8, 4, 2, 5] },
-  32: { v: [15, 3, 2, 4], t: [[21, 4], [22, 4], [21, 5], [22, 5], [20, 6], [21, 6], [20, 7], [21, 7]], c: [9, 11, 5, 3, 6] },
-}; // v: tick at 12 (x, y, w, h). t: tick at 1. c: chevrons (x, y, half height, width, distance)
-export function pixMark(n) {
-  const { v, t, c } = PIX[n], m = n - 1, top = []; for (let j = 0; j < v[3]; j++) for (let i = 0; i < v[2]; i++) top.push([v[0] + i, v[1] + j]);
-  const right = (a) => a.map(([x, y]) => [m - y, x]), flipX = (a) => a.map(([x, y]) => [m - x, y]), flipY = (a) => a.map(([x, y]) => [x, m - y]), diag = (a) => a.map(([x, y]) => [m - y, m - x]);
-  const one = t, two = diag(t), chev = []; for (let j = 0; j < 2 * c[2]; j++) { const o = Math.min(j, 2 * c[2] - 1 - j); for (const g of [0, c[4]]) for (let i = 0; i < c[3]; i++) chev.push([c[0] + o + g + i, c[1] + j]); }
-  return { off: [...top, ...one, ...two], lit: [...right(top), ...flipY(two), ...flipY(one), ...flipY(top), ...flipX(flipY(one)), ...flipX(flipY(two)), ...flipX(right(top)), ...flipX(two), ...flipX(one)], chev };
-}
-const runs = (px) => { const s = new Set(px.map(([x, y]) => `${x},${y}`)), out = []; for (const [x, y] of px) if (!s.has(`${x - 1},${y}`)) { let w = 1; while (s.has(`${x + w},${y}`)) w++; out.push([x, y, w]); } return out; };
+/** The mark: two forward arrows, the first yellow, in the middle of a blue square. One drawing for every size. */
 export function mark(b, x, y, s, o = {}) {
-  const k = s / 64, bg = o.bg ?? '#3D4FC4', tick = o.tick ?? '#FFC233', chev = o.chev ?? '#FFFFFF';
-  if (bg !== 'none') b.r(x, y, s, s, bg, { rad: 14 * k });
-  if (o.level === 'small' || (!o.level && s <= 24)) {
-    const n = o.grid ?? (s <= 17 ? 16 : s <= 21 ? 20 : 24), q = s / n;
-    for (const [c, op, px] of [[chev, 0.45, 'off'], [tick, 1, 'lit'], [chev, 1, 'chev']]) { const d = runs(pixMark(n)[px]).map(([u, v, w]) => `M ${x + u * q} ${y + v * q} L ${x + (u + w) * q} ${y + v * q} L ${x + (u + w) * q} ${y + (v + 1) * q} L ${x + u * q} ${y + (v + 1) * q} Z`).join(' '); b.p(d, { f: c, op }); }
-    return;
-  }
-  const n = (s >= 96 && o.level !== 'mid') || o.level === 'full' ? 24 : 12, lit = [], off = [];
-  for (let i = 0; i < n; i++) { const a = i * 360 / n * Math.PI / 180, r0 = 17.5, r1 = 24.5, seg = `M ${32 + r0 * Math.sin(a)} ${32 - r0 * Math.cos(a)} L ${32 + r1 * Math.sin(a)} ${32 - r1 * Math.cos(a)} `; (i / n < 0.25 ? off : lit).push(seg); }
-  const sw = (n === 24 ? 2.6 : 4.2) * k;
-  b.p(tf(off.join(''), k, x, y), { s: chev, sw, op: 0.38 }); b.p(tf(lit.join(''), k, x, y), { s: tick, sw });
-  b.p(tf('M 23.5 24.5 L 31 32 L 23.5 39.5 M 32.5 24.5 L 40 32 L 32.5 39.5', k, x, y), { s: chev, sw: 4 * k });
+  const k = s / 64;
+  b.r(x, y, s, s, o.bg ?? '#3D4FC4', { rad: 14 * k });
+  b.p(tf('M 15 17 L 30 32 L 15 47', k, x, y), { s: '#FFC233', sw: 8.5 * k }); b.p(tf('M 34 17 L 49 32 L 34 47', k, x, y), { s: '#FFFFFF', sw: 8.5 * k });
 }
 export const wordmark = (b, x, y, size, color, al = 'l') => b.t('OUTATIME', x, y, size, color, { f: 'r', al });
 

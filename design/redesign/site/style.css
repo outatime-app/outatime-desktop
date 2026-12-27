@@ -39,6 +39,7 @@ h1 { font-size: clamp(3rem, 8vw, 5.75rem); line-height: .95; margin: 0 0 1.5rem;
 .dial .ticks { fill: none; stroke: #fff; stroke-opacity: .35; stroke-width: 17; stroke-dasharray: .3 .7; transform: rotate(-90.9deg); transform-origin: 100px 100px; }
 .dial .ticks.lit { stroke: var(--yellow); stroke-opacity: 1; }
 .dial .chevrons { fill: none; stroke: #fff; stroke-width: 12; }
+.dial .chevrons.first { stroke: var(--yellow); }
 .dial text { fill: #fff; text-anchor: middle; }
 .dial .left { font: 700 46px "Barlow Condensed", sans-serif; font-variant-numeric: tabular-nums; }
 .dial .to { font: 600 14px Barlow, sans-serif; }

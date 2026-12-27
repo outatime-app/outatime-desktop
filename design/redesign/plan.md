@@ -242,10 +242,10 @@ The global "Sync now" shown in earlier sketches is not part of the design.
 
 ## 9. Logo, tray and other places with the brand
 
-- Mark: blue rounded square, dial with the first quarter gone, white double chevron. 24 ticks from 96 px, 12 below. The logo never loses a part at small sizes: at 16, 20 and 24 px the 12 ticks and both chevrons are drawn on whole pixels (`screens/r5-brand/02-logo-small-sizes.png`), so use the ready PNG of that size and never scale a bigger one down. On blue, the square is `#0F1B2D`.
+- Mark: blue rounded square with two large chevrons in the middle, the first yellow and the second white. One drawing for every size and every place (`screens/r5-brand/01-logo.png`); the dial belongs to the alert, not to the logo. On blue, the square is `#0F1B2D`. Use the ready PNG of a size and never scale a bigger one down. The window gives the taskbar its own icon, 24 px times the scale.
 - The user has confirmed this logo.
 - `assets/icon/`: replace the ICO and PNG files with the ones in `design/redesign/assets/icon`, keeping the current file names. Replace any other embedded copy of the logo.
-- `assets/tray/`: copy the 40 PNG files. States: normal blue, soon yellow, urgent orange, now "!", joined check, quiet moon, muted pause, privacy crossed eye (two), idle: the logo on whole pixels.
+- `assets/tray/`: copy the 40 PNG files. States: normal blue, soon yellow, urgent orange, now "!", joined check, quiet moon, muted pause, privacy crossed eye (two), idle: the logo.
 - Countdown text: replace the 3 × 5 characters of `draw_text` in `src/ui/tray.rs` with the large ones of `glyph`, `TRAY_FONT` and `trayText` in `tool/b-brand.mjs`. They fill the icon and have strokes of at least 2 px, except three characters at 16 px.
   - Minutes are a bare number ("45"), hours and days keep the letter ("2h", "3d"), under a minute is "<1". Drop the "m" only while drawing: `countdown()` and its tests do not change.
   - The text box becomes the whole icon, centred. The row of ticks at the top is gone from every state.
@@ -378,7 +378,7 @@ Boards without a row in `states.tsv`:
 - Tray (`r5/03`): `OUTATIME_DUMP_ICONS`, then the real tray on a light and a dark taskbar.
 - Tray menu and hover card: the two new preview views, one picture for each state on the boards, then the real ones by hand: taskbar at the bottom, left, right and top, second screen, hidden-icons panel, 100 % and 150 %, keyboard, Narrator on (native ones must appear).
 - Title bar: a capture of the screen, because a snapshot of the window does not include it.
-- Sign-in page: open the file in a browser, light and dark.
+- Sign-in pages: `cargo test sign_in_pages_in_a_browser -- --ignored --nocapture` serves them with a pretend provider; light and dark.
 
 A phase is done when a **complete pass from 1 to 8 finds nothing**. After a fix in a shared control, repeat the comparison for all earlier phases too.
 

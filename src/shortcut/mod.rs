@@ -188,22 +188,36 @@ fn always_on_binding(action: Action, saved: &str) -> Option<(Action, u32, u32)> 
 /// What the alert shows about the shortcuts.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Captions {
-    /// The three combinations share their modifiers: the buttons show only the key, and a line at
+    /// The combinations in use share their modifiers: the buttons show only the key, and a line at
     /// the bottom names the modifiers.
     Shared { keys: [String; 3], modifiers: String },
     /// They differ (too long for the buttons): the buttons show nothing and a line at the bottom
     /// lists the whole combinations, in the order Join, Snooze, Close.
+    /// One that is off is empty, here and above.
     Listed([String; 3]),
 }
 
 pub fn captions(saved: [&str; 3]) -> Captions {
     let combos: Vec<Option<Combo>> = saved.iter().map(|s| Combo::parse(s)).collect();
-    let same = combos.iter().all(|c| c.is_some()) && combos.windows(2).all(|w| w[0].as_ref().map(Combo::modifiers_shown) == w[1].as_ref().map(Combo::modifiers_shown));
+    let modifiers: Vec<String> = combos.iter().flatten().map(Combo::modifiers_shown).collect();
+    let same = !modifiers.is_empty() && modifiers.iter().all(|m| *m == modifiers[0]);
     let text = |i: usize, f: fn(&Combo) -> String| combos[i].as_ref().map(f).unwrap_or_default();
     if same {
-        Captions::Shared { keys: [text(0, |c| c.key.clone()), text(1, |c| c.key.clone()), text(2, |c| c.key.clone())], modifiers: text(0, Combo::modifiers_shown) }
+        Captions::Shared { keys: [text(0, |c| c.key.clone()), text(1, |c| c.key.clone()), text(2, |c| c.key.clone())], modifiers: modifiers[0].clone() }
     } else {
         Captions::Listed([text(0, Combo::shown), text(1, Combo::shown), text(2, Combo::shown)])
+    }
+}
+
+/// The line at the bottom of an alert and the keys on its buttons (Join, Snooze, Close).
+pub fn alert_captions(c: &crate::config::Config) -> (String, [String; 3]) {
+    match captions([&c.alert_join_key, &c.alert_snooze_key, &c.alert_close_key]) {
+        Captions::Shared { keys, modifiers } => (crate::t!("Hold {} and press the key shown on a button", modifiers), keys),
+        Captions::Listed(combos) => {
+            let names = [crate::t!("Join"), crate::t!("Snooze"), crate::t!("Close")];
+            let used: Vec<String> = names.iter().zip(&combos).filter(|(_, c)| !c.is_empty()).map(|(name, c)| format!("{name}: {c}")).collect();
+            (used.join("   ·   "), Default::default())
+        }
     }
 }
 
@@ -363,6 +377,16 @@ mod tests {
         assert_eq!(captions(["Ctrl+Alt+Enter", "Ctrl+Alt+S", "Ctrl+Alt+Esc"]), Captions::Shared { keys: ["Enter".into(), "S".into(), "Esc".into()], modifiers: "Ctrl + Alt".into() });
         assert_eq!(captions(["Alt+E", "Alt+S", "Alt+C"]), Captions::Shared { keys: ["E".into(), "S".into(), "C".into()], modifiers: "Alt".into() });
         assert_eq!(captions(["Alt+E", "Alt+S", "Ctrl+Alt+C"]), Captions::Listed(["Alt + E".into(), "Alt + S".into(), "Ctrl + Alt + C".into()]));
+    }
+
+    #[test]
+    fn a_shortcut_turned_off_leaves_the_others_as_they_are() {
+        assert_eq!(captions(["Alt+E", "", "Alt+C"]), Captions::Shared { keys: ["E".into(), "".into(), "C".into()], modifiers: "Alt".into() });
+        assert_eq!(bindings(["Alt+E", "", "Alt+C"]).iter().map(|b| b.0).collect::<Vec<_>>(), [Action::Join, Action::Close]);
+        let config = |join: &str, snooze: &str, close: &str| crate::config::Config { alert_join_key: join.into(), alert_snooze_key: snooze.into(), alert_close_key: close.into(), ..Default::default() };
+        let (hint, keys) = alert_captions(&config("Alt+E", "", "Ctrl+C"));
+        assert_eq!((hint.as_str(), keys), ("Join: Alt + E   ·   Close: Ctrl + C", Default::default()));
+        assert_eq!(alert_captions(&config("", "", "")), Default::default(), "all off: nothing is written");
     }
 
     #[test]

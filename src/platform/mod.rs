@@ -27,7 +27,7 @@ fn clock() -> &'static Instant {
 /// because it lost focus.
 static LAST_FOCUS_HIDE_MS: AtomicU64 = AtomicU64::new(0);
 
-fn now_ms() -> u64 {
+pub fn now_ms() -> u64 {
     clock().elapsed().as_millis() as u64 + 1
 }
 
@@ -38,9 +38,17 @@ fn just_hidden_by_focus_loss() -> bool {
     last != 0 && now_ms().saturating_sub(last) < Duration::from_millis(500).as_millis() as u64
 }
 
+/// The next toggle of the popover shows it, even right after it was hidden.
+pub fn forget_focus_loss() {
+    LAST_FOCUS_HIDE_MS.store(0, Ordering::Relaxed);
+}
+
 /// Bring the window to the front and give it the focus. Works when it is hidden, minimized or
 /// behind other windows: `show` alone does nothing for a window that is already visible.
 pub fn show_and_focus(window: &slint::Window) {
+    if let Some(f) = ON_WINDOW_SHOWN.with(|h| h.borrow().clone()) {
+        f();
+    }
     if let Err(err) = window.show() {
         tracing::error!("cannot show window: {err}");
         return;
@@ -90,6 +98,7 @@ pub fn setup_frame_theme(s: &crate::ui::SettingsWindow) {
 }
 
 mod frame_theme {
+    use slint::winit_030::winit::platform::windows::WindowExtWindows;
     use slint::winit_030::winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
     use slint::winit_030::WinitWindowAccessor;
     use windows_sys::Win32::Foundation::HWND;
@@ -100,17 +109,22 @@ mod frame_theme {
     const DWMWA_CAPTION_COLOR: u32 = 35;
     const DWMWA_TEXT_COLOR: u32 = 36;
 
+    thread_local! {
+        /// The icons on the window now: window, dark, size in the title bar, scale.
+        static ICON: std::cell::Cell<Option<(usize, bool, usize, u32)>> = const { std::cell::Cell::new(None) };
+    }
+
     /// COLORREF (0x00BBGGRR) from "#rrggbb" digits.
     const fn rgb(r: u32, g: u32, b: u32) -> u32 {
         r | (g << 8) | (b << 16)
     }
 
-    /// Title bar colors of the Paper theme: (background, text, border).
+    /// Title bar colors of the app: (background, text, border).
     const fn colors(dark: bool) -> (u32, u32, u32) {
         if dark {
-            (rgb(0x1a, 0x19, 0x17), rgb(0xbd, 0xb8, 0xab), rgb(0x34, 0x32, 0x2d))
+            (rgb(0x0c, 0x11, 0x1d), rgb(0xee, 0xf1, 0xf7), rgb(0x2e, 0x38, 0x4c))
         } else {
-            (rgb(0xfb, 0xfa, 0xf7), rgb(0x4a, 0x47, 0x3f), rgb(0xe4, 0xe1, 0xd8))
+            (rgb(0x3d, 0x4f, 0xc4), rgb(0xff, 0xff, 0xff), rgb(0xff, 0xff, 0xff))
         }
     }
 
@@ -133,6 +147,20 @@ mod frame_theme {
         set(DWMWA_CAPTION_COLOR, bg);
         set(DWMWA_TEXT_COLOR, text);
         set(DWMWA_BORDER_COLOR, border);
+        // This runs at every step of a resize: draw the icon again only when it changes.
+        let drawn = (hwnd as usize, dark, crate::ui::tray::tray_size(), win.scale_factor().to_bits());
+        if ICON.replace(Some(drawn)) == Some(drawn) {
+            return;
+        }
+        let (px, size) = crate::ui::tray::title_icon(!dark);
+        if let Ok(icon) = slint::winit_030::winit::window::Icon::from_rgba(px, size as u32, size as u32) {
+            win.with_winit_window(|w| w.set_window_icon(Some(icon)));
+        }
+        // Without its own icon the taskbar stretches the small one of the title bar.
+        let (px, size) = crate::ui::tray::taskbar_icon(win.scale_factor());
+        if let Ok(icon) = slint::winit_030::winit::window::Icon::from_rgba(px, size as u32, size as u32) {
+            win.with_winit_window(|w| w.set_taskbar_icon(Some(icon)));
+        }
     }
 }
 
@@ -398,6 +426,15 @@ thread_local! {
     static ON_POPOVER_SHOWN: std::cell::RefCell<Option<std::rc::Rc<dyn Fn()>>> = const { std::cell::RefCell::new(None) };
 }
 
+thread_local! {
+    static ON_WINDOW_SHOWN: std::cell::RefCell<Option<std::rc::Rc<dyn Fn()>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Called right before a window is shown in front, to bring what it shows up to date.
+pub fn on_window_shown(f: impl Fn() + 'static) {
+    ON_WINDOW_SHOWN.with(|h| *h.borrow_mut() = Some(std::rc::Rc::new(f)));
+}
+
 /// While hidden the popover is not redrawn; `f` brings it up to date when it is about to appear.
 pub fn on_popover_shown(f: impl Fn() + 'static) {
     ON_POPOVER_SHOWN.with(|h| *h.borrow_mut() = Some(std::rc::Rc::new(f)));
@@ -449,6 +486,13 @@ pub fn place_popover(window: &slint::Window, icon: Option<(f64, f64, f64, f64)>,
             (width, height) = (fit_w, fit_h);
         }
     }
+    let (x, y) = by_icon(icon, width, height, bounds);
+    window.set_position(slint::PhysicalPosition::new(x as i32, y as i32));
+}
+
+/// Where a window of this size goes: above the icon, or below it when there is no room, and
+/// always inside the monitor.
+fn by_icon(icon: Option<(f64, f64, f64, f64)>, width: f64, height: f64, bounds: Option<MonitorBounds>) -> (f64, f64) {
     let (x, y) = match icon {
         Some((ix, iy, iw, ih)) => {
             let x = (ix + iw / 2.0 - width / 2.0).max(8.0);
@@ -458,8 +502,101 @@ pub fn place_popover(window: &slint::Window, icon: Option<(f64, f64, f64, f64)>,
         }
         None => (100.0, 100.0),
     };
-    let (x, y) = bounds.map(|b| clamp_to(x, y, width, height, b)).unwrap_or((x, y));
-    window.set_position(slint::PhysicalPosition::new(x as i32, y as i32));
+    bounds.map(|b| clamp_to(x, y, width, height, b)).unwrap_or((x, y))
+}
+
+/// Put a window of this logical size next to the tray icon before it is shown, so it never
+/// appears in the wrong place first. The scale is the one of the monitor with the icon, which the
+/// window itself only learns once it is there.
+pub fn place_by_icon(window: &slint::Window, (width, height): (f32, f32), icon: (f64, f64, f64, f64)) {
+    use windows_sys::Win32::Foundation::POINT;
+    use windows_sys::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTONEAREST};
+    use windows_sys::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
+    let centre = POINT { x: (icon.0 + icon.2 / 2.0) as i32, y: (icon.1 + icon.3 / 2.0) as i32 };
+    let (mut bounds, mut scale) = (None, f64::from(window.scale_factor()));
+    // SAFETY: plain Win32 queries on stack values; the struct has its size field set.
+    unsafe {
+        let monitor = MonitorFromPoint(centre, MONITOR_DEFAULTTONEAREST);
+        let mut info: MONITORINFO = std::mem::zeroed();
+        info.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
+        if GetMonitorInfoW(monitor, &mut info) != 0 {
+            let r = info.rcMonitor;
+            bounds = Some((f64::from(r.left), f64::from(r.top), f64::from(r.right - r.left), f64::from(r.bottom - r.top)));
+        }
+        let (mut dx, mut dy) = (0, 0);
+        if GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dx, &mut dy) >= 0 && dx > 0 {
+            scale = f64::from(dx) / 96.0;
+        }
+    }
+    let (x, y) = by_icon(Some(icon), f64::from(width) * scale, f64::from(height) * scale, bounds);
+    let to = slint::PhysicalPosition::new(x as i32, y as i32);
+    if window.position() != to {
+        window.set_position(to);
+    }
+}
+
+/// Show a panel of the tray in front and give it the focus.
+pub fn show_panel(window: &slint::Window) {
+    if let Err(err) = window.show() {
+        tracing::error!("cannot show the tray menu: {err}");
+        return;
+    }
+    window.with_winit_window(|w| w.focus_window());
+}
+
+/// Show a window that must not take the focus or any click. Slint shows it only once: winit
+/// activates a window every time it shows it again, so [`hide_passive`] and later calls go straight
+/// to Windows.
+pub fn show_passive(window: &slint::Window) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNOACTIVATE;
+    if window.is_visible() {
+        set_shown(window, SW_SHOWNOACTIVATE);
+        window.request_redraw();
+        return;
+    }
+    window.with_winit_window(|w| {
+        if let Err(err) = w.set_cursor_hittest(false) {
+            tracing::warn!("the hover card may catch clicks: {err}");
+        }
+        no_activate(w);
+    });
+    if let Err(err) = window.show() {
+        tracing::error!("cannot show the hover card: {err}");
+    }
+    window.with_winit_window(no_activate); // winit writes its own styles when it shows a window
+}
+
+/// Take a window of [`show_passive`] off the screen.
+pub fn hide_passive(window: &slint::Window) {
+    set_shown(window, windows_sys::Win32::UI::WindowsAndMessaging::SW_HIDE);
+}
+
+fn set_shown(window: &slint::Window, how: windows_sys::Win32::UI::WindowsAndMessaging::SHOW_WINDOW_CMD) {
+    use slint::winit_030::winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    window.with_winit_window(|w| {
+        let Ok(handle) = w.window_handle() else { return };
+        let RawWindowHandle::Win32(h) = handle.as_raw() else { return };
+        // SAFETY: the live window of this thread.
+        unsafe { windows_sys::Win32::UI::WindowsAndMessaging::ShowWindow(h.hwnd.get() as windows_sys::Win32::Foundation::HWND, how) };
+    });
+}
+
+/// Is a screen reader running? It reads the native menu and tooltip, not the ones the app draws.
+pub fn screen_reader_running() -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{SystemParametersInfoW, SPI_GETSCREENREADER};
+    let mut on: i32 = 0;
+    // SAFETY: `on` is a BOOL-sized out value that lives through the call.
+    let ok = unsafe { SystemParametersInfoW(SPI_GETSCREENREADER, 0, (&mut on as *mut i32).cast(), 0) };
+    ok != 0 && on != 0
+}
+
+/// Where the mouse pointer is, in physical pixels.
+pub fn pointer() -> Option<(f64, f64)> {
+    use windows_sys::Win32::Foundation::POINT;
+    use windows_sys::Win32::UI::WindowsAndMessaging::GetCursorPos;
+    let mut p = POINT { x: 0, y: 0 };
+    // SAFETY: `p` is a valid out pointer for the duration of the call.
+    (unsafe { GetCursorPos(&mut p) } != 0).then(|| (f64::from(p.x), f64::from(p.y)))
 }
 
 /// (x, y, width, height) of a monitor in physical pixels.
@@ -492,6 +629,22 @@ pub(crate) fn test_monitor(name: &str, x: i32, primary: bool) -> MonitorInfo {
 mod tests {
     use super::*;
     use super::test_monitor as mon;
+
+    #[test]
+    fn the_tray_menu_stays_next_to_the_icon_and_on_its_monitor() {
+        let screen = Some((0.0, 0.0, 1920.0, 1080.0));
+        let place = |x: f64, y: f64| by_icon(Some((x, y, 24.0, 24.0)), 296.0, 308.0, screen);
+        let inside = |(x, y): (f64, f64)| x >= 0.0 && y >= 0.0 && x + 296.0 <= 1920.0 && y + 308.0 <= 1080.0;
+        // Taskbar at the bottom: above the icon and centred on it.
+        assert_eq!(place(1600.0, 1044.0), (1464.0, 724.0));
+        // At the top: below it.
+        assert_eq!(place(1600.0, 12.0), (1464.0, 48.0));
+        // Left, right, and the corner.
+        assert!(inside(place(12.0, 900.0)) && inside(place(1884.0, 900.0)) && inside(place(1896.0, 1056.0)));
+        // A second screen on the left has negative coordinates.
+        let (x, y) = by_icon(Some((-200.0, 1044.0, 24.0, 24.0)), 296.0, 308.0, Some((-1920.0, 0.0, 1920.0, 1080.0)));
+        assert!(x + 296.0 <= 0.0 && y == 724.0, "{x} {y}");
+    }
 
     #[test]
     fn busy_states() {

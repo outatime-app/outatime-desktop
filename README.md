@@ -1,4 +1,4 @@
-# ![OUTATIME](assets/icon/icon-48.png) OUTATIME
+# <img src="assets/svg/mark.svg" width="48" height="48" alt=""> OUTATIME
 
 *Never be late in any timeline.*
 
@@ -19,7 +19,8 @@ A small, multilingual Windows tray app written in Rust.
 
 | | |
 |---|---|
-| ![Alert popup](docs/images/popup-light.png) | ![Final alert, dark theme](docs/images/popup-final-dark.png) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/popup-reminder-dark.png"><img src="docs/images/popup-reminder-light.png" width="470" alt="Alert popup ten minutes before the event"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/popup-soon-dark.png"><img src="docs/images/popup-soon-light.png" width="470" alt="Alert popup two minutes before the event, with a yellow dial"></picture> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/popup-final-dark.png"><img src="docs/images/popup-final-light.png" width="470" alt="Final alert in orange, with a countdown in seconds"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/popup-started-dark.png"><img src="docs/images/popup-started-light.png" width="470" alt="Alert popup for an event that has started"></picture> |
 
 ## Why
 
@@ -33,9 +34,10 @@ gives you a big **Join** button. Then it gets out of the way and lives in the tr
 - **Several reminders per event** (1, 2, 5, 10, 30 min; 10 and 2 by default), also per calendar.
 - **Final alert** a few seconds before the start, with a countdown that is hard to miss.
 - **Sound you control**: eight sounds or silence, a volume slider, an optional fade in, and repeats that get louder if you ignore the alert. Silent while the PC is locked, unless you choose otherwise. The final alert can have its own volume and counts down by voice in your language (sixty, thirty and fifteen seconds, then "started") with the notification sound in between.
-- **Snooze, Postpone, Close, Dismiss** right from the popup, with global keyboard shortcuts you set by pressing the keys.
+- **Snooze, Postpone, Close, Dismiss** right from the popup, with global keyboard shortcuts you set by pressing the keys, or turn off one by one.
 - **Join from anywhere**: a shortcut (Ctrl+Alt+J) opens the meeting that is running or about to start, popup or not.
-- **Live tray icon** showing the time left to your next event (`2h`, `45m`, `<1m`).
+- **Live tray icon** showing the time left to your next event (`2h`, `45`, `<1`): blue, then yellow in
+  the last 10 minutes and orange in the last 2. Rest the pointer on it for the title of the event, right-click it for the menu.
 - **Day popover** on a click on the tray icon (or a shortcut): next event, the rest of the day, a month picker to jump to other days.
 - **Google Calendar** and **Outlook / Microsoft 365** (multiple accounts) and **ICS calendars** by web address (iCloud, Outlook, Fastmail, Nextcloud and others), one expandable card per account, an Edit button per calendar for its color (palette, hex or a color picker) and its own reminder times, and a one-click **Sync now**.
 - **Quiet hours and mute**: silent days, a nightly mute window, a quick "mute 1 h" from the tray menu.
@@ -52,8 +54,8 @@ gives you a big **Join** button. Then it gets out of the way and lives in the tr
 
 | | |
 |---|---|
-| ![Day popover](docs/images/popover.png) | ![Calendars settings](docs/images/settings-calendars.png) |
-| ![Alerts settings](docs/images/settings-alerts.png) | |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-calendars-dark.png"><img src="docs/images/settings-calendars-light.png" width="660" alt="Settings, Calendars: accounts on the left, your day on the right"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/popover-dark.png"><img src="docs/images/popover-light.png" width="300" alt="Day popover: the next event and the rest of the day"></picture> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-alerts-dark.png"><img src="docs/images/settings-alerts-light.png" width="660" alt="Settings, Alerts: choices on the left, a preview of the alert on the right"></picture> | |
 
 ## Privacy
 
@@ -104,4 +106,5 @@ calendar and meeting providers are on the roadmap.
 ## License
 
 [MIT](LICENSE). The interface is built with [Slint](https://slint.dev), used under its
-royalty-free license.
+royalty-free license. The fonts are Barlow and Racing Sans One, both under the SIL Open Font License
+([Barlow](assets/fonts/OFL-Barlow.txt), [Racing Sans One](assets/fonts/OFL-RacingSansOne.txt)).

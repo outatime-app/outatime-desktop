@@ -21,7 +21,7 @@ use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
 
 use crate::config::Config;
 use crate::shortcut::hotkeys::{Binding, Hotkeys};
-use crate::ui::live::{fmt_span, fmt_time};
+use crate::ui::live::{fmt_span, fmt_time, split_time, until_text};
 use crate::model::{AlertState, EventRec, MeetingLink, StoredEvent};
 use crate::platform::{self, MonitorInfo};
 use quiet::Quiet;
@@ -589,6 +589,11 @@ impl Alerts {
         let c = self.config.borrow();
         p.set_event_title(e.event.title.clone().into());
         p.set_time_range(format!("{} – {}  ·  {}", fmt_time(e.event.start), fmt_time(e.event.end), fmt_span(e.event.end - e.event.start)).into());
+        let start = fmt_time(e.event.start);
+        let (clock, suffix) = split_time(&start);
+        p.set_start_clock(clock.into());
+        p.set_start_suffix(suffix.into());
+        p.set_until_text(until_text(e.event.start, e.event.end).into());
         p.set_calendar_tone(crate::ui::live::color_from_hex(&e.calendar_color));
         p.set_calendar(e.calendar_name.clone().into());
         p.set_account(e.account_email.clone().into());
@@ -599,6 +604,7 @@ impl Alerts {
         p.set_final_seconds(c.final_alert_secs as i32);
         p.set_snooze_minutes(c.snooze_minutes as i32);
         p.set_secs((e.event.start - now) as i32);
+        p.set_total_secs((e.event.start - now) as i32);
         p.set_duration_secs((e.event.end - e.event.start) as i32);
         p.set_postpone_open(false);
         p.set_confirm_dismiss(false);
@@ -606,10 +612,7 @@ impl Alerts {
         p.set_revealed(false);
         p.set_postpone_mins(ModelRc::new(VecModel::from(postpone_choices(&c))));
         p.set_running(true);
-        let (keys, hint) = match shortcut::captions([&c.alert_join_key, &c.alert_snooze_key, &c.alert_close_key]) {
-            shortcut::Captions::Shared { keys, modifiers } => (keys, crate::t!("Hold {} and press the key shown on a button", modifiers)),
-            shortcut::Captions::Listed([join, snooze, close]) => (Default::default(), format!("{}: {}   ·   {}: {}   ·   {}: {}", crate::t!("Join"), join, crate::t!("Snooze"), snooze, crate::t!("Close"), close)),
-        };
+        let (hint, keys) = shortcut::alert_captions(&c);
         p.set_key_hint(hint.into());
         p.set_key_join(keys[0].clone().into());
         p.set_key_snooze(keys[1].clone().into());

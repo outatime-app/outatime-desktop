@@ -280,6 +280,7 @@ pub fn build_popover(settings: &SettingsWindow, start_day: usize, source: Source
 pub fn build_settings() -> SettingsWindow {
     let s = SettingsWindow::new().unwrap();
     platform::setup_frame_theme(&s);
+    crate::ui::samples::tray_icons(&s);
     s.set_tagline(crate::ui::brand::pick("").into());
     let weak = s.as_weak();
     s.on_tagline_tick(move || {

@@ -1,596 +1,91 @@
-import { Theme, Motion } from "theme.slint";
+import { Theme, Motion, Preview } from "theme.slint";
+import { Icon } from "icons.slint";
 import "../assets/fonts/RacingSansOne-Regular.ttf";
-import { Card, SettingRow, StackedRow, Toggle, VolumeSlider, Chip, Segmented, ChoiceGrid, GhostButton, ButtonIcon, PrimaryButton, CoffeeButton, Divider, Dot, CalendarItem, AccountItem, GoogleLogo, MicrosoftLogo, CalendarLogo, AddMenuButton, Spinner, SearchEntry, Highlight, RowGlow, ShortcutItem } from "widgets.slint";
+import { Tx, Label, Para, Press, Btn, TextBtn, IconBtn, Segments, Toggle, Divider, CalendarItem, AccountItem, EventItem, ProviderLogo, Spinner, SearchEntry, Highlight, RowGlow, ShortcutItem } from "widgets.slint";
+import { TimeFmt, RailItem, SearchBox, Section, Stack, SwitchRow, Notice, Field, TimeBox, ShortcutRow, ColorPicker, VolumeRows } from "settings_parts.slint";
+import { ScreenPreview, DayPreview, SoundPreview, QuietPreview, KeysPreview, LookPreview, InfoPreview, NoteLine, Sample } from "settings_previews.slint";
 
-component NavItem inherits Rectangle {
-    in property <string> label;
-    in property <bool> active;
-    callback clicked();
-    height: 38px;
-    border-radius: 6px;
-    background: root.active ? Theme.selected : (ta.has-hover ? Theme.surface : transparent);
-    HorizontalLayout {
-        padding-left: 14px;
-        Text {
-            text: root.label;
-            color: root.active ? Theme.text : Theme.text-dim;
-            font-size: 14px;
-            font-weight: root.active ? 500 : 400;
-            vertical-alignment: center;
-        }
-    }
-    ta := TouchArea {
-        mouse-cursor: pointer;
-        clicked => { root.clicked(); }
-    }
-}
+export { TimeFmt, Sample, NoteLine }
 
-component PageTitle inherits Rectangle {
-    in property <string> title;
-    in property <string> subtitle;
-    preferred-height: title-lay.preferred-height;
-    // The search glows the title when it leads to a page as a whole.
-    RowGlow { label: root.title; x: -12px; width: parent.width + 24px; height: parent.height; }
-    title-lay := VerticalLayout {
-        spacing: 4px;
-        Text {
-            text: root.title;
-            color: Theme.text;
-            font-size: 24px;
-            font-weight: 500;
-        }
-        Text {
-            text: root.subtitle;
-            color: Theme.text-muted;
-            font-size: 13px;
-            wrap: word-wrap;
-        }
-    }
-}
+// ---------- Calendars ----------
 
-// The search field of the sidebar: a pill with a magnifier and a clear button.
-component SearchBox inherits Rectangle {
-    in-out property <string> value;
-    in property <string> placeholder;
-    callback edited();
-    callback accepted();
-    // Down / Up arrows: step through the results (+1 / -1).
-    callback step(int);
-    out property <bool> focused: input.has-focus;
-    public function focus-input() { input.focus(); }
-    height: 36px;
-    border-radius: 6px;
-    background: Theme.bg;
-    border-width: 1px;
-    border-color: input.has-focus ? Theme.text-dim : Theme.border-strong;
-    animate border-color { duration: Motion.quick; }
-    Text {
-        x: 12px;
-        width: 16px;
-        height: parent.height;
-        text: "\u{E721}";
-        font-family: "Segoe MDL2 Assets";
-        font-size: 13px;
-        color: input.has-focus ? Theme.text : Theme.text-muted;
-        vertical-alignment: center;
-    }
-    FocusScope {
-        capture-key-pressed(e) => {
-            if (e.text == Key.Escape && root.value != "") {
-                root.value = "";
-                root.edited();
-                return accept;
-            }
-            if (e.text == Key.DownArrow) { root.step(1); return accept; }
-            if (e.text == Key.UpArrow) { root.step(-1); return accept; }
-            reject
-        }
-        input := TextInput {
-            x: 34px;
-            width: parent.width - 34px - 34px;
-            height: parent.height;
-            text <=> root.value;
-            edited => { root.edited(); }
-            accepted => { root.accepted(); }
-            color: Theme.text;
-            font-size: 13px;
-            vertical-alignment: center;
-            single-line: true;
-        }
-    }
-    // The shortcut, as a small key cap while the box is idle.
-    if root.value == "" && !input.has-focus : Rectangle {
-        x: parent.width - self.width - 8px;
-        y: (parent.height - self.height) / 2;
-        width: 46px;
-        height: 18px;
-        border-radius: 4px;
-        border-width: 1px;
-        border-color: Theme.text-muted.with-alpha(0.5);
-        Text {
-            width: parent.width;
-            height: parent.height;
-            text: "Ctrl+F";
-            color: Theme.text-muted;
-            font-size: 10px;
-            font-weight: 600;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-        }
-    }
-    if root.value == "" : Text {
-        x: 34px;
-        width: parent.width - 34px - (input.has-focus ? 12px : 62px);
-        height: parent.height;
-        text: root.placeholder;
-        color: Theme.text-muted;
-        font-size: 13px;
-        vertical-alignment: center;
-        overflow: elide;
-    }
-    if root.value != "" : Rectangle {
-        x: parent.width - 28px;
-        y: (parent.height - 20px) / 2;
-        width: 20px;
-        height: 20px;
-        border-radius: 10px;
-        background: clear-ta.has-hover ? Theme.surface-2 : transparent;
-        Text {
-            width: parent.width;
-            height: parent.height;
-            text: "\u{E711}";
-            font-family: "Segoe MDL2 Assets";
-            font-size: 9px;
-            color: Theme.text-dim;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-        }
-        clear-ta := TouchArea {
-            mouse-cursor: pointer;
-            clicked => {
-                root.value = "";
-                root.edited();
-            }
-        }
-    }
-}
-
-// A heading above a group of settings: an icon (Segoe MDL2 glyph) and the group's name.
-component SectionTitle inherits HorizontalLayout {
-    in property <string> glyph;
-    in property <string> text;
-    // A section that has defaults of its own shows a small "Restore defaults" at its right.
-    in property <bool> restorable: false;
-    callback restore();
-    spacing: 10px;
-    padding-top: 6px;
-    padding-bottom: 2px;
-    Rectangle {
+// Color and reminders of one calendar.
+component CalendarEditor inherits Rectangle {
+    in property <CalendarItem> c;
+    in property <[bool]> global-lead-on;
+    in property <[color]> palette;
+    callback set-color(color);
+    callback custom-color(string);
+    callback reset-color();
+    callback lead-toggled(int, bool);
+    callback lead-reset();
+    callback close();
+    property <length> iw: root.width - 28px;
+    property <length> seg-y: why.y + why.preferred-height + 8.6px;
+    property <length> end: root.seg-y + 46px + (root.c.custom-lead ? 22px : 0px);
+    height: root.end + max(30px, saved.preferred-height + 8px);
+    border-radius: 10px;
+    background: Theme.soft;
+    Tx { x: 14px; cy: 20px; text: @tr("Color"); font-weight: 600; }
+    TextBtn { x: parent.width - 14px - self.width; y: 20px - self.height / 2; size: 12.5px; text: @tr("Reset color"); clicked => { root.reset-color(); } }
+    for color[i] in root.palette : Rectangle {
+        x: 14px + Math.mod(i, 6) * 34px;
+        y: 36px + Math.floor(i / 6) * 34px;
         width: 28px;
         height: 28px;
-        border-radius: 8px;
-        background: Theme.surface-2;
-        Text {
-            width: parent.width;
-            height: parent.height;
-            text: root.glyph;
-            font-family: "Segoe MDL2 Assets";
-            font-size: 14px;
-            color: Theme.text-dim;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-        }
-    }
-    Text {
-        text: root.text;
-        color: Theme.text;
-        font-size: 16px;
-        font-weight: 600;
-        vertical-alignment: center;
-        horizontal-stretch: 1;
-    }
-    if root.restorable : Rectangle {
-        preferred-width: reset-text.preferred-width + 20px;
-        height: 28px;
-        border-radius: 6px;
-        background: reset-ta.has-hover ? Theme.surface-2 : transparent;
-        reset-text := Text {
-            width: parent.width;
-            height: parent.height;
-            text: @tr("Restore defaults");
-            color: reset-ta.has-hover ? Theme.text : Theme.text-muted;
-            font-size: 12px;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-        }
-        reset-ta := TouchArea {
-            mouse-cursor: pointer;
-            clicked => { root.restore(); }
-        }
-    }
-}
-
-export global TimeFmt {
-    pure public function pad(n: int) -> string { return n < 10 ? "0\{n}" : "\{n}"; }
-}
-
-// One scrolling column of numbers in the time picker.
-component TimeColumn inherits Rectangle {
-    in property <int> count;
-    in property <int> step: 1;
-    in property <int> current;
-    callback picked(int);
-    // Opens scrolled so the current value sits near the middle.
-    init => {
-        let want = -(root.current / root.step * 32px) + 80px;
-        fl.content-y = Math.min(0px, Math.max(want, 220px - root.count * 32px));
-    }
-    width: 62px;
-    fl := Flickable {
-        content-height: root.count * 32px;
-        for i in root.count : Rectangle {
-            y: i * 32px;
-            height: 32px;
-            x: 4px;
-            width: parent.width - 8px;
-            border-radius: 6px;
-            property <bool> on: i * root.step == root.current;
-            background: on ? Theme.primary : (ta.has-hover ? Theme.surface-2 : transparent);
-            Text {
-                width: parent.width;
-                height: parent.height;
-                text: TimeFmt.pad(i * root.step);
-                color: on ? Theme.on-primary : Theme.text;
-                font-size: 14px;
-                font-weight: on ? 600 : 400;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-            }
-            ta := TouchArea { mouse-cursor: pointer; clicked => { root.picked(i * root.step); } }
-        }
-    }
-}
-
-// A time of day chosen from a picker (hours and minutes), so it is always a valid time.
-component TimeBox inherits Rectangle {
-    // Minutes since midnight.
-    in-out property <int> minutes;
-    callback edited();
-    width: 96px;
-    height: 34px;
-    border-radius: 6px;
-    background: ta.has-hover ? Theme.surface : Theme.bg;
-    border-width: 1px;
-    border-color: fs.has-focus ? Theme.text : Theme.border-strong;
-    function open() {
-        pop.show();
-    }
-    function set(m: int) {
-        root.minutes = Math.max(0, Math.min(1439, m));
-        root.edited();
-    }
-    HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 10px;
-        spacing: 8px;
-        Text {
-            text: TimeFmt.pad(Math.floor(root.minutes / 60)) + ":" + TimeFmt.pad(Math.mod(root.minutes, 60));
-            color: Theme.text;
-            font-size: 14px;
-            vertical-alignment: center;
-            horizontal-stretch: 1;
-        }
-        Text {
-            text: "\u{E70D}";
-            font-family: "Segoe MDL2 Assets";
-            font-size: 10px;
-            color: Theme.text-muted;
-            vertical-alignment: center;
-        }
-    }
-    fs := FocusScope {
-        key-pressed(e) => {
-            if (e.text == " " || e.text == Key.Return) { root.open(); return accept; }
-            if (e.text == Key.UpArrow) { root.set(root.minutes + 5); return accept; }
-            if (e.text == Key.DownArrow) { root.set(root.minutes - 5); return accept; }
-            reject
-        }
-    }
-    ta := TouchArea {
-        mouse-cursor: pointer;
-        clicked => { fs.focus(); root.open(); }
-    }
-    pop := PopupWindow {
-        x: root.width - self.width;
-        y: root.height + 4px;
-        width: 140px;
-        height: 232px;
-        close-policy: close-on-click-outside;
-        Rectangle {
-            background: Theme.bg;
-            border-radius: 10px;
-            border-width: 1px;
-            border-color: Theme.border-strong;
-            drop-shadow-blur: 18px;
-            drop-shadow-color: #00000033;
-            drop-shadow-offset-y: 4px;
-            HorizontalLayout {
-                padding: 6px;
-                hours := TimeColumn {
-                    count: 24;
-                    current: Math.floor(root.minutes / 60);
-                    picked(h) => { root.set(h * 60 + Math.mod(root.minutes, 60)); }
-                }
-                Rectangle { width: 1px; background: Theme.border; }
-                mins := TimeColumn {
-                    count: 12;
-                    step: 5;
-                    current: Math.mod(root.minutes, 60);
-                    picked(m) => { root.set(Math.floor(root.minutes / 60) * 60 + m); pop.close(); }
-                }
-            }
-        }
-    }
-}
-
-// The combination of a shortcut. A click makes it listen: the keys are shown as they are pressed
-// and the combination is taken when they are let go (Esc cancels, Backspace restores the default).
-component ShortcutField inherits Rectangle {
-    in property <ShortcutItem> item;
-    callback start();
-    callback cancel();
-    callback reset();
-    width: 250px;
-    height: 34px;
-    border-radius: 6px;
-    background: root.item.capturing || ta.has-hover ? Theme.surface : Theme.bg;
-    border-width: 1px;
-    border-color: root.item.capturing ? Theme.accent : root.item.warn ? Theme.danger : fs.has-focus ? Theme.text : Theme.border-strong;
-    animate border-color { duration: Motion.quick; }
-    Text {
-        x: 12px;
-        width: parent.width - 24px - 28px;
-        height: parent.height;
-        text: root.item.capturing ? (root.item.live != "" ? root.item.live : @tr("Press keys…")) : root.item.combo;
-        color: root.item.capturing && root.item.live == "" ? Theme.text-muted : Theme.text;
-        font-size: 13px;
-        vertical-alignment: center;
-        overflow: elide;
-    }
-    fs := FocusScope {
-        key-pressed(e) => {
-            if (!root.item.capturing && (e.text == " " || e.text == Key.Return)) { root.start(); return accept; }
-            reject
-        }
-        changed has-focus => { if (!self.has-focus && root.item.capturing) { root.cancel(); } }
-    }
-    ta := TouchArea {
-        mouse-cursor: pointer;
-        clicked => {
-            fs.focus();
-            if (!root.item.capturing) { root.start(); }
-        }
-    }
-    // Back to the default combination.
-    Rectangle {
-        x: parent.width - self.width - 4px;
-        y: (parent.height - self.height) / 2;
-        width: 24px;
-        height: 24px;
-        border-radius: 4px;
-        background: rs.has-hover ? Theme.surface-2 : transparent;
-        Text {
-            width: parent.width;
-            height: parent.height;
-            text: "\u{E777}";
-            font-family: "Segoe MDL2 Assets";
-            font-size: 11px;
-            color: rs.has-hover ? Theme.text : Theme.text-muted;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-        }
-        rs := TouchArea { mouse-cursor: pointer; clicked => { root.reset(); } }
-    }
-}
-
-component HexBox inherits Rectangle {
-    in-out property <string> value;
-    callback accepted(string);
-    width: 104px;
-    height: 30px;
-    border-radius: 6px;
-    background: Theme.bg;
-    border-width: 1px;
-    border-color: input.has-focus ? Theme.text : Theme.border-strong;
-    input := TextInput {
-        x: 8px;
-        width: parent.width - 16px;
-        height: parent.height;
-        text <=> root.value;
-        accepted => { root.accepted(self.text); }
-        color: Theme.text;
-        font-size: 13px;
-        vertical-alignment: center;
-    }
-    if root.value == "" : Text {
-        x: 8px;
-        height: parent.height;
-        text: "#rrggbb";
-        color: Theme.text-muted;
-        font-size: 13px;
-        vertical-alignment: center;
-    }
-}
-
-// A small text button, for a secondary action next to a section title.
-component TextLink inherits Rectangle {
-    in property <string> text;
-    callback clicked();
-    preferred-width: lt.preferred-width + 20px;
-    height: 26px;
-    border-radius: 6px;
-    background: lta.has-hover ? Theme.surface-2 : transparent;
-    lt := Text {
-        width: parent.width;
-        height: parent.height;
-        text: root.text;
-        color: lta.has-hover ? Theme.text : Theme.text-muted;
-        font-size: 12px;
-        horizontal-alignment: center;
-        vertical-alignment: center;
-    }
-    lta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
-}
-
-// Saturation/value square and a hue strip. Nothing is applied until the check button is pressed. `picked` fires when the mouse is let go.
-component ColorPicker inherits VerticalLayout {
-    in property <color> current;
-    callback confirmed(color);
-    property <float> hue;
-    property <float> sat;
-    property <float> val: 1;
-    property <bool> dragging;
-    property <color> shown: Colors.hsv(root.hue, root.sat, root.val, 1);
-    width: 240px;
-    spacing: 10px;
-    function load() {
-        if (!root.dragging) {
-            let h = root.current.to-hsv();
-            root.hue = h.hue;
-            root.sat = h.saturation;
-            root.val = h.value;
-        }
-    }
-    init => { root.load(); }
-    changed current => { root.load(); }
-    Rectangle {
-        height: 130px;
-        border-radius: 6px;
-        clip: true;
-        background: Colors.hsv(root.hue, 1, 1, 1);
-        Rectangle { background: @linear-gradient(90deg, #ffffff 0%, #ffffff00 100%); }
-        Rectangle { background: @linear-gradient(180deg, #00000000 0%, #000000 100%); }
-        Rectangle {
-            x: root.sat * parent.width - self.width / 2;
-            y: (1 - root.val) * parent.height - self.height / 2;
-            width: 14px;
-            height: 14px;
-            border-radius: 7px;
-            border-width: 2px;
-            border-color: #ffffff;
-            background: root.shown;
-            drop-shadow-blur: 3px;
-            drop-shadow-color: #00000088;
-        }
-        sv := TouchArea {
-            mouse-cursor: crosshair;
-            pointer-event(e) => {
-                if (e.button == PointerEventButton.left) {
-                    if (e.kind == PointerEventKind.down) {
-                        root.dragging = true;
-                        root.sat = Math.min(1, Math.max(0, self.mouse-x / self.width));
-                        root.val = 1 - Math.min(1, Math.max(0, self.mouse-y / self.height));
-                    } else if (e.kind == PointerEventKind.up) {
-                        root.dragging = false;
-                    }
-                }
-            }
-            moved => {
-                if (self.pressed) {
-                    root.sat = Math.min(1, Math.max(0, self.mouse-x / self.width));
-                    root.val = 1 - Math.min(1, Math.max(0, self.mouse-y / self.height));
-                }
-            }
-        }
-    }
-    Rectangle {
-        height: 14px;
         border-radius: 7px;
-        background: @linear-gradient(90deg, #ff0000 0%, #ffff00 17%, #00ff00 33%, #00ffff 50%, #0000ff 67%, #ff00ff 83%, #ff0000 100%);
-        Rectangle {
-            x: root.hue / 360 * (parent.width - self.width);
-            width: 14px;
-            height: 14px;
-            border-radius: 7px;
-            border-width: 2px;
-            border-color: #ffffff;
-            background: Colors.hsv(root.hue, 1, 1, 1);
-            drop-shadow-blur: 3px;
-            drop-shadow-color: #00000088;
-        }
-        hue-ta := TouchArea {
-            mouse-cursor: pointer;
-            pointer-event(e) => {
-                if (e.button == PointerEventButton.left) {
-                    if (e.kind == PointerEventKind.down) {
-                        root.dragging = true;
-                        root.hue = Math.min(1, Math.max(0, self.mouse-x / self.width)) * 360;
-                    } else if (e.kind == PointerEventKind.up) {
-                        root.dragging = false;
-                    }
-                }
-            }
-            moved => {
-                if (self.pressed) {
-                    root.hue = Math.min(1, Math.max(0, self.mouse-x / self.width)) * 360;
-                }
-            }
+        background: color;
+        if root.c.tone == color : Icon { size: 18px; line: 2.4px; name: "check"; tone: #ffffff; }
+        Press { radius: 5px; clicked => { root.set-color(color); } }
+    }
+    Field { x: 228px; y: 36px; width: root.iw - 214px; small: true; fill: Theme.card; value: root.c.hex; placeholder: "#rrggbb"; accepted(t) => { root.custom-color(t); } }
+    custom := Btn {
+        x: 228px;
+        y: 70px;
+        width: root.iw - 214px;
+        tall: 28px;
+        size: 13px;
+        pad: 6px;
+        text: @tr("Custom");
+        accessible-role: button;
+        accessible-label: @tr("Pick a color");
+        clicked => { pick-pop.show(); }
+        Timer { interval: 200ms; running: Preview.show == "color"; triggered => { Preview.show = ""; pick-pop.show(); } }
+        pick-pop := PopupWindow {
+            x: 0;
+            y: parent.height + 6px;
+            width: 262px;
+            height: 276px;
+            close-policy: close-on-click-outside;
+            ColorPicker { current: root.c.tone; confirmed(col) => { root.set-color(col); pick-pop.close(); } }
         }
     }
-    HorizontalLayout {
-        alignment: end;
-        Rectangle {
-            width: 32px;
-            height: 32px;
-            border-radius: 16px;
-            background: ok-ta.has-hover ? Theme.surface-2 : transparent;
-            border-width: 1px;
-            border-color: Theme.border-strong;
-            accessible-role: button;
-            accessible-label: @tr("Apply");
-            ButtonIcon {
-                x: (parent.width - self.width) / 2;
-                y: (parent.height - self.height) / 2;
-                name: "check";
-                tone: Theme.text;
-            }
-            ok-ta := TouchArea { mouse-cursor: pointer; clicked => { root.confirmed(root.shown); } }
-        }
+    Tx { x: 14px; cy: 120px; width: root.iw; text: @tr("Reminders for this calendar"); font-weight: 600; overflow: elide; }
+    why := Para {
+        x: 14px;
+        y: 129.4px;
+        width: root.iw;
+        height: self.preferred-height;
+        font-size: 12.5px;
+        leading: 16px;
+        text: root.c.custom-lead ? @tr("Custom times, only for this calendar.") : @tr("Using the global times from Alerts. Pick other times to override them for this calendar.");
     }
-}
-
-component TextBox inherits Rectangle {
-    in-out property <string> value;
-    in property <string> placeholder;
-    callback accepted();
-    callback edited();
-    height: 34px;
-    border-radius: 6px;
-    background: Theme.bg;
-    border-width: 1px;
-    border-color: input.has-focus ? Theme.text : Theme.border-strong;
-    input := TextInput {
-        x: 10px;
-        width: parent.width - 20px;
-        height: parent.height;
-        text <=> root.value;
-        accepted => { root.accepted(); }
-        edited => { root.edited(); }
-        color: Theme.text;
-        font-size: 13px;
-        vertical-alignment: center;
-        single-line: true;
+    Segments {
+        x: 14px;
+        y: root.seg-y;
+        width: root.iw;
+        tall: 28px;
+        size: 13px;
+        fill: Theme.card;
+        options: [@tr("{}m", 1), @tr("{}m", 2), @tr("{}m", 5), @tr("{}m", 10), @tr("{}m", 30)];
+        multi: true;
+        flags: root.c.custom-lead ? root.c.leads : root.global-lead-on;
+        faint: !root.c.custom-lead;
+        toggled(j, v) => { root.lead-toggled(j, v); }
     }
-    if root.value == "" : Text {
-        x: 10px;
-        width: parent.width - 20px;
-        height: parent.height;
-        text: root.placeholder;
-        color: Theme.text-muted;
-        font-size: 13px;
-        vertical-alignment: center;
-        overflow: elide;
-    }
+    if root.c.custom-lead : TextBtn { x: 14px; y: root.seg-y + 50px - self.height / 2; size: 12.5px; text: @tr("Use global times"); clicked => { root.lead-reset(); } }
+    saved := Para { x: 14px; y: root.end + 11px - self.height / 2 + (self.height > 20px ? 2px : 0px); width: shut.x - 22px; height: self.preferred-height; font-size: 12.5px; leading: 16px; text: @tr("Changes are saved as you make them."); }
+    shut := Btn { x: parent.width - 14px - self.width; y: root.end - 2px; width: max(74px, self.natural); tall: 30px; text: @tr("Close"); clicked => { root.close(); } }
 }
 
 component CalendarsPage inherits VerticalLayout {
@@ -603,9 +98,10 @@ component CalendarsPage inherits VerticalLayout {
     in-out property <string> ics-url;
     in-out property <string> ics-name;
     // True once the user typed in the name field: the suggested name then stops following the address.
-    property <bool> name-touched;
+    in-out property <bool> name-touched;
     // Account being asked "remove it?"; -1 when none.
     property <int> confirm-id: -1;
+    Timer { interval: 200ms; running: Preview.show == "remove"; triggered => { Preview.show = ""; root.confirm-id = root.open-id; } }
     // The account whose calendars are showing (an accordion: one at a time); -1 when none.
     in-out property <int> open-id: -1;
     // The calendar whose color and reminders are showing; -1 when none.
@@ -616,12 +112,11 @@ component CalendarsPage inherits VerticalLayout {
     callback set-color(int, color);
     callback custom-color(int, string);
     callback reset-color(int);
-    property <[color]> palette: [#4f6bed, #0ea5e9, #14b8a6, #22c55e, #84cc16, #f59e0b, #f97316, #ef4444, #ec4899, #a855f7, #64748b, #a16207];
+    // They stand out on the light and on the dark card (3:1 or more), and none is the blue of the brand.
+    property <[color]> palette: [#e0483a, #d9730d, #b57f00, #76901c, #2f9950, #0f9488, #1c8fd0, #8a5cf0, #ad4fd6, #d6409a, #a0613c, #6d7a8f];
     callback toggled(int, bool);
     callback ics-url-edited(string);
     callback open-link(string);
-    callback add();
-    callback add-microsoft();
     callback add-ics(string, string);
     callback cancel-login();
     callback reconnect(int);
@@ -629,581 +124,218 @@ component CalendarsPage inherits VerticalLayout {
     callback sync-account(int);
     in property <int> sync-id;
     in property <int> sync-state;
-    spacing: 20px;
-    PageTitle {
-        title: @tr("Calendars");
-        subtitle: @tr("Connect your accounts and choose which of their calendars alert you.");
-    }
-    HorizontalLayout {
-        spacing: 12px;
-        if root.login-pending : VerticalLayout { alignment: center; Spinner { } }
-        Text {
-            text: root.login-pending ? (root.ics-open ? @tr("Checking the calendar…") : @tr("Waiting for the browser to finish signing in…")) : "";
-            color: Theme.text-muted;
-            font-size: 12px;
-            vertical-alignment: center;
-            horizontal-stretch: 1;
-            overflow: elide;
-        }
-        if !root.login-pending : AddMenuButton {
-            text: @tr("Add calendar");
-            ics-label: @tr("ICS calendar (web address)");
-            google-label: "Google";
-            ics => { root.ics-open = true; root.name-touched = false; root.ics-name = ""; }
-            google => { root.ics-open = false; root.add(); }
-            microsoft-label: "Microsoft (Outlook)";
-            microsoft => { root.ics-open = false; root.add-microsoft(); }
-        }
-        if root.login-pending : GhostButton {
-            text: @tr("Cancel");
-            clicked => { root.cancel-login(); }
-        }
-    }
-    if root.ics-open : Card {
-        VerticalLayout {
-            padding: 20px;
-            spacing: 10px;
-            Text { text: @tr("Add an ICS calendar"); color: Theme.text; font-size: 15px; font-weight: 500; }
-            Text {
-                text: @tr("Paste the address of a calendar published as an .ics file (https:// or webcal://). Most calendar services can publish one. The address is kept in the Windows Credential Manager.");
-                color: Theme.text-muted;
-                font-size: 12px;
-                wrap: word-wrap;
-            }
-            // What an ICS address cannot do, said before the user relies on it.
-            Rectangle {
-                background: Theme.surface-2;
-                border-radius: 6px;
-                preferred-height: note-lay.preferred-height;
-                note-lay := VerticalLayout {
-                    padding: 10px;
-                    spacing: 4px;
-                    Text { text: @tr("Good to know"); color: Theme.text; font-size: 12px; font-weight: 600; }
-                    Text {
-                        text: @tr("Calendar services refresh these addresses slowly, sometimes only every few hours, so a new or moved event can reach OUTATIME late. The address does not say how you replied, so declined events are not skipped. Each calendar needs its own address. Signing in to the account (where available) is faster and complete.");
-                        color: Theme.text-dim;
-                        font-size: 12px;
-                        wrap: word-wrap;
-                    }
-                }
-            }
-            Text { text: @tr("Where do I find the address? Official guides:"); color: Theme.text-muted; font-size: 12px; wrap: word-wrap; }
-            HorizontalLayout {
-                spacing: 8px;
-                alignment: start;
-                GhostButton { text: "Google"; clicked => { root.open-link("https://support.google.com/calendar/answer/37648"); } }
-                GhostButton { text: "Outlook"; clicked => { root.open-link("https://support.microsoft.com/en-us/outlook/share-your-calendar-in-outlook-on-the-web"); } }
-                GhostButton { text: "iCloud"; clicked => { root.open-link("https://support.apple.com/guide/icloud/share-a-calendar-mm6b1a9479/icloud"); } }
-                GhostButton { text: "Proton"; clicked => { root.open-link("https://proton.me/support/share-calendar-via-link"); } }
-                GhostButton { text: "Fastmail"; clicked => { root.open-link("https://www.fastmail.help/hc/en-us/articles/1500000279861-Public-calendars"); } }
-            }
-            TextBox {
+    alignment: start;
+
+    if root.ics-open : VerticalLayout {
+        alignment: start;
+        Section { first: true; text: @tr("Add an ICS calendar"); }
+        Stack { label: ""; hint: @tr("Paste the address of a calendar published as an .ics file (https:// or webcal://). Most calendar services can publish one. The address is kept in the Windows Credential Manager."); below: 0px; }
+        Stack {
+            label: @tr("Calendar address");
+            gap: 1.6px;
+            below: 12px;
+            Field {
                 value <=> root.ics-url;
-                placeholder: @tr("Calendar address");
+                placeholder: "https://";
+                bad: root.note != "" && !root.login-pending;
                 edited => { if (!root.name-touched) { root.ics-name = ""; } root.ics-url-edited(root.ics-url); }
                 accepted => { root.add-ics(root.ics-url, root.ics-name); }
             }
-            TextBox {
+        }
+        Stack {
+            label: @tr("Name");
+            gap: 1.6px;
+            below: 14px;
+            Field {
                 value <=> root.ics-name;
-                placeholder: @tr("Name");
                 edited => { root.name-touched = true; }
                 accepted => { root.add-ics(root.ics-url, root.ics-name); }
             }
-            if root.note != "" : Text {
-                text: root.note;
-                color: Theme.accent-text;
-                font-size: 12px;
-                wrap: word-wrap;
-            }
-            HorizontalLayout {
-                spacing: 8px;
-                alignment: end;
-                if root.login-pending : VerticalLayout { alignment: center; Spinner { } }
-                if root.login-pending : VerticalLayout {
-                    alignment: center;
-                    Text { text: @tr("Checking the calendar…"); color: Theme.text-muted; font-size: 12px; }
-                }
-                GhostButton { text: @tr("Cancel"); clicked => { if (root.login-pending) { root.cancel-login(); } root.ics-open = false; } }
-                PrimaryButton {
-                    text: @tr("Add");
-                    compact: true;
-                    opacity: root.login-pending || root.ics-url == "" ? 0.5 : 1;
-                    clicked => { root.add-ics(root.ics-url, root.ics-name); }
-                }
-            }
         }
-    }
-    if root.accounts.length == 0 && !root.ics-open : Card {
-        // Every piece sits in a box without a size of its own: a fixed-width child would cap
-        // the width of the whole page.
-        VerticalLayout {
-            alignment: center;
-            spacing: 14px;
-            padding-top: 28px;
-            padding-bottom: 28px;
-            padding-left: 32px;
-            padding-right: 32px;
-            Rectangle {
-                height: 60px;
-                Rectangle {
-                    x: (parent.width - self.width) / 2;
-                    width: 60px;
-                    height: 60px;
-                    border-radius: 30px;
-                    background: Theme.bg;
-                    border-width: 1px;
-                    border-color: Theme.border;
-                    // A calendar page with a plus: add a calendar to start.
-                    Path {
-                        x: 16px;
-                        y: 16px;
-                        width: 28px;
-                        height: 28px;
-                        viewbox-width: 24;
-                        viewbox-height: 24;
-                        stroke: Theme.accent;
-                        stroke-width: 1.7px;
-                        stroke-line-cap: round;
-                        stroke-line-join: round;
-                        commands: "M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M3 10h18 M8 2v4 M16 2v4 M12 13v5 M9.5 15.5h5";
-                    }
-                }
-            }
-            Rectangle {
-                height: 24px;
-                Text {
-                    width: parent.width;
-                    height: parent.height;
-                    text: @tr("No calendar connected yet");
-                    color: Theme.text;
-                    font-size: 16px;
-                    font-weight: 500;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                }
-            }
-            Rectangle {
-                height: 56px;
-                Text {
-                    width: parent.width;
-                    height: parent.height;
-                    text: @tr("Add a calendar to get an alert before every event, with a Join button when there is a link.");
-                    color: Theme.text-muted;
-                    font-size: 13px;
-                    horizontal-alignment: center;
-                    vertical-alignment: top;
-                    wrap: word-wrap;
-                }
-            }
-        }
-    }
-    for a[ai] in root.accounts : Card {
-        // Header: tap it to show or hide the account's calendars.
+        if root.note != "" : Notice { text: root.note; tone: Theme.danger; icon: "alert"; }
         Rectangle {
-            height: 68px;
-            TouchArea {
-                mouse-cursor: pointer;
-                clicked => { root.open-id = root.open-id == a.id ? -1 : a.id; root.open-row = -1; root.confirm-id = -1; }
-            }
-            HorizontalLayout {
-                spacing: 14px;
-                VerticalLayout {
-                    alignment: center;
-                    Rectangle {
-                        width: 38px;
-                        height: 38px;
-                        border-radius: 19px;
-                        background: Theme.bg;
-                        border-width: 1px;
-                        border-color: Theme.border;
-                        if a.kind == "google" : GoogleLogo { size: 20px; x: 9px; y: 9px; }
-                        if a.kind == "microsoft" : MicrosoftLogo { size: 20px; x: 9px; y: 9px; }
-                        if a.kind == "ics" : CalendarLogo { size: 20px; x: 9px; y: 9px; }
-                    }
-                }
-                VerticalLayout {
-                    horizontal-stretch: 1;
-                    alignment: center;
-                    spacing: 2px;
-                    Text { text: a.email; color: Theme.text; font-size: 14px; overflow: elide; }
-                    HorizontalLayout {
-                        spacing: 6px;
-                        alignment: start;
-                        VerticalLayout { alignment: center; Dot { tone: a.failing ? Theme.danger : a.needs-reauth ? Theme.accent : Theme.success; } }
-                        Text { text: a.status; color: a.failing ? Theme.danger : a.needs-reauth ? Theme.accent-text : Theme.text-dim; font-size: 12px; vertical-alignment: center; }
-                        Text { text: "·  " + a.calendars; color: Theme.text-muted; font-size: 12px; vertical-alignment: center; overflow: elide; }
-                    }
-                }
-                if a.needs-reauth : VerticalLayout {
-                    alignment: center;
-                    PrimaryButton {
-                        text: @tr("Reconnect");
-                        height: 32px;
-                        clicked => { root.reconnect(ai); }
-                    }
-                }
-                if !a.needs-reauth : HorizontalLayout {
-                    spacing: 6px;
-                    property <bool> mine: root.sync-id == a.id && root.sync-state != 0;
-                    // The label doubles as the tooltip: "Sync now" while the mouse is on the icon, else the result.
-                    if self.mine || (sync-ta.has-hover && root.sync-state == 0) : VerticalLayout {
-                        alignment: center;
-                        Text {
-                            text: !self.mine-text ? @tr("Sync now") : root.sync-state == 1 ? @tr("Syncing…") : root.sync-state == 2 ? @tr("Updated") : @tr("Failed");
-                            property <bool> mine-text: root.sync-id == a.id && root.sync-state != 0;
-                            color: root.sync-state == 2 ? Theme.success : root.sync-state == 3 ? Theme.accent-text : Theme.text-muted;
-                            font-size: 12px;
-                        }
-                    }
-                    VerticalLayout {
-                        alignment: center;
-                        Rectangle {
-                            width: 32px;
-                            height: 32px;
-                            border-radius: 6px;
-                            background: sync-ta.has-hover && root.sync-state == 0 ? Theme.surface-2 : transparent;
-                            accessible-role: button;
-                            accessible-label: @tr("Sync now");
-                            // Two circular arrows; they turn while a sync runs.
-                            if !(root.sync-id == a.id && (root.sync-state == 2 || root.sync-state == 3)) : Path {
-                                x: (parent.width - 16px) / 2;
-                                y: (parent.height - 16px) / 2;
-                                width: 16px;
-                                height: 16px;
-                                viewbox-width: 24;
-                                viewbox-height: 24;
-                                stroke: root.sync-id == a.id && root.sync-state == 1 ? Theme.accent : Theme.text-dim;
-                                stroke-width: 1.7px;
-                                stroke-line-cap: round;
-                                stroke-line-join: round;
-                                commands: "M20 11a8 8 0 0 0 -14.5 -4 M5.5 3v4h4 M4 13a8 8 0 0 0 14.5 4 M18.5 21v-4h-4";
-                                transform-rotation: root.sync-id == a.id && root.sync-state == 1 ? Math.mod(animation-tick() / 1s, 1) * 360deg : 0deg;
-                            }
-                            if root.sync-id == a.id && (root.sync-state == 2 || root.sync-state == 3) : Text {
-                                width: parent.width;
-                                height: parent.height;
-                                text: root.sync-state == 2 ? "\u{E73E}" : "\u{E783}";
-                                font-family: "Segoe MDL2 Assets";
-                                font-size: 14px;
-                                color: root.sync-id == a.id && root.sync-state == 2 ? Theme.success : root.sync-id == a.id && root.sync-state == 3 ? Theme.accent-text : root.sync-id == a.id && root.sync-state == 1 ? Theme.accent : Theme.text-dim;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
-                            }
-                            sync-ta := TouchArea {
-                                mouse-cursor: root.sync-state == 0 ? pointer : default;
-                                enabled: root.sync-state == 0;
-                                clicked => { root.sync-account(ai); }
-                            }
-                        }
-                    }
-                }
-                VerticalLayout {
-                    alignment: center;
-                    Text {
-                        width: 20px;
-                        text: root.open-id == a.id ? "\u{E70E}" : "\u{E70D}";
-                        font-family: "Segoe MDL2 Assets";
-                        font-size: 12px;
-                        color: Theme.text-dim;
-                        horizontal-alignment: center;
-                    }
-                }
-            }
+            height: 55px;
+            if root.login-pending : Spinner { x: 0; y: 11px; size: 18px; }
+            if root.login-pending : Tx { x: 26px; cy: 20px; width: cancel.x - 34px; text: @tr("Checking the calendar…"); color: Theme.mute; overflow: elide; }
+            cancel := Btn { x: add.x - 8px - self.width; y: 0; width: max(84px, self.natural); text: @tr("Cancel"); clicked => { if (root.login-pending) { root.cancel-login(); } root.ics-open = false; } }
+            add := Btn { x: parent.width - self.width; y: 0; width: max(84px, self.natural); kind: "fill"; text: @tr("Add"); enabled: !root.login-pending && root.ics-url != ""; clicked => { root.add-ics(root.ics-url, root.ics-name); } }
         }
-        if root.open-id == a.id : VerticalLayout {
-            Divider { }
-            Rectangle { height: 10px; }
-            Text {
-                text: a.provider;
-                color: Theme.text-muted;
-                font-size: 12px;
-                wrap: word-wrap;
+        Para { text: @tr("Where do I find the address? Official guides:"); }
+        HorizontalLayout {
+            padding-top: 1px;
+            padding-bottom: 13px;
+            spacing: 18px;
+            alignment: start;
+            TextBtn { size: 13.5px; text: "Google"; clicked => { root.open-link("https://support.google.com/calendar/answer/37648"); } }
+            TextBtn { size: 13.5px; text: "Outlook"; clicked => { root.open-link("https://support.microsoft.com/en-us/outlook/share-your-calendar-in-outlook-on-the-web"); } }
+            TextBtn { size: 13.5px; text: "iCloud"; clicked => { root.open-link("https://support.apple.com/guide/icloud/share-a-calendar-mm6b1a9479/icloud"); } }
+            TextBtn { size: 13.5px; text: "Proton"; clicked => { root.open-link("https://proton.me/support/share-calendar-via-link"); } }
+            TextBtn { size: 13.5px; text: "Fastmail"; clicked => { root.open-link("https://www.fastmail.help/hc/en-us/articles/1500000279861-Public-calendars"); } }
+        }
+        // What an ICS address cannot do, said before the user relies on it.
+        Stack { label: @tr("Good to know"); hint: @tr("Calendar services refresh these addresses slowly, sometimes only every few hours, so a new or moved event can reach OUTATIME late. The address does not say how you replied, so declined events are not skipped. Each calendar needs its own address. Signing in to the account (where available) is faster and complete."); }
+    }
+
+    if root.accounts.length == 0 && !root.ics-open && !root.login-pending : Rectangle {
+        height: 282px;
+        Rectangle {
+            y: 22px;
+            height: max(240px, empty-text.y + empty-text.preferred-height + 24px);
+            border-radius: 12px;
+            background: Theme.soft;
+            Image { x: (parent.width - 64px) / 2; y: 28px; width: 64px; height: 64px; source: @image-url("../assets/svg/mark.svg"); }
+            Tx { x: (parent.width - self.width) / 2; cy: 122px; text: @tr("No calendar connected yet"); font-size: 18px; font-weight: 700; }
+            empty-text := Para { x: 40px; y: 141.3px; width: parent.width - 80px; height: self.preferred-height; leading: 20px; font-size: 14px; horizontal-alignment: TextHorizontalAlignment.center; text: @tr("Add a calendar to get an alert before every event, with a Join button when there is a link."); }
+        }
+    }
+
+    if !root.ics-open : VerticalLayout {
+        alignment: start;
+        for a[ai] in root.accounts : VerticalLayout {
+            // Header: a click shows or hides the account's calendars.
+            head := Rectangle {
+                property <bool> mine: root.sync-id == a.id && root.sync-state != 0;
+                property <string> say: self.mine ? (root.sync-state == 1 ? @tr("Syncing…") : root.sync-state == 2 ? @tr("Updated") : @tr("Failed")) : sync.has-hover && root.sync-state == 0 ? @tr("Sync now") : "";
+                property <color> say-tone: !self.mine || root.sync-state == 1 ? Theme.mute : root.sync-state == 2 ? Theme.success : Theme.danger;
+                // Where the words of the row must end.
+                property <length> room: a.needs-reauth ? fix.x - 8px : self.say != "" ? word.x - 8px : self.width - 66px;
+                height: root.open-id == a.id ? 43px : 48px;
+                Press { y: 0; height: 42px; radius: 4px; clicked => { root.open-id = root.open-id == a.id ? -1 : a.id; root.open-row = -1; root.confirm-id = -1; } }
+                ProviderLogo { x: 0; y: 9px; size: 22px; kind: a.kind; }
+                Tx { x: 34px; cy: 12px; width: head.room - 34px; text: a.email; font-size: 15px; font-weight: 700; overflow: elide; }
+                Rectangle { x: 34px; y: 27px; width: 8px; height: 8px; border-radius: 4px; background: a.failing ? Theme.danger : a.needs-reauth ? Theme.yellow : Theme.success; }
+                Tx { x: 48px; cy: 31px; width: head.room - 48px; text: a.status + "  ·  " + a.calendars; color: a.failing ? Theme.danger : a.needs-reauth ? Theme.live : Theme.mute; font-size: 13px; font-weight: 400; overflow: elide; }
+                fix := Btn { visible: a.needs-reauth; enabled: a.needs-reauth; x: parent.width - 28px - self.width; y: 5px; width: max(92px, self.natural); tall: 32px; kind: "fill"; text: @tr("Reconnect"); clicked => { root.reconnect(ai); } }
+                word := Tx { visible: head.say != "" && !a.needs-reauth; x: parent.width - 64px - self.width; cy: 21px; text: head.say; color: head.say-tone; font-size: 13px; font-weight: head.mine && root.sync-state >= 2 ? 600 : 500; }
+                sync := IconBtn {
+                    visible: !a.needs-reauth && !head.mine;
+                    live: !a.needs-reauth && root.sync-state == 0;
+                    x: parent.width - 58px;
+                    y: 5px;
+                    size: 32px;
+                    icon-size: 20px;
+                    flat: true;
+                    name: "sync";
+                    accessible-role: button;
+                    accessible-label: @tr("Sync now");
+                    clicked => { root.sync-account(ai); }
+                }
+                if head.mine && root.sync-state == 1 && !a.needs-reauth : Spinner { x: parent.width - 52px; y: 11px; size: 20px; }
+                if head.mine && root.sync-state >= 2 && !a.needs-reauth : Icon { x: parent.width - 52px; y: 11px; size: 20px; name: root.sync-state == 2 ? "check" : "alert"; tone: head.say-tone; }
+                Icon { x: parent.width - 20px; y: 11px; size: 20px; name: root.open-id == a.id ? "up" : "down"; tone: Theme.mute; }
             }
-            for c[i] in root.calendars : VerticalLayout {
-                if c.account-id == a.id : VerticalLayout {
-                    if i > 0 && root.calendars[i - 1].account-id == c.account-id : Divider { }
-                    Rectangle {
-                        height: 56px;
-                        HorizontalLayout {
-                            spacing: 12px;
-                            VerticalLayout {
-                                alignment: center;
-                                Rectangle {
-                                    width: 20px;
-                                    height: 20px;
-                                    border-radius: 10px;
-                                    background: c.tone;
-                                    border-width: 1px;
-                                    border-color: Theme.border-strong;
-                                }
-                            }
-                            VerticalLayout {
-                                horizontal-stretch: 1;
-                                alignment: center;
-                                spacing: 2px;
-                                Text { text: c.name; color: Theme.text; font-size: 14px; overflow: elide; }
-                                Text {
-                                    text: c.custom-lead ? @tr("Reminders: {}", c.lead) : @tr("Reminders: as set in Alerts");
-                                    color: Theme.text-muted;
-                                    font-size: 12px;
-                                    overflow: elide;
-                                }
-                            }
-                            // Icon only; the label shows while the mouse is on it (the tooltip).
-                            HorizontalLayout {
-                                spacing: 6px;
-                                VerticalLayout {
-                                    alignment: center;
-                                    Rectangle {
-                                        width: 32px;
-                                        height: 32px;
-                                        border-radius: 6px;
-                                        background: edit-ta.has-hover || root.open-row == i ? Theme.surface-2 : transparent;
-                                        accessible-role: button;
-                                        accessible-label: root.open-row == i ? @tr("Close") : @tr("Edit");
-                                        // Drawn to the left of the button without taking room in the row.
-                                        if edit-ta.has-hover : Text {
-                                            x: -self.width - 8px;
-                                            y: (parent.height - self.height) / 2;
-                                            text: root.open-row == i ? @tr("Close") : @tr("Edit");
-                                            color: Theme.text-muted;
-                                            font-size: 12px;
-                                        }
-                                        ButtonIcon {
-                                            x: (parent.width - self.width) / 2;
-                                            y: (parent.height - self.height) / 2;
-                                            name: root.open-row == i ? "close" : "edit";
-                                            tone: edit-ta.has-hover || root.open-row == i ? Theme.text : Theme.text-dim;
-                                        }
-                                        edit-ta := TouchArea {
-                                            mouse-cursor: pointer;
-                                            clicked => { root.open-row = root.open-row == i ? -1 : i; }
-                                        }
-                                    }
-                                }
-                            }
-                            VerticalLayout {
-                                alignment: center;
-                                Toggle {
-                                    checked: c.enabled;
-                                    toggled(v) => { root.toggled(i, v); }
-                                }
-                            }
-                        }
+            if root.open-id == a.id : VerticalLayout {
+                padding-left: 34px;
+                Para { text: a.provider; font-size: 12.5px; leading: 16px; }
+                Rectangle { height: 5px; }
+                for c[i] in root.calendars : VerticalLayout {
+                    if c.account-id == a.id : Rectangle {
+                        height: 46px;
+                        Rectangle { x: 0; y: 9px; width: 6px; height: 28px; border-radius: 3px; background: c.tone; }
+                        Tx { x: 16px; cy: 14px; width: edit.x - 24px; text: c.name; font-weight: 600; opacity: c.enabled ? 1 : 0.6; overflow: elide; }
+                        Tx { x: 16px; cy: 32px; width: edit.x - 24px; text: c.custom-lead ? @tr("Reminders: {}", c.lead) : @tr("Reminders: as set in Alerts"); color: Theme.mute; font-size: 12px; font-weight: 400; overflow: elide; }
+                        edit := TextBtn { x: parent.width - 58px - self.width; y: 22px - self.height / 2; text: root.open-row == i ? @tr("Close") : @tr("Edit"); clicked => { root.open-row = root.open-row == i ? -1 : i; } }
+                        Toggle { x: parent.width - 44px; y: 10px; checked: c.enabled; toggled(v) => { root.toggled(i, v); } }
                     }
-                    if root.open-row == i : HorizontalLayout {
-                        padding-left: 32px;
-                        padding-bottom: 14px;
-                        // The editor: one inset block, two sections with the same shape (title, link, controls).
-                        Rectangle {
-                            background: Theme.bg;
-                            border-radius: 8px;
-                            border-width: 1px;
-                            border-color: Theme.border;
-                            VerticalLayout {
-                                padding: 16px;
-                                spacing: 20px;
-                                VerticalLayout {
-                                    spacing: 10px;
-                                    HorizontalLayout {
-                                        Text { text: @tr("Color"); color: Theme.text; font-size: 13px; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; }
-                                        TextLink { text: @tr("Reset color"); clicked => { root.reset-color(i); } }
-                                    }
-                                    HorizontalLayout {
-                                        spacing: 8px;
-                                        for color in root.palette : Rectangle {
-                                            width: 24px;
-                                            height: 24px;
-                                            border-radius: 12px;
-                                            background: color;
-                                            border-width: c.tone == color ? 3px : 1px;
-                                            border-color: c.tone == color ? Theme.text : Theme.border-strong;
-                                            TouchArea {
-                                                mouse-cursor: pointer;
-                                                clicked => { root.set-color(i, color); }
-                                            }
-                                        }
-                                        Rectangle { horizontal-stretch: 1; }
-                                    }
-                                    HorizontalLayout {
-                                        spacing: 8px;
-                                        VerticalLayout { alignment: center; Text { text: @tr("Custom"); color: Theme.text-muted; font-size: 12px; } }
-                                        VerticalLayout { alignment: center; HexBox { value: c.hex; accepted(t) => { root.custom-color(i, t); } } }
-                                        // The round rainbow opens the picker; a click anywhere else closes it.
-                                        VerticalLayout {
-                                            alignment: center;
-                                            Rectangle {
-                                                width: 30px;
-                                                height: 30px;
-                                                border-radius: 15px;
-                                                background: @linear-gradient(135deg, #ff5a5a 0%, #ffd23f 25%, #4fd16a 50%, #3fa7ff 75%, #b46bff 100%);
-                                                border-width: 1px;
-                                                border-color: swatch-ta.has-hover ? Theme.text : Theme.border-strong;
-                                                accessible-role: button;
-                                                accessible-label: @tr("Pick a color");
-                                                swatch-ta := TouchArea {
-                                                    mouse-cursor: pointer;
-                                                    clicked => { pick-pop.show(); }
-                                                }
-                                                pick-pop := PopupWindow {
-                                                    x: 0px;
-                                                    y: parent.height + 6px;
-                                                    width: 264px;
-                                                    close-policy: close-on-click-outside;
-                                                    Rectangle {
-                                                        background: Theme.bg;
-                                                        border-radius: 8px;
-                                                        border-width: 1px;
-                                                        border-color: Theme.border-strong;
-                                                        VerticalLayout {
-                                                            padding: 12px;
-                                                            ColorPicker { current: c.tone; confirmed(col) => { pick-pop.close(); root.set-color(i, col); } }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        Rectangle { horizontal-stretch: 1; }
-                                    }
-                                }
-                                Divider { }
-                                VerticalLayout {
-                                    spacing: 10px;
-                                    HorizontalLayout {
-                                        Text { text: @tr("Reminders for this calendar"); color: Theme.text; font-size: 13px; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; }
-                                        if c.custom-lead : TextLink { text: @tr("Use global times"); clicked => { root.lead-reset(i); } }
-                                    }
-                                    Text {
-                                        text: c.custom-lead ? @tr("Custom times, only for this calendar.") : @tr("Using the global times from Alerts. Pick other times to override them for this calendar.");
-                                        color: Theme.text-muted;
-                                        font-size: 12px;
-                                        wrap: word-wrap;
-                                    }
-                                    HorizontalLayout {
-                                        spacing: 6px;
-                                        for label[j] in [@tr("{}m", 1), @tr("{}m", 2), @tr("{}m", 5), @tr("{}m", 10), @tr("{}m", 30)] : Chip {
-                                            text: label;
-                                            controlled: true;
-                                            checked: c.custom-lead ? c.leads[j] : root.global-lead-on[j];
-                                            toggled(v) => { root.lead-toggled(i, j, v); }
-                                        }
-                                        Rectangle { horizontal-stretch: 1; }
-                                    }
-                                }
-                                Text { text: @tr("Changes are saved as you make them."); color: Theme.text-muted; font-size: 12px; }
-                            }
+                    if c.account-id == a.id && root.open-row == i : VerticalLayout {
+                        padding-top: 2px;
+                        padding-bottom: 8px;
+                        CalendarEditor {
+                            c: c;
+                            global-lead-on: root.global-lead-on;
+                            palette: root.palette;
+                            set-color(t) => { root.set-color(i, t); }
+                            custom-color(t) => { root.custom-color(i, t); }
+                            reset-color => { root.reset-color(i); }
+                            lead-toggled(j, v) => { root.lead-toggled(i, j, v); }
+                            lead-reset => { root.lead-reset(i); }
+                            close => { root.open-row = -1; }
                         }
                     }
                 }
+                // What can be done with the account itself.
+                if root.confirm-id != a.id : Rectangle {
+                    height: 30px;
+                    TextBtn { x: 0; y: 14px - self.height / 2; tone: Theme.danger; ring: Theme.danger; text: @tr("Remove"); clicked => { root.confirm-id = a.id; } }
+                }
+                if root.confirm-id == a.id : Rectangle {
+                    preferred-height: ask.preferred-height + 73px;
+                    Rectangle {
+                        y: 4px;
+                        height: parent.height - 14px;
+                        border-radius: 8px;
+                        background: Theme.soft;
+                        ask := Para { x: 12px; y: 8px; width: parent.width - 24px; height: self.preferred-height; text: @tr("Remove this account and its calendars?"); color: Theme.ink; font-size: 13.5px; font-weight: 600; }
+                        yes := Btn { x: 12px; y: parent.height - 42px; width: max(110px, self.natural); tall: 32px; kind: "red"; text: @tr("Yes, remove"); clicked => { root.confirm-id = -1; root.open-id = -1; root.remove(ai); } }
+                        Btn { x: yes.x + yes.width + 8px; y: parent.height - 42px; width: max(80px, self.natural); tall: 32px; text: @tr("Cancel"); clicked => { root.confirm-id = -1; } }
+                    }
+                }
             }
+            Rectangle { height: 4px; }
             Divider { }
-            // What can be done with the account itself.
+            Rectangle { height: 6px; }
+        }
+        if root.login-pending : VerticalLayout {
+            padding-top: 6px;
+            padding-bottom: 14px;
             Rectangle {
-                height: 52px;
-                HorizontalLayout {
-                    spacing: 8px;
-                    alignment: end;
-                    if root.confirm-id == a.id : VerticalLayout {
-                        horizontal-stretch: 1;
-                        alignment: center;
-                        Text { text: @tr("Remove this account and its calendars?"); color: Theme.accent-text; font-size: 12px; overflow: elide; }
-                    }
-                    if root.confirm-id == a.id : VerticalLayout {
-                        alignment: center;
-                        GhostButton { text: @tr("Cancel"); height: 32px; clicked => { root.confirm-id = -1; } }
-                    }
-                    VerticalLayout {
-                        alignment: center;
-                        GhostButton {
-                            text: root.confirm-id == a.id ? @tr("Yes, remove") : @tr("Remove");
-                            icon: root.confirm-id == a.id ? "" : "trash";
-                            height: 32px;
-                            tone: Theme.accent-text;
-                            clicked => {
-                                if (root.confirm-id == a.id) {
-                                    root.confirm-id = -1;
-                                    root.open-id = -1;
-                                    root.remove(ai);
-                                } else {
-                                    root.confirm-id = a.id;
-                                }
-                            }
-                        }
-                    }
-                }
+                preferred-height: wait.preferred-height + 78px;
+                border-radius: 10px;
+                background: Theme.soft;
+                Spinner { x: 14px; y: 16px; size: 22px; }
+                wait := Para { x: 46px; y: 17.3px; width: parent.width - 60px; height: self.preferred-height; text: @tr("Waiting for the browser to finish signing in…"); color: Theme.ink; font-size: 14px; font-weight: 500; leading: 19px; }
+                Btn { x: 46px; y: parent.height - 44px; width: max(84px, self.natural); tall: 32px; text: @tr("Cancel"); clicked => { root.cancel-login(); } }
             }
         }
+        if root.note != "" : VerticalLayout { Notice { text: root.note; tone: Theme.danger; icon: "alert"; } }
     }
-    if root.note != "" && !root.ics-open : Text {
-        text: root.note;
-        color: Theme.accent-text;
-        font-size: 13px;
-        wrap: word-wrap;
-    }
-    Rectangle { vertical-stretch: 1; }
 }
 
-/// Volume, fade-in and "louder if ignored" for one kind of alert.
-component VolumeRows inherits VerticalLayout {
-    in-out property <float> volume: 70;
-    in-out property <bool> fade-in;
-    in-out property <bool> louder;
-    in-out property <int> boost-index: 1;
-    callback changed();
-    callback preview();
-    // Points the volume can still rise before 100, and how many of the +10/+20/+30 choices fit.
-    property <int> headroom: 100 - Math.round(root.volume);
-    // Highest +10/+20/+30 choice that fits; below 10 points of room only the first one (it adds what is left).
-    property <int> max-boost: root.headroom >= 10 ? Math.min(2, Math.floor(root.headroom / 10) - 1) : (root.headroom > 0 ? 0 : -1);
-    property <int> shown-boost: Math.min(root.boost-index, root.max-boost);
-    SettingRow {
-        label: @tr("Volume");
-        HorizontalLayout {
-            spacing: 12px;
-            VolumeSlider { value <=> root.volume; released(v) => { root.changed(); root.preview(); } }
-            Text { text: "\{Math.round(root.volume)}%"; color: Theme.text-dim; font-size: 13px; width: 40px; vertical-alignment: center; horizontal-alignment: right; }
-        }
-    }
-    Divider { }
-    SettingRow {
-        label: @tr("Fade in");
-        hint: @tr("The sound rises over the first 5 seconds.");
-        Toggle { checked <=> root.fade-in; toggled(v) => { root.changed(); } }
-    }
-    Divider { }
-    SettingRow {
-        label: @tr("Louder if ignored");
-        hint: root.max-boost < 0 ? @tr("Volume is already at maximum.")
-            : root.louder && root.headroom < (root.shown-boost + 1) * 10 ? @tr("At {}% the most it can add is +{}.", Math.round(root.volume), root.headroom)
-            : @tr("Repeats get louder after 30 seconds without a reaction.");
-        HorizontalLayout {
-            spacing: 12px;
-            if root.louder && root.max-boost >= 0 : Segmented {
-                options: ["+10%", "+20%", "+30%"];
-                // Shows what will really be applied; the saved choice comes back if the volume goes down.
-                index: root.shown-boost;
-                max-index: root.max-boost;
-                selected(i) => { root.boost-index = i; root.changed(); }
-            }
-            VerticalLayout {
-                alignment: center;
-                Toggle { checked <=> root.louder; enabled: root.max-boost >= 0; toggled(v) => { root.changed(); } }
+// The button at the bottom of the page and its menu, which opens upwards.
+component AddCalendar inherits Rectangle {
+    callback add();
+    callback add-microsoft();
+    callback add-ics();
+    height: 40px;
+    Timer { interval: 200ms; running: Preview.show == "add"; triggered => { Preview.show = ""; menu.show(); } }
+    Btn { kind: "fill"; icon: "plus"; text: @tr("Add calendar"); clicked => { menu.show(); } }
+    menu := PopupWindow {
+        x: 0;
+        y: -148px;
+        width: root.width;
+        height: 140px;
+        close-policy: close-on-click-outside;
+        Rectangle {
+            background: Theme.card;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Theme.off;
+            for row[i] in [
+                { kind: "google", text: "Google" },
+                { kind: "microsoft", text: "Microsoft (Outlook)" },
+                { kind: "ics", text: @tr("ICS calendar (web address)") },
+            ] : Rectangle {
+                x: 6px;
+                y: 7px + i * 42px;
+                width: parent.width - 12px;
+                height: 42px;
+                border-radius: 6px;
+                background: press.has-hover ? Theme.soft : Theme.soft.with-alpha(0);
+                ProviderLogo { x: 12px; y: 11px; size: 20px; kind: row.kind; }
+                Tx { x: 44px; cy: 21px; width: parent.width - 52px; text: row.text; font-size: 15px; font-weight: 600; overflow: elide; }
+                press := Press { inset: true; clicked => { if (i == 0) { root.add(); } else if (i == 1) { root.add-microsoft(); } else { root.add-ics(); } menu.close(); } }
             }
         }
     }
 }
+
+// ---------- Alerts ----------
 
 component AlertsPage inherits VerticalLayout {
-    callback test-alert();
-    callback test-final-alert();
-    // Hidden choices are shown (a hidden one that is selected is always shown).
-    in property <bool> secret: false;
     in-out property <[bool]> lead-on;
     in-out property <int> snooze-index;
     in-out property <int> final-index;
     in-out property <int> show-index;
-    in-out property <int> position-index;
-    in-out property <int> size-index;
     in-out property <[bool]> postpone-on;
     in-out property <bool> only-link;
     in-out property <bool> skip-all-day;
@@ -1220,169 +352,67 @@ component AlertsPage inherits VerticalLayout {
     init => { root.monitors-requested(); }
     // Put the defaults of one section back (its number, see `Section` in prefs.rs).
     callback restore-section(int);
-    spacing: 20px;
-    PageTitle {
-        title: @tr("Alerts");
-        subtitle: @tr("When and where reminders appear.");
+    alignment: start;
+    Section { first: true; text: @tr("Timing"); restorable: true; restore => { root.restore-section(0); } }
+    Stack {
+        label: @tr("Remind me before");
+        hint: @tr("Pick several to get more than one reminder.");
+        Segments { options: [@tr("{}m", 1), @tr("{}m", 2), @tr("{}m", 5), @tr("{}m", 10), @tr("{}m", 30)]; multi: true; flags: root.lead-on; toggled(i, v) => { root.lead-toggled(i, v); } }
     }
-    VerticalLayout {
-      spacing: 10px;
-      SectionTitle { glyph: "\u{E121}"; text: @tr("Timing"); restorable: true; restore => { root.restore-section(0); } }
-      Card {
-        SettingRow {
-            label: @tr("Remind me before");
-            hint: @tr("Pick several to get more than one reminder.");
-            HorizontalLayout {
-                spacing: 6px;
-                for label[i] in [@tr("{}m", 1), @tr("{}m", 2), @tr("{}m", 5), @tr("{}m", 10), @tr("{}m", 30)] : Chip {
-                    text: label;
-                    controlled: true;
-                    checked: root.lead-on[i];
-                    toggled(v) => { root.lead-toggled(i, v); }
-                }
-            }
-        }
-        Divider { }
-        SettingRow {
-            label: @tr("Snooze for");
-            hint: @tr("Never goes past the final alert.");
-            Segmented {
-                options: [@tr("{} min", 1), @tr("{} min", 2), @tr("{} min", 5), @tr("{} min", 10)];
-                index <=> root.snooze-index;
-                selected(i) => { root.changed(); }
-            }
-        }
-        Divider { }
-        SettingRow {
-            label: @tr("Final alert");
-            hint: @tr("Reopens before the start unless you dismiss the event.");
-            Segmented {
-                options: [@tr("Off"), @tr("{} s", 15), @tr("{} s", 30), @tr("{} s", 60)];
-                index <=> root.final-index;
-                selected(i) => { root.changed(); }
-            }
-        }
-        Divider { }
-        SettingRow {
-            label: @tr("Postpone choices");
-            hint: @tr("Minutes from the click. Choices that end after the event disappear.");
-            HorizontalLayout {
-                spacing: 6px;
-                for label[i] in [@tr("{}m", 2), @tr("{}m", 5), @tr("{}m", 10), @tr("{}m", 15), @tr("{}m", 30)] : Chip {
-                    text: label;
-                    controlled: true;
-                    checked: root.postpone-on[i];
-                    toggled(v) => { root.postpone-toggled(i, v); }
-                }
-            }
-        }
-      }
+    Stack {
+        label: @tr("Snooze for");
+        hint: @tr("Never goes past the final alert.");
+        Segments { options: [@tr("{} min", 1), @tr("{} min", 2), @tr("{} min", 5), @tr("{} min", 10)]; index <=> root.snooze-index; selected(i) => { root.changed(); } }
     }
-    VerticalLayout {
-      spacing: 10px;
-      SectionTitle { glyph: "\u{E71C}"; text: @tr("Which events"); restorable: true; restore => { root.restore-section(3); } }
-      Card {
-        SettingRow {
-            label: @tr("Only events with a meeting link");
-            hint: @tr("Meet, Zoom, Teams and Webex links are detected.");
-            Toggle {
-                checked <=> root.only-link;
-                toggled(v) => { root.changed(); }
-            }
-        }
-        Divider { }
-        SettingRow {
-            label: @tr("Skip all-day events");
-            Toggle {
-                checked <=> root.skip-all-day;
-                toggled(v) => { root.changed(); }
-            }
-        }
-        Divider { }
-        SettingRow {
-            label: @tr("Skip declined events");
-            Toggle {
-                checked <=> root.skip-declined;
-                toggled(v) => { root.changed(); }
-            }
-        }
-      }
+    Stack {
+        label: @tr("Final alert");
+        hint: @tr("Reopens before the start unless you dismiss the event.");
+        Segments { options: [@tr("Off"), @tr("{} s", 15), @tr("{} s", 30), @tr("{} s", 60)]; index <=> root.final-index; selected(i) => { root.changed(); } }
     }
-    VerticalLayout {
-      spacing: 10px;
-      SectionTitle { glyph: "\u{E7F4}"; text: @tr("Where it appears"); restorable: true; restore => { root.restore-section(1); } }
-      Card {
-        SettingRow {
-            label: @tr("Show alert on");
-            Segmented {
-                options: [@tr("Primary"), @tr("All screens"), @tr("Choose")];
-                index <=> root.show-index;
-                selected(i) => {
-                    root.monitors-requested();
-                    root.changed();
-                }
-            }
-        }
-        if root.show-index == 2 : Divider { }
-        if root.show-index == 2 : SettingRow {
-            label: @tr("Screen");
-            hint: root.monitor-labels.length == 0 ? @tr("No screens found.") : @tr("Primary first, then left to right.");
-            Segmented {
-                options: root.monitor-labels;
-                index <=> root.monitor-index;
-                selected(i) => { root.changed(); }
-            }
-        }
-        Divider { }
-        StackedRow {
-            label: @tr("Popup position");
-            Segmented {
-                options: [@tr("Center"), @tr("Top left"), @tr("Top right"), @tr("Bottom left"), @tr("Bottom right")];
-                index <=> root.position-index;
-                selected(i) => { root.changed(); }
-            }
-        }
-        Divider { }
-        SettingRow {
-            label: @tr("Popup size");
-            Segmented {
-                options: (root.secret || root.size-index == 3) ? [@tr("Normal"), @tr("Large"), @tr("Huge"), @tr("Random") + " xD"] : [@tr("Normal"), @tr("Large"), @tr("Huge")];
-                index <=> root.size-index;
-                selected(i) => { root.changed(); }
-            }
-        }
-        Divider { }
-        SettingRow {
-            label: @tr("Privacy mode");
-            hint: @tr("Hides event titles and details in popups until you click the eye.");
-            Toggle {
-                checked <=> root.privacy-mode;
-                toggled(v) => { root.privacy-changed(); }
-            }
-        }
-        Divider { }
-        SettingRow {
-            label: @tr("Test alert");
-            hint: @tr("Shows a sample popup with the position and size above.");
-            HorizontalLayout {
-                spacing: 8px;
-                GhostButton {
-                    text: @tr("Show");
-                    clicked => { root.test-alert(); }
-                }
-                GhostButton {
-                    text: @tr("Show final alert");
-                    enabled: root.final-index != 0;
-                    clicked => { root.test-final-alert(); }
-                }
-            }
-        }
-      }
+    Stack {
+        label: @tr("Postpone choices");
+        hint: @tr("Minutes from the click. Choices that end after the event disappear.");
+        Segments { options: [@tr("{}m", 2), @tr("{}m", 5), @tr("{}m", 10), @tr("{}m", 15), @tr("{}m", 30)]; multi: true; flags: root.postpone-on; toggled(i, v) => { root.postpone-toggled(i, v); } }
     }
-    Rectangle { vertical-stretch: 1; }
+    Section { text: @tr("Which events"); restorable: true; restore => { root.restore-section(3); } }
+    SwitchRow { label: @tr("Only events with a meeting link"); hint: @tr("Meet, Zoom, Teams and Webex links are detected."); checked <=> root.only-link; toggled(v) => { root.changed(); } }
+    SwitchRow { label: @tr("Skip all-day events"); checked <=> root.skip-all-day; toggled(v) => { root.changed(); } }
+    SwitchRow { label: @tr("Skip declined events"); checked <=> root.skip-declined; toggled(v) => { root.changed(); } }
+    Section { text: @tr("Where it appears"); restorable: true; restore => { root.restore-section(1); } }
+    Stack {
+        label: @tr("Show alert on");
+        Segments {
+            options: [@tr("Primary"), @tr("All screens"), @tr("Choose")];
+            index <=> root.show-index;
+            selected(i) => {
+                root.monitors-requested();
+                root.changed();
+            }
+        }
+    }
+    if root.show-index == 2 : Stack {
+        label: @tr("Screen");
+        hint: root.monitor-labels.length == 0 ? @tr("No screens found.") : @tr("Primary first, then left to right.");
+        Segments { visible: root.monitor-labels.length > 0; columns: 1; options: root.monitor-labels; index <=> root.monitor-index; selected(i) => { root.changed(); } }
+    }
+    SwitchRow { label: @tr("Privacy mode"); hint: @tr("Hides event titles and details in popups until you click the eye."); checked <=> root.privacy-mode; toggled(v) => { root.privacy-changed(); } }
+}
+
+// ---------- Sound & voice ----------
+
+component SoundButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> on;
+    callback clicked();
+    height: 40px;
+    border-radius: 8px;
+    background: root.on ? Theme.blue : p.has-hover ? Theme.line : Theme.soft;
+    Tx { x: (parent.width - self.width) / 2; cy: 20px; width: min(self.preferred-width, parent.width - 8px); text: root.text; color: root.on ? #ffffff : Theme.ink; font-size: 14.5px; font-weight: 600; overflow: elide; }
+    p := Press { radius: 6px; clicked => { root.clicked(); } }
 }
 
 component SoundPage inherits VerticalLayout {
+    in property <[string]> sounds;
     // The slider was released: play the sound at that volume (true: the final alert's).
     callback volume-released(bool);
     in-out property <float> volume: 70;
@@ -1405,99 +435,84 @@ component SoundPage inherits VerticalLayout {
     in property <bool> secret: false;
     callback changed();
     callback restore-section(int);
-    spacing: 20px;
-    PageTitle {
-        title: @tr("Sound & voice");
-        subtitle: @tr("What you hear when an alert appears.");
+    function pick(i: int) {
+        root.sound-index = i;
+        root.changed();
     }
-    VerticalLayout {
-      spacing: 10px;
-      SectionTitle { glyph: "\u{E767}"; text: @tr("Sound"); restorable: true; restore => { root.restore-section(2); } }
-      Card {
-        StackedRow {
-            label: @tr("Sound");
-            hint: @tr("Click a sound to hear it.");
-            // Label and hint, then four rows of choices (ten sounds in three columns).
-            preferred-height: 56px + 4 * 38px + 12px;
-            ChoiceGrid {
-                options: [@tr("Chirp"), @tr("Chime"), @tr("Pulse"), @tr("Bell"), @tr("Marimba"), @tr("Harp"), @tr("Alarm"), @tr("Sonar"), @tr("Soft"), @tr("Silent")];
-                index <=> root.sound-index;
-                selected(i) => { root.changed(); }
+    property <bool> silent: root.sound-index == 9;
+    alignment: start;
+    Section { first: true; text: @tr("Sound"); restorable: true; restore => { root.restore-section(2); } }
+    Stack {
+        label: "";
+        hint: @tr("Click a sound to hear it.");
+        below: 18px;
+        grid := Rectangle {
+            property <length> cell: (self.width - 16px) / 3;
+            height: 205px;
+            for name[i] in root.sounds : SoundButton { x: Math.mod(i, 3) * (grid.cell + 8px); y: Math.floor(i / 3) * 48px; width: grid.cell; text: name; on: root.sound-index == i; clicked => { root.pick(i); } }
+            Rectangle { y: 148px; height: 1px; background: Theme.line; }
+            Rectangle {
+                y: 161px;
+                height: 44px;
+                border-radius: 8px;
+                border-width: root.silent ? 0px : 1px;
+                border-color: Theme.off;
+                background: root.silent ? Theme.ink : quiet.has-hover ? Theme.soft : Theme.soft.with-alpha(0);
+                property <color> tone: root.silent ? Theme.on-join : Theme.ink;
+                Icon { x: quiet-text.x - 28px; y: 12px; size: 20px; name: "mute"; tone: parent.tone; }
+                quiet-text := Tx { x: (parent.width - self.width) / 2 + 12px; cy: 22px; text: @tr("Silent"); color: parent.tone; font-size: 14.5px; font-weight: 600; }
+                quiet := Press { radius: 6px; clicked => { root.pick(9); } }
             }
         }
-        if root.sound-index != 9 : Divider { }
-        // No volume settings when the sound is Silent (the last choice).
-        if root.sound-index != 9 : VolumeRows {
-            volume <=> root.volume;
-            fade-in <=> root.fade-in;
-            louder <=> root.louder;
-            boost-index <=> root.boost-index;
-            changed => { root.changed(); }
-            preview => { root.volume-released(false); }
-        }
-        // Also with Silent: the final alert may still speak.
-        Divider { }
-        SettingRow {
-            label: @tr("Play sounds when the PC is locked");
-            hint: @tr("Sound and voice. When off, alerts still appear, silently.");
-            Toggle {
-                checked <=> root.sound-locked;
-                toggled(v) => { root.changed(); }
-            }
-        }
-      }
     }
-    if root.sound-index != 9 : Card {
-        SettingRow {
-            label: @tr("Final alert, same as reminders");
-            hint: @tr("Use the same volume settings for the final alert.");
-            Toggle { checked <=> root.final-same; toggled(v) => { root.changed(); } }
-        }
-        if !root.final-same : Divider { }
-        if !root.final-same : VolumeRows {
-            volume <=> root.final-volume;
-            fade-in <=> root.final-fade-in;
-            louder <=> root.final-louder;
-            boost-index <=> root.final-boost-index;
-            changed => { root.changed(); }
-            preview => { root.volume-released(true); }
+    // No volume settings when the sound is Silent.
+    if !root.silent : VolumeRows {
+        volume <=> root.volume;
+        fade-in <=> root.fade-in;
+        louder <=> root.louder;
+        boost-index <=> root.boost-index;
+        changed => { root.changed(); }
+        preview => { root.volume-released(false); }
+    }
+    // Also with Silent: the final alert may still speak.
+    SwitchRow { label: @tr("Play sounds when the PC is locked"); hint: @tr("Sound and voice. When off, alerts still appear, silently."); checked <=> root.sound-locked; toggled(v) => { root.changed(); } }
+    if !root.silent : SwitchRow { label: @tr("Final alert, same as reminders"); hint: @tr("Use the same volume settings for the final alert."); checked <=> root.final-same; toggled(v) => { root.changed(); } }
+    if !root.silent && !root.final-same : Rectangle { height: 32px; Tx { x: 0; cy: 12px; text: @tr("Final alert"); font-size: 17px; font-weight: 700; } }
+    if !root.silent && !root.final-same : VolumeRows {
+        volume <=> root.final-volume;
+        fade-in <=> root.final-fade-in;
+        louder <=> root.final-louder;
+        boost-index <=> root.final-boost-index;
+        changed => { root.changed(); }
+        preview => { root.volume-released(true); }
+    }
+    Section { text: @tr("Voice"); restorable: true; restore => { root.restore-section(6); } }
+    // Always listed, so it can be found: without a final alert it says what is missing.
+    SwitchRow {
+        label: @tr("Announce by voice");
+        hint: root.final-index != 0 ? @tr("Says how many seconds are left, once, after the sound.")
+            : @tr("Needs the final alert, which is off. Turn it on in Alerts.");
+        checked <=> root.final-voice;
+        enabled: root.final-index != 0;
+        toggled(v) => { root.changed(); }
+    }
+    if root.final-index != 0 && root.final-voice : Stack {
+        label: @tr("Voice");
+        hint: @tr("Click a voice to hear it.");
+        Segments {
+            options: (root.secret || root.voice-kind-index == 2) ? [@tr("Female"), @tr("Male"), @tr("Butler")] : [@tr("Female"), @tr("Male")];
+            index <=> root.voice-kind-index;
+            selected(i) => { root.changed(); }
         }
     }
-    VerticalLayout {
-      spacing: 10px;
-      SectionTitle { glyph: "\u{E720}"; text: @tr("Voice"); restorable: true; restore => { root.restore-section(6); } }
-      Card {
-        // Always listed, so it can be found: without a final alert it says what is missing.
-        SettingRow {
-            label: @tr("Announce by voice");
-            hint: root.final-index != 0 ? @tr("Says how many seconds are left, once, after the sound.")
-                : @tr("Needs the final alert, which is off. Turn it on in Alerts.");
-            Toggle { checked <=> root.final-voice; enabled: root.final-index != 0; toggled(v) => { root.changed(); } }
-        }
-        if root.final-index != 0 && root.final-voice : Divider { }
-        if root.final-index != 0 && root.final-voice : SettingRow {
-            label: @tr("Voice");
-            hint: @tr("Click a voice to hear it.");
-            Segmented {
-                options: (root.secret || root.voice-kind-index == 2) ? [@tr("Female"), @tr("Male"), @tr("Butler")] : [@tr("Female"), @tr("Male")];
-                index <=> root.voice-kind-index;
-                selected(i) => { root.changed(); }
-            }
-        }
-        if root.final-index != 0 && root.final-voice : Divider { }
-        if root.final-index != 0 && root.final-voice : SettingRow {
-            label: @tr("Announcement");
-            hint: @tr("The sound plays between announcements.");
-            Segmented {
-                options: [@tr("Voice only"), @tr("Voice and sound")];
-                index <=> root.voice-mode-index;
-                selected(i) => { root.changed(); }
-            }
-        }
-      }
+    if root.final-index != 0 && root.final-voice : Stack {
+        label: @tr("Announcement");
+        hint: @tr("The sound plays between announcements.");
+        Segments { options: [@tr("Voice only"), @tr("Voice and sound")]; index <=> root.voice-mode-index; selected(i) => { root.changed(); } }
     }
-    Rectangle { vertical-stretch: 1; }
 }
+
+// ---------- Quiet hours ----------
 
 component QuietPage inherits VerticalLayout {
     // When popups and sounds stay away.
@@ -1505,307 +520,71 @@ component QuietPage inherits VerticalLayout {
     in-out property <int> quiet-from;
     in-out property <int> quiet-to;
     in-out property <[bool]> quiet-days;
+    in property <[string]> day-names;
     callback quiet-changed();
     callback quiet-day-toggled(int, bool);
     in-out property <bool> hold-fullscreen;
     callback changed();
     callback restore-section(int);
-    spacing: 20px;
-    PageTitle {
-        title: @tr("Quiet hours");
-        subtitle: @tr("When reminders leave you alone.");
+    alignment: start;
+    Section { first: true; text: @tr("When to stay quiet"); restorable: true; restore => { root.restore-section(5); } }
+    SwitchRow { label: @tr("Mute overnight"); hint: @tr("Applies every day, across midnight."); checked <=> root.quiet-enabled; toggled(v) => { root.quiet-changed(); } }
+    if root.quiet-enabled : HorizontalLayout {
+        spacing: 12px;
+        padding-bottom: 16px;
+        TimeBox { horizontal-stretch: 1; preview: true; label: @tr("From"); minutes <=> root.quiet-from; edited => { root.quiet-changed(); } }
+        TimeBox { horizontal-stretch: 1; label: @tr("Until"); minutes <=> root.quiet-to; edited => { root.quiet-changed(); } }
     }
-    VerticalLayout {
-      spacing: 10px;
-      SectionTitle { glyph: "\u{E708}"; text: @tr("When to stay quiet"); restorable: true; restore => { root.restore-section(5); } }
-      Card {
-        SettingRow {
-            label: @tr("Mute overnight");
-            hint: @tr("Applies every day, across midnight.");
-            Toggle {
-                checked <=> root.quiet-enabled;
-                toggled(v) => { root.quiet-changed(); }
+    Stack {
+        label: @tr("Quiet days");
+        hint: @tr("No notifications at all on the selected days.");
+        below: 12px;
+        week := Rectangle {
+            property <length> cell: (self.width - 36px) / 7;
+            height: 38px;
+            for label[i] in root.day-names : Rectangle {
+                x: i * (week.cell + 6px);
+                width: week.cell;
+                border-radius: 8px;
+                background: root.quiet-days[i] ? Theme.blue : p.has-hover ? Theme.line : Theme.soft;
+                Tx { x: (parent.width - self.width) / 2; cy: 19px; text: label; color: root.quiet-days[i] ? #ffffff : Theme.ink; font-size: 13.5px; font-weight: 600; }
+                p := Press { radius: 6px; clicked => { root.quiet-day-toggled(i, !root.quiet-days[i]); } }
             }
         }
-        Divider { }
-        SettingRow {
-            label: @tr("From");
-            TimeBox {
-                minutes <=> root.quiet-from;
-                edited => { root.quiet-changed(); }
-            }
-        }
-        Divider { }
-        SettingRow {
-            label: @tr("Until");
-            TimeBox {
-                minutes <=> root.quiet-to;
-                edited => { root.quiet-changed(); }
-            }
-        }
-      }
-      Card {
-        VerticalLayout {
-            padding-top: 14px;
-            padding-bottom: 14px;
-            spacing: 12px;
-            VerticalLayout {
-                spacing: 2px;
-                Text { text: @tr("Quiet days"); color: Theme.text; font-size: 14px; }
-                Text { text: @tr("No notifications at all on the selected days."); color: Theme.text-muted; font-size: 12px; }
-                if root.quiet-days[5] && root.quiet-days[6] && root.quiet-enabled : Text {
-                    text: @tr("Together with the overnight quiet hours, Saturday and Sunday make one continuous silence: from Friday evening to Monday morning.");
-                    color: Theme.text-muted;
-                    font-size: 12px;
-                    wrap: word-wrap;
-                }
-            }
-            HorizontalLayout {
-                spacing: 6px;
-                Rectangle { horizontal-stretch: 1; }
-                for label[i] in [@tr("Mon"), @tr("Tue"), @tr("Wed"), @tr("Thu"), @tr("Fri"), @tr("Sat"), @tr("Sun")] : Chip {
-                    text: label;
-                    controlled: true;
-                    checked: root.quiet-days[i];
-                    toggled(v) => { root.quiet-day-toggled(i, v); }
-                }
-            }
-        }
-      }
-      Card {
-        SettingRow {
-            label: @tr("Hold reminders in full screen");
-            hint: @tr("While a full-screen app or presentation is active. The final alert still shows.");
-            Toggle {
-                checked <=> root.hold-fullscreen;
-                toggled(v) => { root.changed(); }
-            }
-        }
-      }
     }
-    Rectangle { vertical-stretch: 1; }
+    if root.quiet-days[5] && root.quiet-days[6] && root.quiet-enabled : Stack { label: ""; below: 0px; hint: @tr("Together with the overnight quiet hours, Saturday and Sunday make one continuous silence: from Friday evening to Monday morning."); }
+    Rectangle { height: 6px; }
+    SwitchRow { label: @tr("Hold reminders in full screen"); hint: @tr("While a full-screen app or presentation is active. The final alert still shows."); checked <=> root.hold-fullscreen; toggled(v) => { root.changed(); } }
 }
 
+// ---------- Shortcuts ----------
+
 component ShortcutsPage inherits VerticalLayout {
-    // Join, Snooze and Close (during an alert), then open the calendar and open the settings.
+    // Join, Snooze and Close (during an alert), then open the calendar, open the settings and join from anywhere.
     in property <[ShortcutItem]> shortcuts;
     callback shortcut-start(int);
     callback shortcut-cancel();
     callback shortcut-reset(int);
+    callback shortcut-off(int);
     callback shortcuts-requested();
     init => { root.shortcuts-requested(); }
     callback restore-section(int);
-    spacing: 20px;
-    PageTitle {
-        title: @tr("Shortcuts");
-        subtitle: @tr("Keys to answer an alert or open the app.");
-    }
-    VerticalLayout {
-      spacing: 10px;
-      SectionTitle { glyph: "\u{E765}"; text: @tr("Key combinations"); restorable: true; restore => { root.restore-section(4); } }
-      Text {
-          text: @tr("Click a field, then press the keys. Esc cancels, Backspace restores the default.");
-          color: Theme.text-muted;
-          font-size: 12px;
-          wrap: word-wrap;
-      }
-      Card {
-        VerticalLayout {
-            padding-top: 14px;
-            padding-bottom: 2px;
-            spacing: 2px;
-            Text { text: @tr("During an alert"); color: Theme.text; font-size: 13px; font-weight: 600; }
-            Text { text: @tr("Shortcuts that work from any window while an alert is on screen."); color: Theme.text-muted; font-size: 12px; wrap: word-wrap; }
-        }
-        SettingRow {
-            label: @tr("Join the meeting");
-            hint: root.shortcuts[0].note;
-            hint-color: root.shortcuts[0].warn ? Theme.danger : Theme.text-muted;
-            ShortcutField { item: root.shortcuts[0]; start => { root.shortcut-start(0); } cancel => { root.shortcut-cancel(); } reset => { root.shortcut-reset(0); } }
-        }
-        Divider { }
-        SettingRow {
-            label: @tr("Snooze");
-            hint: root.shortcuts[1].note;
-            hint-color: root.shortcuts[1].warn ? Theme.danger : Theme.text-muted;
-            ShortcutField { item: root.shortcuts[1]; start => { root.shortcut-start(1); } cancel => { root.shortcut-cancel(); } reset => { root.shortcut-reset(1); } }
-        }
-        Divider { }
-        SettingRow {
-            label: @tr("Close");
-            hint: root.shortcuts[2].note;
-            hint-color: root.shortcuts[2].warn ? Theme.danger : Theme.text-muted;
-            ShortcutField { item: root.shortcuts[2]; start => { root.shortcut-start(2); } cancel => { root.shortcut-cancel(); } reset => { root.shortcut-reset(2); } }
-        }
-      }
-      Card {
-        VerticalLayout {
-            padding-top: 14px;
-            padding-bottom: 2px;
-            spacing: 2px;
-            Text { text: @tr("At any time"); color: Theme.text; font-size: 13px; font-weight: 600; }
-        }
-        SettingRow {
-            label: @tr("Join the next meeting");
-            hint: root.shortcuts[5].note != "" ? root.shortcuts[5].note : @tr("Opens the meeting that is running or about to start.");
-            hint-color: root.shortcuts[5].warn ? Theme.danger : Theme.text-muted;
-            ShortcutField { item: root.shortcuts[5]; start => { root.shortcut-start(5); } cancel => { root.shortcut-cancel(); } reset => { root.shortcut-reset(5); } }
-        }
-        Divider { }
-        SettingRow {
-            label: @tr("Open Outatime");
-            hint: root.shortcuts[3].note != "" ? root.shortcuts[3].note : @tr("Opens the calendar from any window, at any time.");
-            hint-color: root.shortcuts[3].warn ? Theme.danger : Theme.text-muted;
-            ShortcutField { item: root.shortcuts[3]; start => { root.shortcut-start(3); } cancel => { root.shortcut-cancel(); } reset => { root.shortcut-reset(3); } }
-        }
-        Divider { }
-        SettingRow {
-            label: @tr("Open settings");
-            hint: root.shortcuts[4].note != "" ? root.shortcuts[4].note : @tr("Opens the settings from any window, at any time.");
-            hint-color: root.shortcuts[4].warn ? Theme.danger : Theme.text-muted;
-            ShortcutField { item: root.shortcuts[4]; start => { root.shortcut-start(4); } cancel => { root.shortcut-cancel(); } reset => { root.shortcut-reset(4); } }
-        }
-      }
-    }
-    Rectangle { vertical-stretch: 1; }
+    alignment: start;
+    Section { first: true; text: @tr("During an alert"); }
+    Stack { label: ""; below: 0px; hint: @tr("Shortcuts that work from any window while an alert is on screen."); }
+    ShortcutRow { label: @tr("Join the meeting"); item: root.shortcuts[0]; start => { root.shortcut-start(0); } cancel => { root.shortcut-cancel(); } reset => { root.shortcut-reset(0); } off => { root.shortcut-off(0); } }
+    ShortcutRow { label: @tr("Snooze"); item: root.shortcuts[1]; start => { root.shortcut-start(1); } cancel => { root.shortcut-cancel(); } reset => { root.shortcut-reset(1); } off => { root.shortcut-off(1); } }
+    ShortcutRow { label: @tr("Close"); item: root.shortcuts[2]; start => { root.shortcut-start(2); } cancel => { root.shortcut-cancel(); } reset => { root.shortcut-reset(2); } off => { root.shortcut-off(2); } }
+    Section { text: @tr("At any time"); }
+    ShortcutRow { label: @tr("Join the next meeting"); item: root.shortcuts[5]; start => { root.shortcut-start(5); } cancel => { root.shortcut-cancel(); } reset => { root.shortcut-reset(5); } off => { root.shortcut-off(5); } }
+    ShortcutRow { label: @tr("Open Outatime"); item: root.shortcuts[3]; start => { root.shortcut-start(3); } cancel => { root.shortcut-cancel(); } reset => { root.shortcut-reset(3); } off => { root.shortcut-off(3); } }
+    ShortcutRow { label: @tr("Open settings"); item: root.shortcuts[4]; start => { root.shortcut-start(4); } cancel => { root.shortcut-cancel(); } reset => { root.shortcut-reset(4); } off => { root.shortcut-off(4); } }
+    Rectangle { height: 4px; }
+    Stack { label: ""; below: 0px; hint: @tr("Click a field, then press the keys. Esc cancels, Backspace restores the default."); }
+    Rectangle { height: 24px; TextBtn { x: 0; y: 8px - self.height / 2; text: @tr("Restore defaults"); clicked => { root.restore-section(4); } } }
 }
 
-component InfoPage inherits VerticalLayout {
-    callback changed();
-    in-out property <bool> auto-update;
-    in-out property <bool> support-reminders;
-    callback support();
-    callback open-link(string);
-    in property <string> app-version;
-    in property <string> update-status;
-    in property <bool> update-available;
-    in property <bool> update-busy;
-    in property <string> update-notes;
-    // 1: up to date (green), 2: a new version is out (red), 0: anything else.
-    in property <int> update-tone;
-    // Shown after an update: "Updated to version ...".
-    in property <string> update-notice;
-    callback check-now();
-    callback install-update();
-    spacing: 20px;
-    PageTitle {
-        title: @tr("Info");
-        subtitle: @tr("About OUTATIME, updates and support.");
-    }
-    Card {
-        HorizontalLayout {
-            padding-top: 18px;
-            padding-bottom: 18px;
-            spacing: 18px;
-            Image {
-                source: @image-url("../assets/icon/icon-128.png");
-                width: 64px;
-                height: 64px;
-                image-fit: contain;
-            }
-            VerticalLayout {
-                alignment: center;
-                spacing: 4px;
-                HorizontalLayout {
-                    spacing: 7px;
-                    alignment: start;
-                    Text { text: "<"; color: Theme.accent; font-family: "Racing Sans One"; font-size: 22px; vertical-alignment: center; }
-                    Text { text: "OUTATIME"; color: Theme.text; font-family: "Racing Sans One"; font-size: 22px; vertical-alignment: center; }
-                    Text { text: ">"; color: Theme.accent; font-family: "Racing Sans One"; font-size: 22px; vertical-alignment: center; }
-                }
-                Text { text: root.app-version; color: Theme.text-muted; font-size: 13px; }
-            }
-        }
-    }
-    VerticalLayout {
-      spacing: 10px;
-      SectionTitle { glyph: "\u{E895}"; text: @tr("Updates"); }
-      Card {
-        if root.update-notice != "" : VerticalLayout {
-            padding: 14px;
-            Text { text: root.update-notice; color: Theme.success; font-size: 13px; font-weight: 600; wrap: word-wrap; }
-        }
-        if root.update-notice != "" : Divider { }
-        SettingRow {
-            label: "OUTATIME \{root.app-version}";
-            glow: @tr("Check for updates");
-            hint: root.update-status;
-            hint-color: root.update-tone == 1 ? Theme.success : root.update-tone == 2 ? Theme.danger : Theme.text-muted;
-            HorizontalLayout {
-                spacing: 8px;
-                alignment: end;
-                if root.update-busy : VerticalLayout { alignment: center; Spinner { } }
-                if !root.update-busy : GhostButton { text: @tr("Check for updates"); clicked => { root.check-now(); } }
-                if root.update-available && !root.update-busy : PrimaryButton { text: @tr("Install and restart"); compact: true; clicked => { root.install-update(); } }
-            }
-        }
-
-        Divider { }
-        SettingRow {
-            label: @tr("Check for updates automatically");
-            hint: @tr("Looks on GitHub at start and once a day. Nothing installs without your click.");
-            Toggle {
-                checked <=> root.auto-update;
-                toggled(v) => { root.changed(); }
-            }
-        }
-        if root.update-notes != "" : Divider { }
-        if root.update-notes != "" : VerticalLayout {
-            padding: 16px;
-            spacing: 8px;
-            Text { text: @tr("What's new"); color: Theme.text; font-size: 14px; font-weight: 600; }
-            Text { text: root.update-notes; color: Theme.text-dim; font-size: 13px; wrap: word-wrap; }
-        }
-      }
-    }
-    VerticalLayout {
-      spacing: 10px;
-      SectionTitle { glyph: "\u{E8F2}"; text: @tr("Support"); }
-      Card {
-          SettingRow {
-              label: @tr("Support Outatime");
-              hint: @tr("Free and open source. If it keeps you on time, you can buy me a coffee.");
-              HorizontalLayout {
-                  alignment: end;
-                  CoffeeButton { text: @tr("Buy me a coffee"); clicked => { root.support(); } }
-              }
-          }
-          Divider { }
-          SettingRow {
-              label: @tr("Remind me now and then");
-              hint: @tr("A small note near the tray after many alerts. It closes by itself after 15 seconds.");
-              Toggle {
-                  checked <=> root.support-reminders;
-                  toggled(v) => { root.changed(); }
-              }
-          }
-      }
-    }
-    VerticalLayout {
-      spacing: 10px;
-      SectionTitle { glyph: "\u{E71B}"; text: @tr("Links"); }
-      Card {
-        SettingRow {
-            label: @tr("Report a problem");
-            hint: @tr("Opens the issues page on GitHub.");
-            GhostButton { text: @tr("Open"); clicked => { root.open-link("https://github.com/outatime-app/outatime-desktop/issues"); } }
-        }
-        Divider { }
-        SettingRow {
-            label: @tr("Source code");
-            hint: "";
-            GhostButton { text: @tr("Open"); clicked => { root.open-link("https://github.com/outatime-app/outatime-desktop"); } }
-        }
-        Divider { }
-        SettingRow {
-            label: @tr("Privacy policy");
-            hint: "";
-            GhostButton { text: @tr("Open"); clicked => { root.open-link("https://outatime.matteocarrano.it/privacy/"); } }
-        }
-      }
-    }
-    Rectangle { vertical-stretch: 1; }
-}
+// ---------- General ----------
 
 component GeneralPage inherits VerticalLayout {
     callback theme-changed(int);
@@ -1823,102 +602,110 @@ component GeneralPage inherits VerticalLayout {
     callback restart-app();
     // Put the defaults of one section back (the number of the section on this page).
     callback restore-section(int);
-    spacing: 20px;
-    PageTitle {
-        title: @tr("General");
-        subtitle: @tr("App behavior and appearance.");
+    alignment: start;
+    Section { first: true; text: @tr("Appearance and startup"); restorable: true; restore => { root.restore-section(0); } }
+    Stack {
+        label: @tr("Theme");
+        hint: @tr("System follows the Windows light or dark setting.");
+        Segments { options: [@tr("System"), @tr("Light"), @tr("Dark")]; index <=> Theme.mode; selected(i) => { root.theme-changed(i); } }
     }
+    SwitchRow { label: @tr("Reduce animations"); hint: @tr("Fewer fades and transitions, for a calmer, more responsive interface."); checked <=> root.reduce-motion; toggled(v) => { root.changed(); } }
+    SwitchRow { label: @tr("Start with Windows"); checked <=> root.start-with-windows; toggled(v) => { root.changed(); } }
+    SwitchRow { label: @tr("Show time remaining on tray icon"); hint: @tr("Hours when far away, minutes when close."); checked <=> root.tray-countdown; toggled(v) => { root.changed(); } }
+    SwitchRow { label: @tr("Warn me about sync problems"); hint: @tr("A note near the tray when an account keeps failing to sync."); checked <=> root.sync-notice; toggled(v) => { root.changed(); } }
+    Stack {
+        label: @tr("Language");
+        Segments { columns: 3; options: root.language-options; index <=> root.language-index; selected(i) => { root.language-changed(i); } }
+    }
+    Section { text: @tr("Advanced"); restorable: true; restore => { root.restore-section(1); } }
+    SwitchRow {
+        label: @tr("Low-memory graphics");
+        hint: @tr("Significant RAM savings, but the CPU does more of the drawing and animations can be less smooth, especially on very large screens. Takes effect after a restart.");
+        checked <=> root.graphics-software;
+        toggled(v) => { root.graphics-changed(v); }
+    }
+    if root.graphics-restart : Rectangle {
+        preferred-height: max(54px, why.preferred-height + 20px);
+        border-radius: 8px;
+        background: Theme.yellow;
+        why := Para { x: 14px; y: (parent.height - self.height) / 2; width: again.x - 24px; height: self.preferred-height; text: @tr("Restart OUTATIME to apply the change."); color: Theme.on-yellow; font-size: 13.5px; font-weight: 600; }
+        again := Btn { x: parent.width - 12px - self.width; y: (parent.height - 34px) / 2; width: max(110px, self.natural); tall: 34px; kind: "join"; pal: Theme.day; ring: Theme.on-yellow; text: @tr("Restart now"); clicked => { root.restart-app(); } }
+    }
+}
+
+// ---------- Info ----------
+
+component LinkRow inherits Rectangle {
+    in property <string> label;
+    in property <string> hint;
+    callback clicked();
+    height: 43px;
+    Tx { x: 0; cy: root.hint != "" ? 14px : 20px; width: open.x - 8px; text: root.label; font-size: 14.5px; font-weight: 600; overflow: elide; }
+    if root.hint != "" : Tx { x: 0; cy: 32px; width: open.x - 8px; text: root.hint; color: Theme.mute; font-size: 12.5px; font-weight: 400; overflow: elide; }
+    open := TextBtn { x: parent.width - self.width; y: 21px - self.height / 2; size: 13.5px; text: @tr("Open"); clicked => { root.clicked(); } }
+    Rectangle { y: 42px; height: 1px; background: Theme.line; }
+}
+
+component InfoPage inherits VerticalLayout {
+    callback changed();
+    in-out property <bool> auto-update;
+    in-out property <bool> support-reminders;
+    callback support();
+    callback open-link(string);
+    in property <string> app-version;
+    in property <string> update-status;
+    in property <bool> update-available;
+    in property <bool> update-busy;
+    // 1: up to date (green), 2: a new version is out (orange), 0: anything else.
+    in property <int> update-tone;
+    // Shown after an update: "Updated to version ...".
+    in property <string> update-notice;
+    callback check-now();
+    callback install-update();
+    property <color> tone: root.update-busy ? Theme.mute : root.update-tone == 1 ? Theme.success : root.update-tone == 2 ? Theme.live : Theme.mute;
+    alignment: start;
     VerticalLayout {
-      spacing: 10px;
-      SectionTitle { glyph: "\u{E771}"; text: @tr("Appearance and startup"); restorable: true; restore => { root.restore-section(0); } }
-      Card {
-        SettingRow {
-            label: @tr("Theme");
-            hint: @tr("System follows the Windows light or dark setting.");
-            Segmented {
-                options: [@tr("System"), @tr("Light"), @tr("Dark")];
-                index <=> Theme.mode;
-                selected(i) => { root.theme-changed(i); }
-            }
-        }
-        Divider { }
-        SettingRow {
-            label: @tr("Reduce animations");
-            hint: @tr("Fewer fades and transitions, for a calmer, more responsive interface.");
-            Toggle {
-                checked <=> root.reduce-motion;
-                toggled(v) => { root.changed(); }
-            }
-        }
-        Divider { }
-        SettingRow {
-            label: @tr("Start with Windows");
-            Toggle {
-                checked <=> root.start-with-windows;
-                toggled(v) => { root.changed(); }
-            }
-        }
-        Divider { }
-        SettingRow {
-            label: @tr("Show time remaining on tray icon");
-            hint: @tr("Hours when far away, minutes when close.");
-            Toggle {
-                checked <=> root.tray-countdown;
-                toggled(v) => { root.changed(); }
-            }
-        }
-        Divider { }
-        SettingRow {
-            label: @tr("Warn me about sync problems");
-            hint: @tr("A note near the tray when an account keeps failing to sync.");
-            Toggle {
-                checked <=> root.sync-notice;
-                toggled(v) => { root.changed(); }
-            }
-        }
-        Divider { }
+        padding-bottom: 16px;
         Rectangle {
-            preferred-height: lang-lay.preferred-height;
-            RowGlow { label: @tr("Language"); x: -17px; width: parent.width + 34px; height: parent.height; }
-            lang-lay := VerticalLayout {
-                padding-top: 12px;
-                padding-bottom: 14px;
-                spacing: 10px;
-                Text { text: @tr("Language"); color: Theme.text; font-size: 14px; }
-                Segmented {
-                    options: root.language-options;
-                    index <=> root.language-index;
-                    selected(i) => { root.language-changed(i); }
-                }
-            }
+            height: 92px;
+            border-radius: 10px;
+            background: Theme.soft;
+            Image { x: 16px; y: 14px; width: 64px; height: 64px; source: @image-url("../assets/svg/mark.svg"); }
+            Text { x: 96px; y: 36px - self.height / 2; text: "OUTATIME"; color: Theme.ink; font-family: "Racing Sans One"; font-size: 30px; }
+            Tx { x: 97px; cy: 66px; text: root.app-version; color: Theme.mute; font-weight: 400; }
         }
-      }
     }
+    if root.update-notice != "" : Notice { text: root.update-notice; tone: Theme.success; icon: "check"; }
+    Rectangle {
+        height: updates.preferred-height;
+        RowGlow { label: @tr("Check for updates"); x: -10px; y: 38px; width: parent.width + 20px; height: parent.height - 46px; }
+        updates := VerticalLayout {
+            alignment: start;
+            Section { first: true; text: @tr("Updates"); }
+            if root.update-status != "" : Rectangle {
+                height: max(32px, status.preferred-height + 12px);
+                if root.update-busy : Spinner { x: 0; y: -2px; size: 20px; }
+                if !root.update-busy : Icon { x: 0; y: -2px; size: 20px; name: root.update-tone == 1 ? "check" : "alert"; tone: root.tone; }
+                status := Para { x: 28px; y: -1.4px; width: parent.width - 28px; height: self.preferred-height; text: root.update-status; color: root.tone; font-size: 14.5px; font-weight: 600; leading: 18px; }
+            }
+            if root.update-available && !root.update-busy : VerticalLayout { padding-bottom: 10px; Btn { kind: "yellow"; text: @tr("Install and restart"); clicked => { root.install-update(); } } }
+            VerticalLayout { padding-bottom: 16px; Btn { text: @tr("Check for updates"); enabled: !root.update-busy; clicked => { root.check-now(); } } }
+        }
+    }
+    SwitchRow { label: @tr("Check for updates automatically"); hint: @tr("Looks on GitHub at start and once a day. Nothing installs without your click."); checked <=> root.auto-update; toggled(v) => { root.changed(); } }
+    Section { text: @tr("Support Outatime"); }
+    Stack {
+        label: "";
+        hint: @tr("Free and open source. If it keeps you on time, you can buy me a coffee.");
+        Btn { kind: "yellow"; icon: "cup"; text: @tr("Buy me a coffee"); clicked => { root.support(); } }
+    }
+    SwitchRow { label: @tr("Remind me now and then"); hint: @tr("A small note near the tray after many alerts. It closes by itself after 15 seconds."); checked <=> root.support-reminders; toggled(v) => { root.changed(); } }
+    Section { text: @tr("Links"); }
     VerticalLayout {
-      spacing: 10px;
-      SectionTitle { glyph: "\u{E713}"; text: @tr("Advanced"); restorable: true; restore => { root.restore-section(1); } }
-      Card {
-        SettingRow {
-            label: @tr("Low-memory graphics");
-            // The hint is long: the row is made tall enough for it.
-            min-height: root.graphics-restart ? 60px : 100px;
-            hint: root.graphics-restart ? @tr("Restart OUTATIME to apply the change.")
-                : @tr("Significant RAM savings, but the CPU does more of the drawing and animations can be less smooth, especially on very large screens. Takes effect after a restart.");
-            HorizontalLayout {
-                spacing: 12px;
-                if root.graphics-restart : PrimaryButton { text: @tr("Restart now"); compact: true; clicked => { root.restart-app(); } }
-                VerticalLayout {
-                    alignment: center;
-                    Toggle {
-                        checked <=> root.graphics-software;
-                        toggled(v) => { root.graphics-changed(v); }
-                    }
-                }
-            }
-        }
-      }
+        LinkRow { label: @tr("Report a problem"); hint: @tr("Opens the issues page on GitHub."); clicked => { root.open-link("https://github.com/outatime-app/outatime-desktop/issues"); } }
+        LinkRow { label: @tr("Source code"); clicked => { root.open-link("https://github.com/outatime-app/outatime-desktop"); } }
+        LinkRow { label: @tr("Privacy policy"); clicked => { root.open-link("https://outatime.matteocarrano.it/privacy/"); } }
     }
-    Rectangle { vertical-stretch: 1; }
 }
 
 export component SettingsWindow inherits Window {
@@ -1947,6 +734,7 @@ export component SettingsWindow inherits Window {
         triggered => { root.sync-state = 3; }
     }
     icon: @image-url("../assets/icon/icon-64.png");
+    forward-focus: keys;
     background: Theme.bg;
     preferred-width: 880px;
     preferred-height: 700px;
@@ -1987,12 +775,12 @@ export component SettingsWindow inherits Window {
         { label: @tr("Calendars"), page: 0, place: @tr("Calendars"), hint: "", glow: "" },
         { label: @tr("Reminders for this calendar"), page: 0, place: @tr("Calendars"), hint: "", glow: @tr("Calendars") },
         { label: @tr("Remind me before"), page: 1, place: @tr("Alerts"), hint: @tr("Pick several to get more than one reminder."), glow: "" },
-        { label: @tr("Snooze for"), page: 1, place: @tr("Alerts"), hint: @tr("Never goes past the final alert."), glow: "" },
+        { label: @tr("Snooze for"), page: 1, place: @tr("Alerts"), hint: @tr("Never goes past the final alert.") + " " + @tr("Postpone"), glow: "" },
         { label: @tr("Final alert"), page: 1, place: @tr("Alerts"), hint: @tr("Reopens before the start unless you dismiss the event."), glow: "" },
         { label: @tr("Announce by voice"), page: 2, place: @tr("Sound & voice"), hint: @tr("Says how many seconds are left, once, after the sound."), glow: "" },
         { label: @tr("Voice"), page: 2, place: @tr("Sound & voice"), hint: @tr("Click a voice to hear it."), glow: root.final-index != 0 && root.final-voice ? "" : @tr("Announce by voice") },
         { label: @tr("Announcement"), page: 2, place: @tr("Sound & voice"), hint: @tr("The sound plays between announcements."), glow: root.final-index != 0 && root.final-voice ? "" : @tr("Announce by voice") },
-        { label: @tr("Postpone choices"), page: 1, place: @tr("Alerts"), hint: @tr("Minutes from the click. Choices that end after the event disappear."), glow: "" },
+        { label: @tr("Postpone choices"), page: 1, place: @tr("Alerts"), hint: @tr("Minutes from the click. Choices that end after the event disappear.") + " " + @tr("Snooze"), glow: "" },
         { label: @tr("Show alert on"), page: 1, place: @tr("Alerts"), hint: "", glow: "" },
         { label: @tr("Screen"), page: 1, place: @tr("Alerts"), hint: "", glow: "" },
         { label: @tr("Popup position"), page: 1, place: @tr("Alerts"), hint: "", glow: "" },
@@ -2032,18 +820,19 @@ export component SettingsWindow inherits Window {
     // The result the arrows are on (Enter picks it), and how far the list is scrolled.
     in-out property <int> search-sel: 0;
     in-out property <length> search-scroll: 0px;
-    property <length> list-h: root.search-hits.length == 0 ? 52px : root.search-hits.length * 37px + 11px;
-    property <length> panel-h: min(root.list-h, root.height - 96px);
+    property <length> list-h: root.search-hits.length == 0 ? 52px : root.search-hits.length * 48px + 12px;
+    property <length> panel-h: min(root.list-h, root.height - 130px);
     public function step(d: int) {
         if (root.search-hits.length == 0) { return; }
         root.search-sel = Math.max(0, Math.min(root.search-hits.length - 1, root.search-sel + d));
-        let top = root.search-sel * 37px;
+        let top = root.search-sel * 48px;
         let view = root.panel-h - 12px;
-        if (top + 36px > view - root.search-scroll) { root.search-scroll = -(top + 36px - view); }
+        if (top + 48px > view - root.search-scroll) { root.search-scroll = -(top + 48px - view); }
         if (top < -root.search-scroll) { root.search-scroll = -top; }
     }
     function choose(hit: SearchEntry) {
         Highlight.peak = false;
+        Highlight.pinned = false;
         Highlight.label = hit.glow != "" ? hit.glow : hit.label;
         root.hl-tick = 1;
         root.page = hit.page;
@@ -2054,6 +843,7 @@ export component SettingsWindow inherits Window {
     // After an update: open Info and scroll to the Updates row, as a search result would.
     public function show-updates() {
         Highlight.peak = false;
+        Highlight.pinned = false;
         Highlight.label = @tr("Check for updates");
         root.hl-tick = 1;
         root.page = 6;
@@ -2066,7 +856,8 @@ export component SettingsWindow inherits Window {
         triggered => {
             root.hl-tick += 1;
             if (root.hl-tick == 2) { Highlight.peak = true; }
-            if (root.hl-tick == 4) {
+            // A setting of the preview pane is always in view.
+            if (root.hl-tick == 4 && !Highlight.pinned) {
                 let target = fl.content-y - (Highlight.row-y - fl.absolute-position.y) + 120px;
                 fl.content-y = Math.min(0px, Math.max(target, fl.height - fl.content-height));
             }
@@ -2097,6 +888,7 @@ export component SettingsWindow inherits Window {
     }
     // Brief "Saved" note after a setting changes (settings apply as soon as they are touched).
     property <bool> saved-shown: false;
+    Timer { interval: 200ms; running: Preview.show == "saved"; triggered => { Preview.show = ""; root.saved-shown = true; } }
     // A note that new features were unlocked; it goes away by itself.
     in-out property <bool> unlocked-shown: false;
     Timer {
@@ -2133,6 +925,17 @@ export component SettingsWindow inherits Window {
     in-out property <bool> final-louder;
     in-out property <int> final-boost-index: 1;
     callback volume-released(bool);
+    // The sounds drawn at the right: play one (true: the final alert), stop it, which one plays (-1 none)
+    // and how far it has got (0 to 1 in its first part, 1 to 2 in its second).
+    callback play-preview(bool);
+    callback stop-preview();
+    // How loud each slice of the two sounds is, and where their second part starts.
+    in property <[float]> reminder-bars;
+    in property <float> reminder-split: 1;
+    in property <[float]> final-bars;
+    in property <float> final-split: 1;
+    in property <int> preview-playing: -1;
+    in property <float> preview-at;
     in-out property <[bool]> postpone-on;
     in-out property <bool> only-link;
     in-out property <bool> skip-all-day: true;
@@ -2149,6 +952,7 @@ export component SettingsWindow inherits Window {
     callback shortcut-start(int);
     callback shortcut-cancel();
     callback shortcut-reset(int);
+    callback shortcut-off(int);
     callback shortcuts-requested();
     callback alerts-changed();
     callback restore-alerts-section(int);
@@ -2186,6 +990,37 @@ export component SettingsWindow inherits Window {
     callback restart-app();
     callback check-updates-now();
     callback install-update();
+    // The preview pane: today with the calendars that are on, and what its other pictures need.
+    in property <[EventItem]> preview-day;
+    in property <EventItem> preview-next;
+    in property <bool> preview-has-next;
+    in property <string> preview-next-in;
+    in property <string> preview-label;
+    in property <string> preview-sub;
+    in property <string> preview-sync;
+    in property <bool> preview-sync-problem;
+    in property <string> preview-quiet;
+    // Reminder or Final alert, on the Alerts page. Not saved.
+    in-out property <bool> preview-final;
+    // Minutes since midnight and day of the week (0 Monday), for the line at the current time.
+    in property <int> now-minutes;
+    in property <int> today-index: -1;
+    in property <[string]> week-letters: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
+    // `update-notes` in lines.
+    in property <[NoteLine]> note-lines;
+
+    // The three parts: the rail (96 px), the column of settings and the preview. The column and the
+    // preview grow with the window up to a point; in the smallest one the preview gives way.
+    property <float> more: Math.clamp((root.width - 880px) / 360px, 0, 1);
+    property <float> less: Math.clamp((880px - root.width) / 120px, 0, 1);
+    property <length> cw: 364px + 96px * root.more;
+    property <length> vx: 532px + 158px * root.more - 12px * root.less;
+    property <length> vw: 324px + 156px * root.more - 104px * root.less;
+    property <[string]> sounds: [@tr("Chirp"), @tr("Chime"), @tr("Pulse"), @tr("Bell"), @tr("Marimba"), @tr("Harp"), @tr("Alarm"), @tr("Sonar"), @tr("Soft")];
+    property <[string]> day-names: [@tr("Mon"), @tr("Tue"), @tr("Wed"), @tr("Thu"), @tr("Fri"), @tr("Sat"), @tr("Sun")];
+    property <[string]> page-names: [@tr("Calendars"), @tr("Alerts"), @tr("Sound & voice"), @tr("Quiet hours"), @tr("Shortcuts"), @tr("General"), @tr("Info")];
+    property <bool> ics-touched;
+
     // Tells Rust when the light/dark look changes, so the title bar can follow it.
     out property <bool> dark-now: Theme.dark;
     callback dark-changed(bool);
@@ -2203,72 +1038,57 @@ export component SettingsWindow inherits Window {
             }
             reject
         }
-    HorizontalLayout {
+        // The rail.
         Rectangle {
-            width: 210px;
-            background: Theme.surface;
-            VerticalLayout {
-                padding: 20px;
-                padding-top: 26px;
-                spacing: 4px;
-                // The window's title bar already carries the icon, so the sidebar shows only the name.
-                HorizontalLayout {
-                    padding-left: 14px;
-                    spacing: 7px;
-                    Text { text: "<"; color: Theme.accent; font-family: "Racing Sans One"; font-size: 20px; vertical-alignment: center; }
-                    Text { text: "OUTATIME"; color: Theme.text; font-family: "Racing Sans One"; font-size: 20px; vertical-alignment: center; }
-                    Text { text: ">"; color: Theme.accent; font-family: "Racing Sans One"; font-size: 20px; vertical-alignment: center; }
-                }
-                Rectangle { height: 22px; }
-                NavItem { label: @tr("Calendars"); active: root.page == 0; clicked => { root.page = 0; } }
-                NavItem { label: @tr("Alerts"); active: root.page == 1; clicked => { root.page = 1; } }
-                NavItem { label: @tr("Sound & voice"); active: root.page == 2; clicked => { root.page = 2; } }
-                NavItem { label: @tr("Quiet hours"); active: root.page == 3; clicked => { root.page = 3; } }
-                NavItem { label: @tr("Shortcuts"); active: root.page == 4; clicked => { root.page = 4; } }
-                NavItem { label: @tr("General"); active: root.page == 5; clicked => { root.page = 5; } }
-                Rectangle { vertical-stretch: 1; }
-                NavItem { label: root.update-available ? @tr("Info") + "  \u{2022}" : @tr("Info"); active: root.page == 6; clicked => { root.page = 6; } }
+            x: 0;
+            width: 96px;
+            background: Theme.rail;
+            Image { x: 28px; y: 14px; width: 40px; height: 40px; source: Theme.dark ? @image-url("../assets/svg/mark.svg") : @image-url("../assets/svg/mark-on-blue.svg"); }
+            Text { x: (parent.width - self.width) / 2; y: 70px - self.height / 2; text: "OUTATIME"; color: #ffffff; font-family: "Racing Sans One"; font-size: 16px; }
+            for name[i] in root.page-names : RailItem {
+                x: 8px;
+                y: i == 6 ? root.height - 66px : 90px + i * 62px;
+                icon: ["calendar", "bell", "speaker", "moon", "keyboard", "sliders", "info"][i];
+                label: name;
+                active: root.page == i;
+                dot: i == 6 && root.update-available;
+                clicked => { root.page = i; }
             }
         }
-        Rectangle { width: 1px; background: Theme.border; }
-        Rectangle {
-            horizontal-stretch: 1;
-            // The search band: a strip of its own at the top, always in view.
-            Rectangle {
-                y: 0px;
-                height: 64px;
-                background: Theme.surface;
-                Rectangle { y: parent.height - 1px; height: 1px; background: Theme.border; }
-            }
-            Rectangle {
-                x: search-box.x - (root.width - parent.width) - self.width - 12px;
-                y: 20px;
-                width: saved-text.preferred-width + 20px;
-                height: 24px;
-                border-radius: 12px;
-                background: Theme.success.with-alpha(0.14);
+
+        // The column: title, search (drawn last, over everything) and the page, which scrolls.
+        column := Rectangle {
+            x: 96px;
+            width: root.vx - 120px;
+            background: Theme.column;
+            RowGlow { label: root.page-names[root.page]; pinned: true; x: 14px; y: 20px; width: root.cw + 20px; height: 44px; }
+            Tx { x: 24px; cy: 42px; width: root.cw - (root.saved-shown ? saved.width + 8px : 0px); text: root.page-names[root.page]; font-size: 34px; font-weight: 700; overflow: elide; }
+            saved := Rectangle {
+                x: 24px + root.cw - self.width;
+                y: 28px;
+                width: saved-text.preferred-width + 39px;
+                height: 28px;
+                border-radius: 14px;
+                background: Theme.dark ? #16382a : #ddf1e5;
                 opacity: root.saved-shown ? 1 : 0;
                 animate opacity { duration: Motion.normal; }
-                saved-text := Text {
-                    text: "\u{2713}  " + @tr("Saved");
-                    color: Theme.success;
-                    font-size: 12px;
-                    font-weight: 600;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                    width: parent.width;
-                    height: parent.height;
-                }
+                Icon { x: 9px; y: 6px; size: 16px; name: "check"; tone: Theme.success; }
+                saved-text := Tx { x: 27px; cy: 14px; text: @tr("Saved"); color: Theme.success; font-size: 13px; font-weight: 600; }
             }
             fl := Flickable {
-                y: 64px;
-                height: parent.height - 64px;
+                y: 116px;
+                height: parent.height - self.y - (add-button.visible && root.accounts.length > 0 ? parent.height - add-button.y + 8px : 0px);
                 opacity: root.page-in;
                 animate opacity { duration: root.page-snap ? 0ms : Motion.normal; easing: ease-out; }
+                content-width: self.width;
                 content-height: max(content.preferred-height, self.height);
                 content := VerticalLayout {
-                width: parent.width;
-                padding: 32px;
+                x: 0;
+                width: 48px + root.cw;
+                padding-left: 24px;
+                padding-right: 24px;
+                padding-top: 12px;
+                padding-bottom: 24px;
                 // A page shorter than the window keeps its own height instead of stretching its rows.
                 alignment: start;
                 if root.page == 0 : CalendarsPage {
@@ -2285,8 +1105,7 @@ export component SettingsWindow inherits Window {
                     ics-name <=> root.ics-name;
                     ics-url-edited(u) => { root.ics-url-edited(u); }
                     open-link(u) => { root.open-link(u); }
-                    add => { root.add-account(); }
-                    add-microsoft => { root.add-microsoft(); }
+                    name-touched <=> root.ics-touched;
                     add-ics(url, name) => { root.add-ics(url, name); }
                     cancel-login => { root.cancel-login(); }
                     reconnect(i) => { root.reconnect-account(i); }
@@ -2309,12 +1128,7 @@ export component SettingsWindow inherits Window {
                     lead-on <=> root.lead-on;
                     snooze-index <=> root.snooze-index;
                     final-index <=> root.final-index;
-                    secret: root.secret;
                     show-index <=> root.show-index;
-                    position-index <=> root.position-index;
-                    size-index <=> root.size-index;
-                    test-alert => { root.test-alert(); }
-                    test-final-alert => { root.test-final-alert(); }
                     postpone-on <=> root.postpone-on;
                     only-link <=> root.only-link;
                     skip-all-day <=> root.skip-all-day;
@@ -2330,6 +1144,7 @@ export component SettingsWindow inherits Window {
                     restore-section(i) => { root.restore-alerts-section(i); root.saved-shown = true; }
                 }
                 if root.page == 2 : SoundPage {
+                    sounds: root.sounds;
                     sound-index <=> root.sound-index;
                     sound-locked <=> root.sound-locked;
                     volume <=> root.volume;
@@ -2351,6 +1166,7 @@ export component SettingsWindow inherits Window {
                     restore-section(i) => { root.restore-alerts-section(i); root.saved-shown = true; }
                 }
                 if root.page == 3 : QuietPage {
+                    day-names: root.day-names;
                     hold-fullscreen <=> root.hold-fullscreen;
                     changed => { root.alerts-changed(); root.saved-shown = true; }
                     quiet-enabled <=> root.quiet-enabled;
@@ -2366,6 +1182,7 @@ export component SettingsWindow inherits Window {
                     shortcut-start(i) => { root.shortcut-start(i); }
                     shortcut-cancel => { root.shortcut-cancel(); }
                     shortcut-reset(i) => { root.shortcut-reset(i); root.saved-shown = true; }
+                    shortcut-off(i) => { root.shortcut-off(i); root.saved-shown = true; }
                     shortcuts-requested => { root.shortcuts-requested(); }
                     restore-section(i) => { root.restore-alerts-section(i); root.shortcuts-requested(); root.saved-shown = true; }
                 }
@@ -2394,7 +1211,6 @@ export component SettingsWindow inherits Window {
                     update-status: root.update-status;
                     update-available: root.update-available;
                     update-busy: root.update-busy;
-                    update-notes: root.update-notes;
                     update-tone: root.update-tone;
                     update-notice: root.update-notice;
                     check-now => { root.check-updates-now(); }
@@ -2407,22 +1223,22 @@ export component SettingsWindow inherits Window {
             // the track to jump there. The wheel scrolls the page itself.
             Rectangle {
                 visible: fl.content-height > fl.height + 1px;
-                x: parent.width - 14px;
-                y: 64px;
+                x: root.cw + 30px;
+                y: 128px;
                 width: 14px;
-                height: parent.height - 64px;
+                height: fl.y + fl.height - 134px;
                 property <length> thumb-h: min(max(self.height * self.height / fl.content-height, 36px), self.height);
                 property <length> travel: self.height - self.thumb-h;
                 property <length> range: fl.content-height - fl.height;
                 property <length> thumb-y: self.range > 0px ? self.travel * min(max(-fl.content-y / self.range, 0), 1) : 0px;
                 property <length> grab: 0px;
                 Rectangle {
-                    x: parent.width - self.width - 3px;
+                    x: 6px;
                     y: parent.thumb-y;
-                    width: (bar.has-hover || bar.pressed) ? 8px : 4px;
+                    width: (bar.has-hover || bar.pressed) ? 8px : 5px;
                     height: parent.thumb-h;
                     border-radius: self.width / 2;
-                    background: bar.pressed ? Theme.text-muted : bar.has-hover ? Theme.text-muted.with-alpha(0.7) : Theme.border-strong;
+                    background: bar.pressed ? Theme.mute : bar.has-hover ? Theme.mute.with-alpha(0.7) : Theme.off;
                     animate width { duration: Motion.quick; }
                 }
                 bar := TouchArea {
@@ -2444,81 +1260,111 @@ export component SettingsWindow inherits Window {
                     }
                 }
             }
-        }
-    }
-
-    // New features were unlocked.
-    Rectangle {
-        visible: root.unlocked-shown;
-        width: min(unlock-lay.preferred-width + 32px, root.width - 40px);
-        height: 40px;
-        x: (root.width - self.width) / 2;
-        y: root.height - (root.sync-state >= 2 ? 112px : 64px);
-        border-radius: 8px;
-        background: Theme.text;
-        unlock-lay := HorizontalLayout {
-            padding-left: 16px;
-            padding-right: 16px;
-            spacing: 10px;
-            VerticalLayout {
-                alignment: center;
-                Rectangle {
-                    width: 8px;
-                    height: 8px;
-                    border-radius: 4px;
-                    background: Theme.success;
-                }
-            }
-            Text {
-                text: @tr("Congratulations! You unlocked new features.");
-                color: Theme.bg;
-                font-size: 13px;
-                vertical-alignment: center;
-                overflow: elide;
+            add-button := AddCalendar {
+                visible: root.page == 0 && !root.ics-open && !root.login-pending;
+                x: 24px;
+                y: root.accounts.length == 0 && root.note == "" ? min(410px, parent.height - 60px) : parent.height - 60px - (root.sync-state >= 2 ? 80px : 0px);
+                width: root.cw;
+                add => { root.ics-open = false; root.add-account(); }
+                add-microsoft => { root.ics-open = false; root.add-microsoft(); }
+                add-ics => { root.ics-open = true; root.ics-touched = false; root.ics-name = ""; }
             }
         }
-    }
 
-    // Result of an account sync.
-    Rectangle {
-        visible: root.sync-state >= 2;
-        width: min(toast-lay.preferred-width + 32px, root.width - 40px);
-        height: 40px;
-        x: (root.width - self.width) / 2;
-        y: root.height - 64px;
-        border-radius: 8px;
-        background: Theme.text;
-        toast-lay := HorizontalLayout {
-            padding-left: 16px;
-            padding-right: 16px;
-            spacing: 10px;
-            VerticalLayout {
-                alignment: center;
-                Rectangle {
-                    width: 8px;
-                    height: 8px;
-                    border-radius: 4px;
-                    background: root.sync-state == 2 ? Theme.success : Theme.accent;
-                }
+        // The preview.
+        pane := Rectangle {
+            x: root.vx;
+            width: root.vw;
+            opacity: root.page-in;
+            animate opacity { duration: root.page-snap ? 0ms : Motion.normal; easing: ease-out; }
+            if root.page == 0 : DayPreview {
+                y: 0;
+                empty: root.accounts.length == 0;
+                day-label: root.preview-label;
+                day-sub: root.preview-sub;
+                has-next: root.preview-has-next;
+                next: root.preview-next;
+                next-in: root.preview-next-in;
+                events: root.preview-day;
+                quiet-text: root.preview-quiet;
+                sync-text: root.preview-sync;
+                sync-problem: root.preview-sync-problem;
+                privacy: root.privacy-mode;
             }
-            Text {
-                text: root.sync-state == 2 ? @tr("{} is up to date", root.sync-email) : @tr("Could not sync {}", root.sync-email);
-                color: Theme.bg;
-                font-size: 13px;
-                vertical-alignment: center;
-                overflow: elide;
+            if root.page == 1 : ScreenPreview {
+                y: 0;
+                final <=> root.preview-final;
+                position-index <=> root.position-index;
+                size-index <=> root.size-index;
+                sizes: (root.secret || root.size-index == 3) ? [@tr("Normal"), @tr("Large"), @tr("Huge"), @tr("Random") + " xD"] : [@tr("Normal"), @tr("Large"), @tr("Huge")];
+                final-seconds: [0, 15, 30, 60][root.final-index];
+                snooze-minutes: [1, 2, 5, 10][root.snooze-index];
+                masked: root.privacy-mode;
+                room: root.height - 346px;
+                changed => { root.alerts-changed(); root.saved-shown = true; }
+                test-alert => { root.test-alert(); }
+                test-final-alert => { root.test-final-alert(); }
             }
+            if root.page == 2 : SoundPreview {
+                y: 0;
+                silent: root.sound-index == 9;
+                sound: root.sound-index == 9 ? "" : root.sounds[root.sound-index];
+                volume: root.volume;
+                louder: root.louder;
+                boost-index: root.boost-index;
+                final-volume: root.final-same ? root.volume : root.final-volume;
+                final-louder: root.final-same ? root.louder : root.final-louder;
+                final-on: root.final-index != 0;
+                voice: root.final-voice;
+                voice-only: root.voice-mode-index == 0;
+                reminder-bars: root.reminder-bars;
+                reminder-split: root.reminder-split;
+                final-bars: root.final-bars;
+                final-split: root.final-split;
+                playing: root.preview-playing;
+                at: root.preview-at;
+                play(f) => { root.play-preview(f); }
+                stop => { root.stop-preview(); }
+            }
+            if root.page == 3 : QuietPreview {
+                y: 0;
+                on: root.quiet-enabled;
+                from: root.quiet-from;
+                to: root.quiet-to;
+                days: root.quiet-days;
+                names: root.week-letters;
+                now: root.now-minutes;
+                today: root.today-index;
+                room: root.height - 120px;
+            }
+            if root.page == 4 : KeysPreview { y: 0; snooze-minutes: [1, 2, 5, 10][root.snooze-index]; }
+            if root.page == 5 : LookPreview { y: 0; theme-changed(i) => { Theme.mode = i; root.theme-changed(i); root.saved-shown = true; } }
+            if root.page == 6 : InfoPreview { y: 0; notes: root.note-lines; status: root.update-status; room: root.height - 120px; }
         }
+
+    // Notes at the bottom: new features were unlocked, and the result of an account sync.
+    for note[i] in [
+        { shown: root.sync-state >= 2, text: root.sync-state == 2 ? @tr("{} is up to date", root.sync-email) : @tr("Could not sync {}", root.sync-email), good: root.sync-state == 2 },
+        { shown: root.unlocked-shown, text: @tr("Congratulations! You unlocked new features."), good: true },
+    ] : Rectangle {
+        visible: note.shown;
+        width: min(note-text.preferred-width + 54px, root.width - 136px);
+        height: 42px;
+        x: (root.width + 96px - self.width) / 2;
+        y: root.height - (i == 1 && root.sync-state >= 2 ? 112px : 62px);
+        border-radius: 21px;
+        background: Theme.join;
+        Icon { x: 14px; y: 11px; size: 20px; line: 2.4px; name: note.good ? "check" : "alert"; tone: note.good ? (Theme.dark ? #1e7a4c : #5cc58b) : (Theme.dark ? Theme.final : Theme.yellow); }
+        note-text := Tx { x: 40px; cy: 21px; width: parent.width - 54px; text: note.text; color: Theme.on-join; font-weight: 600; overflow: elide; }
     }
 
     }
 
-    // Search: top right of every page. It widens while it has the focus.
+    // The search box, under the title of every page.
     search-box := SearchBox {
-        width: self.focused || root.search-text != "" ? 300px : 250px;
-        animate width { duration: Motion.quick; easing: ease-out; }
-        x: root.width - self.width - 20px;
-        y: 14px;
+        x: 120px;
+        y: 70px;
+        width: root.cw;
         value <=> root.search-text;
         placeholder: @tr("Search settings");
         edited => {
@@ -2539,59 +1385,34 @@ export component SettingsWindow inherits Window {
         init => { self.shown = 1; }
         opacity: self.shown;
         animate opacity { duration: Motion.quick; }
-        x: search-box.absolute-position.x + search-box.width - self.width;
-        y: 68px;
-        width: 330px;
-        background: Theme.bg;
+        x: 120px;
+        y: 110px;
+        width: root.cw;
+        height: root.panel-h;
+        background: Theme.card;
         border-radius: 10px;
         border-width: 1px;
-        border-color: Theme.border-strong;
-        drop-shadow-blur: 18px;
-        drop-shadow-color: #00000033;
-        drop-shadow-offset-y: 4px;
-        height: root.panel-h;
-        clip: true;
+        border-color: Theme.off;
+        if root.search-hits.length == 0 : Tx { x: 16px; cy: 26px; text: @tr("No match"); color: Theme.mute; }
         Flickable {
-          content-y <=> root.search-scroll;
-          content-height: root.list-h;
-          results := VerticalLayout {
-            width: parent.width;
-            padding: 6px;
-            spacing: 1px;
-            if root.search-hits.length == 0 : Text {
-                text: @tr("No match");
-                color: Theme.text-muted;
-                font-size: 13px;
-                height: 40px;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-            }
+            x: 6px;
+            y: 6px;
+            width: parent.width - 12px;
+            height: parent.height - 12px;
+            content-y <=> root.search-scroll;
+            content-width: self.width;
+            content-height: root.search-hits.length * 48px;
             for hit[i] in root.search-hits : Rectangle {
-                height: 36px;
-                border-radius: 6px;
                 // The one the arrows are on is what Enter picks.
-                background: hit-ta.has-hover || i == root.search-sel ? Theme.surface-2 : transparent;
-                if i == root.search-sel : Rectangle {
-                    x: 0px;
-                    y: 8px;
-                    width: 3px;
-                    height: parent.height - 16px;
-                    border-radius: 1.5px;
-                    background: Theme.accent;
-                }
-                HorizontalLayout {
-                    padding-left: 12px;
-                    padding-right: 12px;
-                    spacing: 12px;
-                    Text { text: hit.label; color: Theme.text; font-size: 13px; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
-                    Text { text: hit.place; color: Theme.text-muted; font-size: 12px; vertical-alignment: center; }
-                }
-                hit-ta := TouchArea {
-                    mouse-cursor: pointer;
-                    clicked => { root.choose(hit); }
-                }
+                property <bool> on: i == root.search-sel;
+                y: i * 48px;
+                height: 48px;
+                border-radius: 6px;
+                background: self.on ? Theme.blue : hit-ta.has-hover ? Theme.soft : Theme.soft.with-alpha(0);
+                Tx { x: 12px; cy: 24px; width: where.x - 24px; text: hit.label; color: parent.on ? #ffffff : Theme.ink; font-size: 15px; font-weight: 600; overflow: elide; }
+                where := Tx { x: parent.width - 12px - self.width; cy: 24px; text: hit.place; color: parent.on ? #ffffff : Theme.mute; font-size: 13px; }
+                hit-ta := TouchArea { mouse-cursor: pointer; clicked => { root.choose(hit); } }
             }
-          }
         }
     }
 }

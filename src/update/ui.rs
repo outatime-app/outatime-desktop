@@ -64,7 +64,7 @@ fn check(settings: &SettingsWindow, popover: &slint::Weak<TrayPopover>, state: &
                     s.set_update_status(t!("You are up to date.").into());
                     s.set_update_tone(1);
                     s.set_update_available(false);
-                    s.set_update_notes("".into());
+                    crate::ui::samples::set_notes(&s, "");
                     if let Some(p) = popover.upgrade() {
                         p.set_update_text("".into());
                     }
@@ -77,7 +77,7 @@ fn check(settings: &SettingsWindow, popover: &slint::Weak<TrayPopover>, state: &
                         p.set_update_text(t!("Version {} is available", list[0].tag.trim_start_matches('v')).into());
                     }
                     s.set_update_available(true);
-                    s.set_update_notes(update::notes_text(&list).into());
+                    crate::ui::samples::set_notes(&s, &update::notes_text(&list));
                     *state.pending.lock_recover() = list;
                 }
                 Err(err) if manual => {

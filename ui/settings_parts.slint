@@ -1,0 +1,547 @@
+import { Theme, Motion, Preview } from "theme.slint";
+import { Icon } from "icons.slint";
+import { Tx, Label, Para, Press, Btn, TextBtn, IconBtn, Segments, Toggle, VolumeSlider, RowGlow, ShortcutItem } from "widgets.slint";
+
+// The pieces the pages of Settings are made of.
+
+export global TimeFmt {
+    pure public function pad(n: int) -> string { return n < 10 ? "0\{n}" : "\{n}"; }
+    pure public function clock(m: int) -> string { return pad(Math.floor(m / 60)) + ":" + pad(Math.mod(m, 60)); }
+}
+
+// A page in the rail: icon and full name, on two lines when needed.
+export component RailItem inherits Rectangle {
+    in property <string> icon;
+    in property <string> label;
+    in property <bool> active;
+    // A yellow dot: something is waiting on that page.
+    in property <bool> dot: false;
+    callback clicked();
+    property <color> tone: root.active && !Theme.dark ? Theme.blue : #ffffff;
+    property <bool> two: name.preferred-height > 20px;
+    width: 80px;
+    height: 56px;
+    border-radius: 8px;
+    background: root.active ? (Theme.dark ? Theme.blue : #ffffff) : #ffffff.with-alpha(press.has-hover ? 0.12 : 0);
+    animate background { duration: Motion.quick; }
+    Icon { x: 29px; y: root.two ? 4px : 8px; size: 22px; name: root.icon; tone: root.tone; }
+    name := Para {
+        x: 1px;
+        y: root.two ? 25.8px : 33.8px;
+        width: parent.width - 2px;
+        text: root.label;
+        color: root.tone;
+        font-size: 12px;
+        font-weight: 600;
+        leading: 13px;
+        horizontal-alignment: TextHorizontalAlignment.center;
+    }
+    if root.dot : Rectangle { x: 51px; y: 5px; width: 10px; height: 10px; border-radius: 5px; background: Theme.yellow; }
+    press := Press { ring: Theme.dark ? Theme.link : #ffffff; clicked => { root.clicked(); } }
+}
+
+// The search field: a magnifier, the text and a clear button.
+export component SearchBox inherits Rectangle {
+    in-out property <string> value;
+    in property <string> placeholder;
+    callback edited();
+    callback accepted();
+    // Down / Up arrows: step through the results (+1 / -1).
+    callback step(int);
+    out property <bool> focused: input.has-focus;
+    public function focus-input() { input.focus(); }
+    height: 36px;
+    border-radius: 8px;
+    background: Theme.soft;
+    border-width: 2px;
+    border-color: input.has-focus ? Theme.link : Theme.soft;
+    animate border-color { duration: Motion.quick; }
+    Icon { x: 10px; y: 9px; size: 18px; name: "search"; tone: Theme.mute; }
+    FocusScope {
+        capture-key-pressed(e) => {
+            if (e.text == Key.Escape && root.value != "") {
+                root.value = "";
+                root.edited();
+                return accept;
+            }
+            if (e.text == Key.DownArrow) { root.step(1); return accept; }
+            if (e.text == Key.UpArrow) { root.step(-1); return accept; }
+            reject
+        }
+        input := TextInput {
+            x: 36px;
+            width: parent.width - 72px;
+            height: parent.height;
+            text <=> root.value;
+            edited => { root.edited(); }
+            accepted => { root.accepted(); }
+            color: Theme.ink;
+            selection-background-color: Theme.blue;
+            selection-foreground-color: #ffffff;
+            font-family: "Barlow";
+            font-size: 14px;
+            font-weight: 500;
+            vertical-alignment: center;
+            single-line: true;
+        }
+    }
+    // The shortcut, while the box is idle.
+    hint := Tx { visible: root.value == "" && !input.has-focus; x: parent.width - 12px - self.width; cy: 18px; text: "Ctrl+F"; color: Theme.mute; font-size: 12px; font-weight: 400; }
+    if root.value == "" : Tx {
+        x: 36px;
+        cy: 18px;
+        width: parent.width - 48px - (input.has-focus ? 0px : hint.preferred-width + 8px);
+        text: root.placeholder;
+        color: Theme.mute;
+        font-weight: 400;
+        overflow: elide;
+    }
+    if root.value != "" : IconBtn {
+        x: parent.width - 32px;
+        y: 6px;
+        size: 24px;
+        icon-size: 16px;
+        flat: true;
+        name: "close";
+        tone: Theme.mute;
+        hover: Theme.line;
+        clicked => {
+            root.value = "";
+            root.edited();
+        }
+    }
+}
+
+// The name of a group of settings, over a line. A group with defaults of its own shows "Restore defaults".
+export component Section inherits Rectangle {
+    in property <string> text;
+    in property <bool> restorable: false;
+    in property <bool> first: false;
+    callback restore();
+    property <length> top: root.first ? 0px : 14px;
+    // Long translations: the link goes below the name.
+    property <bool> tight: root.restorable && name.preferred-width + link.preferred-width + 12px > root.width;
+    property <length> more: root.tight ? 20px : 0px;
+    height: root.top + root.more + 44px;
+    RowGlow { label: root.text; x: -10px; y: root.top - 6px; width: parent.width + 20px; height: 36px + root.more; }
+    name := Tx { x: 0; cy: root.top + 10px; width: min(self.preferred-width, root.width); text: root.text; font-size: 19px; font-weight: 700; overflow: elide; }
+    link := TextBtn {
+        visible: root.restorable;
+        enabled: root.restorable;
+        x: parent.width - self.width;
+        y: root.top + root.more + 10px - self.height / 2;
+        size: 12.5px;
+        text: @tr("Restore defaults");
+        clicked => { root.restore(); }
+    }
+    Rectangle { x: 0; y: root.top + root.more + 27px; height: 2px; background: Theme.ink; }
+}
+
+// Name and explanation above a control that takes the whole width.
+export component Stack inherits Rectangle {
+    in property <string> label;
+    in property <string> hint;
+    in property <color> hint-color: Theme.mute;
+    // The name the search looks for, when it is not the label.
+    in property <string> glow: root.label;
+    in property <length> below: 16px;
+    // From the words to the control.
+    in property <length> gap: root.label == "" ? 7px : root.hint != "" ? 6.6px : 7.6px;
+    preferred-height: lay.preferred-height;
+    RowGlow { label: root.glow; x: -10px; y: -7px; width: parent.width + 20px; height: parent.height - root.below + 14px; }
+    lay := VerticalLayout {
+        padding-bottom: root.below;
+        alignment: start;
+        Rectangle {
+            preferred-height: words.preferred-height + root.gap;
+            words := VerticalLayout {
+                y: root.label != "" ? -2.75px : -2.15px;
+                width: parent.width;
+                height: self.preferred-height;
+                spacing: 2.6px;
+                if root.label != "" : Label { text: root.label; font-size: 15px; font-weight: 600; wrap: word-wrap; }
+                if root.hint != "" : Para { text: root.hint; color: root.hint-color; }
+            }
+        }
+        @children
+    }
+}
+
+// Name, explanation and a switch.
+export component SwitchRow inherits Rectangle {
+    in property <string> label;
+    in property <string> hint;
+    in-out property <bool> checked;
+    in property <bool> enabled: true;
+    in property <string> glow: root.label;
+    in property <length> below: 14px;
+    callback toggled(bool);
+    preferred-height: max(words.preferred-height + (root.hint != "" ? 0.4px : 1.4px), 24px) + root.below;
+    RowGlow { label: root.glow; x: -10px; y: -9px; width: parent.width + 20px; height: parent.height - root.below + 16px; }
+    words := VerticalLayout {
+        x: 0;
+        y: -0.75px;
+        width: parent.width - 66px;
+        height: self.preferred-height;
+        spacing: 1.6px;
+        Label { text: root.label; font-size: 15px; font-weight: 600; wrap: word-wrap; opacity: root.enabled ? 1 : 0.5; }
+        if root.hint != "" : Para { text: root.hint; opacity: root.enabled ? 1 : 0.7; }
+    }
+    Toggle {
+        x: parent.width - self.width;
+        y: root.hint != "" ? 6px : -2px;
+        checked <=> root.checked;
+        enabled: root.enabled;
+        toggled(v) => { root.toggled(v); }
+    }
+}
+
+// A message inside a page, with a colored edge.
+export component Notice inherits Rectangle {
+    in property <string> text;
+    in property <color> tone: Theme.link;
+    in property <string> icon: "info";
+    preferred-height: words.preferred-height + 32px;
+    Rectangle {
+        y: 0;
+        height: parent.height - 14px;
+        border-radius: 8px;
+        background: Theme.soft;
+        Rectangle { x: 0; width: 4px; background: root.tone; }
+        Icon { x: 12px; y: (parent.height - 18px) / 2; size: 18px; name: root.icon; tone: root.tone; }
+        words := Para { x: 38px; y: (parent.height - self.height) / 2; width: parent.width - 48px; height: self.preferred-height; text: root.text; color: Theme.ink; font-weight: 500; }
+    }
+}
+
+// One line of text to type.
+export component Field inherits Rectangle {
+    in-out property <string> value;
+    in property <string> placeholder;
+    in property <bool> bad: false;
+    in property <bool> enabled: true;
+    in property <color> fill: Theme.soft;
+    // A thin outline instead of the filled box, and smaller text.
+    in property <bool> small: false;
+    callback accepted(string);
+    callback edited();
+    height: root.small ? 28px : 38px;
+    border-radius: root.small ? 6px : 8px;
+    background: root.fill;
+    border-width: root.small && !input.has-focus ? 1px : 2px;
+    border-color: root.bad ? Theme.danger : input.has-focus ? Theme.link : root.small ? Theme.off : root.fill;
+    property <length> pad: root.small ? 8px : 12px;
+    input := TextInput {
+        x: root.pad;
+        width: parent.width - 2 * root.pad;
+        height: parent.height;
+        text <=> root.value;
+        enabled: root.enabled;
+        accepted => { root.accepted(self.text); }
+        edited => { root.edited(); }
+        color: Theme.ink;
+        selection-background-color: Theme.blue;
+        selection-foreground-color: #ffffff;
+        font-family: "Barlow";
+        font-size: root.small ? 13px : 14px;
+        font-weight: 500;
+        vertical-alignment: center;
+        single-line: true;
+    }
+    if root.value == "" : Tx {
+        x: root.pad;
+        cy: parent.height / 2;
+        width: parent.width - 2 * root.pad;
+        text: root.placeholder;
+        color: Theme.mute;
+        font-size: root.small ? 13px : 14px;
+        font-weight: 400;
+        overflow: elide;
+    }
+}
+
+// One scrolling column of numbers in the time picker.
+component TimeColumn inherits Rectangle {
+    in property <int> count;
+    in property <int> step: 1;
+    in property <int> current;
+    callback picked(int);
+    // Opens scrolled so the current value sits in the middle.
+    init => {
+        let want = -(Math.floor(root.current / root.step) * 31px) + 93px;
+        fl.content-y = Math.min(0px, Math.max(want, 216px - root.count * 31px));
+    }
+    width: 78px;
+    fl := Flickable {
+        content-height: root.count * 31px;
+        for i in root.count : Rectangle {
+            property <bool> on: i == Math.floor(root.current / root.step);
+            y: i * 31px;
+            height: 30px;
+            border-radius: 6px;
+            background: self.on ? Theme.blue : ta.has-hover ? Theme.soft : Theme.soft.with-alpha(0);
+            Tx { x: (parent.width - self.width) / 2; cy: 15px; text: TimeFmt.pad(i * root.step); color: parent.on ? #ffffff : Theme.ink; font-size: 15px; font-weight: 600; }
+            ta := TouchArea { mouse-cursor: pointer; clicked => { root.picked(i * root.step); } }
+        }
+    }
+}
+
+// A time of day chosen from a picker (hours and minutes), so it is always a valid time.
+export component TimeBox inherits Rectangle {
+    // Minutes since midnight.
+    in-out property <int> minutes;
+    in property <string> label;
+    callback edited();
+    height: 56px;
+    function open() { pop.show(); }
+    function set(m: int) {
+        root.minutes = Math.max(0, Math.min(1439, m));
+        root.edited();
+    }
+    RowGlow { label: root.label; x: -6px; y: -4px; width: parent.width + 12px; height: parent.height + 8px; }
+    Tx { x: 0; cy: 7px; text: root.label; color: Theme.mute; font-size: 13px; }
+    Rectangle {
+        y: 18px;
+        height: 38px;
+        border-radius: 8px;
+        background: press.has-hover ? Theme.line : Theme.soft;
+        Tx { x: 12px; cy: 19px; text: TimeFmt.clock(root.minutes); font-size: 15px; font-weight: 600; }
+        Icon { x: parent.width - 30px; y: 10px; size: 18px; name: "down"; tone: Theme.mute; }
+        press := Press {
+            clicked => { root.open(); }
+            key(e) => {
+                if (e.text == Key.UpArrow) { root.set(root.minutes + 5); return accept; }
+                if (e.text == Key.DownArrow) { root.set(root.minutes - 5); return accept; }
+                reject
+            }
+        }
+    }
+    in property <bool> preview: false;
+    Timer { interval: 200ms; running: root.preview && Preview.show == "clock"; triggered => { Preview.show = ""; root.open(); } }
+    pop := PopupWindow {
+        x: 0;
+        y: 60px;
+        width: 176px;
+        height: 232px;
+        close-policy: close-on-click-outside;
+        Rectangle {
+            background: Theme.card;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Theme.off;
+            HorizontalLayout {
+                padding: 8px;
+                spacing: 4px;
+                TimeColumn {
+                    count: 24;
+                    current: Math.floor(root.minutes / 60);
+                    picked(h) => { root.set(h * 60 + Math.mod(root.minutes, 60)); }
+                }
+                TimeColumn {
+                    count: 12;
+                    step: 5;
+                    current: Math.mod(root.minutes, 60);
+                    picked(m) => { root.set(Math.floor(root.minutes / 60) * 60 + m); pop.close(); }
+                }
+            }
+        }
+    }
+}
+
+// The combination of a shortcut, with its name. A click makes it listen: the keys are shown as they
+// are pressed and the combination is taken when they are let go (Esc cancels, Backspace restores the default).
+export component ShortcutRow inherits Rectangle {
+    in property <string> label;
+    // An empty combination is a shortcut turned off.
+    in property <ShortcutItem> item;
+    callback start();
+    callback cancel();
+    callback reset();
+    callback off();
+    property <bool> is-off: !root.item.capturing && root.item.combo == "";
+    property <bool> asking: root.item.capturing && root.item.live == "";
+    preferred-height: max(38px, name.preferred-height) + (root.item.note != "" ? note.preferred-height + 2.6px : 0px) + 10px;
+    RowGlow { label: root.label; x: -10px; y: -5px; width: parent.width + 20px; height: parent.height; }
+    name := Para { x: 0; y: max(0px, (38px - self.height) / 2 - 0.7px); width: 164px; height: self.preferred-height; text: root.label; color: Theme.ink; font-size: 14.5px; font-weight: 600; }
+    box := Rectangle {
+        x: 172px;
+        y: 0;
+        width: parent.width - 172px;
+        height: 38px;
+        border-radius: 8px;
+        background: fs-ta.has-hover && !root.item.capturing ? Theme.line : Theme.soft;
+        border-width: 2px;
+        border-color: root.item.capturing || fs.has-focus ? Theme.link : root.item.warn ? Theme.danger : self.background;
+        Tx {
+            x: 12px;
+            cy: 19px;
+            width: parent.width - (root.item.capturing || root.is-off ? 44px : 70px);
+            text: root.is-off ? @tr("Turned off") : root.asking ? @tr("Press keys…") : root.item.capturing ? root.item.live : root.item.combo;
+            color: root.asking || root.is-off ? Theme.mute : Theme.ink;
+            font-weight: 600;
+            overflow: elide;
+        }
+        fs := FocusScope {
+            key-pressed(e) => {
+                if (!root.item.capturing && (e.text == " " || e.text == Key.Return)) { root.start(); return accept; }
+                reject
+            }
+            changed has-focus => { if (!self.has-focus && root.item.capturing) { root.cancel(); } }
+        }
+        fs-ta := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                fs.focus();
+                if (!root.item.capturing) { root.start(); }
+            }
+        }
+        if !root.item.capturing && !root.is-off : IconBtn { x: parent.width - 60px; y: 6px; size: 26px; flat: true; name: "close"; icon-size: 16px; tip: @tr("Turn off"); tone: Theme.mute; hover: Theme.line; clicked => { root.off(); } }
+        // Back to the default combination.
+        if !root.item.capturing : IconBtn { x: parent.width - 34px; y: 6px; size: 26px; flat: true; name: "reset"; tip: @tr("Restore the default"); tone: Theme.mute; hover: Theme.line; clicked => { root.reset(); } }
+    }
+    note := Para { visible: root.item.note != ""; x: 172px; y: 37.6px; width: box.width; height: self.preferred-height; text: root.item.note; color: root.item.warn ? Theme.danger : Theme.mute; font-size: 12.5px; font-weight: 600; }
+}
+
+// Saturation/value square and a hue strip. Nothing is applied until "Apply" is pressed.
+export component ColorPicker inherits Rectangle {
+    in property <color> current;
+    callback confirmed(color);
+    property <float> hue;
+    property <float> sat;
+    property <float> val: 1;
+    property <bool> dragging;
+    property <color> shown: Colors.hsv(root.hue, root.sat, root.val, 1);
+    property <[string]> digits: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "b", "c", "d", "e", "f"];
+    pure function hex(n: int) -> string { root.digits[Math.floor(n / 16)] + root.digits[Math.mod(n, 16)] }
+    width: 262px;
+    height: 276px;
+    background: Theme.card;
+    border-radius: 12px;
+    border-width: 1px;
+    border-color: Theme.off;
+    function load() {
+        if (!root.dragging) {
+            let h = root.current.to-hsv();
+            root.hue = h.hue;
+            root.sat = h.saturation;
+            root.val = h.value;
+        }
+    }
+    init => { root.load(); }
+    changed current => { root.load(); }
+    Tx { x: 16px; cy: 22px; text: @tr("Pick a color"); font-weight: 600; }
+    Rectangle {
+        x: 16px;
+        y: 40px;
+        width: 230px;
+        height: 144px;
+        background: Colors.hsv(root.hue, 1, 1, 1);
+        Rectangle { background: @linear-gradient(90deg, #ffffff 0%, #ffffff00 100%); }
+        Rectangle { background: @linear-gradient(180deg, #00000000 0%, #000000 100%); }
+        Rectangle {
+            x: root.sat * parent.width - self.width / 2;
+            y: (1 - root.val) * parent.height - self.height / 2;
+            width: 16px;
+            height: 16px;
+            border-radius: 8px;
+            border-width: 3px;
+            border-color: #ffffff;
+            background: root.shown;
+        }
+        TouchArea {
+            mouse-cursor: crosshair;
+            function take() {
+                root.sat = Math.min(1, Math.max(0, self.mouse-x / self.width));
+                root.val = 1 - Math.min(1, Math.max(0, self.mouse-y / self.height));
+            }
+            pointer-event(e) => {
+                if (e.button == PointerEventButton.left) {
+                    if (e.kind == PointerEventKind.down) { root.dragging = true; self.take(); }
+                    else if (e.kind == PointerEventKind.up) { root.dragging = false; }
+                }
+            }
+            moved => { if (self.pressed) { self.take(); } }
+        }
+    }
+    Rectangle {
+        x: 16px;
+        y: 194px;
+        width: 230px;
+        height: 16px;
+        background: @linear-gradient(90deg, #ff0000 0%, #ffff00 17%, #00ff00 33%, #00ffff 50%, #0000ff 67%, #ff00ff 83%, #ff0000 100%);
+        Rectangle {
+            x: root.hue / 360 * parent.width - 4px;
+            y: -4px;
+            width: 8px;
+            height: 24px;
+            border-radius: 4px;
+            border-width: 2.5px;
+            border-color: Theme.ink;
+        }
+        TouchArea {
+            mouse-cursor: pointer;
+            function take() { root.hue = Math.min(1, Math.max(0, self.mouse-x / self.width)) * 360; }
+            pointer-event(e) => {
+                if (e.button == PointerEventButton.left) {
+                    if (e.kind == PointerEventKind.down) { root.dragging = true; self.take(); }
+                    else if (e.kind == PointerEventKind.up) { root.dragging = false; }
+                }
+            }
+            moved => { if (self.pressed) { self.take(); } }
+        }
+    }
+    Rectangle { x: 16px; y: 226px; width: 34px; height: 34px; border-radius: 8px; background: root.shown; }
+    Tx { x: 60px; cy: 243px; text: "#" + root.hex(root.shown.red) + root.hex(root.shown.green) + root.hex(root.shown.blue); }
+    apply := Btn { x: parent.width - 16px - self.width; y: 226px; width: max(84px, self.natural); tall: 34px; kind: "fill"; text: @tr("Apply"); clicked => { root.confirmed(root.shown); } }
+}
+
+/// Volume, fade-in and "louder if ignored" for one kind of alert.
+export component VolumeRows inherits VerticalLayout {
+    in-out property <float> volume: 70;
+    in-out property <bool> fade-in;
+    in-out property <bool> louder;
+    in-out property <int> boost-index: 1;
+    callback changed();
+    callback preview();
+    // Points the volume can still rise before 100, and how many of the +10/+20/+30 choices fit.
+    property <int> headroom: 100 - Math.round(root.volume);
+    // Highest +10/+20/+30 choice that fits; below 10 points of room only the first one (it adds what is left).
+    property <int> max-boost: root.headroom >= 10 ? Math.min(2, Math.floor(root.headroom / 10) - 1) : (root.headroom > 0 ? 0 : -1);
+    property <int> shown-boost: Math.min(root.boost-index, root.max-boost);
+    alignment: start;
+    Stack {
+        label: @tr("Volume");
+        below: 10px;
+        Rectangle {
+            height: 28px;
+            VolumeSlider { x: -10px; y: -2.5px; width: parent.width - 40px; value <=> root.volume; released(v) => { root.changed(); root.preview(); } }
+            Tx { x: parent.width - self.width; cy: 12px; text: "\{Math.round(root.volume)}%"; font-size: 15px; font-weight: 600; }
+        }
+    }
+    SwitchRow {
+        label: @tr("Fade in");
+        hint: @tr("The sound rises over the first 5 seconds.");
+        checked <=> root.fade-in;
+        toggled(v) => { root.changed(); }
+    }
+    SwitchRow {
+        label: @tr("Louder if ignored");
+        hint: root.max-boost < 0 ? @tr("Volume is already at maximum.")
+            : root.louder && root.headroom < (root.shown-boost + 1) * 10 ? @tr("At {}% the most it can add is +{}.", Math.round(root.volume), root.headroom)
+            : @tr("Repeats get louder after 30 seconds without a reaction.");
+        checked <=> root.louder;
+        enabled: root.max-boost >= 0;
+        below: root.louder && root.max-boost >= 0 ? 10px : 14px;
+        toggled(v) => { root.changed(); }
+    }
+    if root.louder && root.max-boost >= 0 : VerticalLayout {
+        padding-bottom: 16px;
+        Segments {
+            options: ["+10%", "+20%", "+30%"];
+            // Shows what will really be applied; the saved choice comes back if the volume goes down.
+            index: root.shown-boost;
+            follows: true;
+            max-index: root.max-boost;
+            selected(i) => { root.boost-index = i; root.changed(); }
+        }
+    }
+}

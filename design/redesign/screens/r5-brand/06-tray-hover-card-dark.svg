@@ -44,9 +44,8 @@
 <rect x="682.5" y="198.5" width="295" height="63" rx="9.5" fill="#1B2437" stroke="#46526B" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="690" y="206" width="48" height="48" rx="8" fill="#3D4FC4"/>
 <rect x="690" y="206" width="48" height="48" rx="10.5" fill="#3D4FC4"/>
-<path d="M 714 216.88 L 714 211.63 M 720.56 218.63 L 723.19 214.09 M 725.37 223.44 L 729.91 220.81" fill="none" stroke="#FFFFFF" stroke-width="3.1500000000000004" stroke-linecap="round" stroke-linejoin="round" opacity="0.38"/>
-<path d="M 727.13 230 L 732.38 230 M 725.37 236.56 L 729.91 239.19 M 720.56 241.37 L 723.19 245.91 M 714 243.13 L 714 248.38 M 707.44 241.37 L 704.81 245.91 M 702.63 236.56 L 698.09 239.19 M 700.88 230 L 695.63 230 M 702.63 223.44 L 698.09 220.81 M 707.44 218.63 L 704.81 214.09" fill="none" stroke="#FFC233" stroke-width="3.1500000000000004" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M 707.63 224.38 L 713.25 230 L 707.63 235.63 M 714.38 224.38 L 720 230 L 714.38 235.63" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 701.25 218.75 L 712.5 230 L 701.25 241.25" fill="none" stroke="#FFC233" stroke-width="6.375" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 715.5 218.75 L 726.75 230 L 715.5 241.25" fill="none" stroke="#FFFFFF" stroke-width="6.375" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="750" y="227.3" font-family="Racing Sans One" font-size="18" font-weight="400" fill="#EEF1F7" xml:space="preserve">OUTATIME</text>
 <text x="750" y="245.9" font-family="Barlow" font-size="14" font-weight="400" fill="#9AA5B8" xml:space="preserve">Nothing scheduled.</text>
 </g>

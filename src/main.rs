@@ -22,9 +22,11 @@ fn main() {
         return;
     }
     if cli.is_preview() {
+        ui::renderer::select_backend();
         ui::preview::run(&cli);
     } else {
         ui::renderer::prepare();
+        ui::renderer::select_backend();
         if app::run(&cli) == app::Exit::NeedsSoftwareRenderer {
             ui::renderer::relaunch_with_software();
         } else if ui::renderer::restart_requested() {

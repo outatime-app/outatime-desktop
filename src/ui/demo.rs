@@ -47,6 +47,8 @@ struct Ev<'a> {
 fn ev(e: Ev) -> EventItem {
     EventItem {
         start: e.start.into(),
+        clock: crate::ui::live::split_time(e.start).0.into(),
+        suffix: crate::ui::live::split_time(e.start).1.into(),
         end: e.end.into(),
         duration: e.duration.into(),
         title: e.title.into(),

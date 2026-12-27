@@ -1,0 +1,104 @@
+import "../assets/fonts/RacingSansOne-Regular.ttf";
+import { Theme, Motion } from "theme.slint";
+import { Icon } from "icons.slint";
+import { Tx, Label } from "widgets.slint";
+
+// A line about what holds the alerts back or needs attention.
+export struct StatusItem {
+    icon: string,
+    text: string,
+    // Something to look at, not only to know.
+    problem: bool,
+}
+
+component StatusRow inherits Rectangle {
+    in property <StatusItem> item;
+    // The room it takes: two lines when the text is long, as in some languages.
+    out property <length> space: root.item.text == "" ? 0px : max(16px, words.preferred-height) + 6px;
+    x: 0;
+    width: 296px;
+    height: max(16px, words.preferred-height);
+    visible: root.item.text != "";
+    Icon { x: 24px; y: 0; size: 16px; name: root.item.icon; tone: root.item.problem ? Theme.live : Theme.mute; }
+    words := Label {
+        x: 68px;
+        width: 214px;
+        height: parent.height;
+        vertical-alignment: center;
+        text: root.item.text;
+        color: root.item.problem ? Theme.live : Theme.ink;
+        font-size: 13px;
+        font-weight: root.item.problem ? 600 : 400;
+        wrap: word-wrap;
+    }
+}
+
+// The card of the tray icon, shown while the pointer rests on it. It never takes the focus or a
+// click: Rust shows it next to the icon and hides it.
+export component TrayCard inherits Window {
+    title: "OUTATIME";
+    no-frame: true;
+    background: transparent;
+    width: 296px;
+    height: root.tall;
+
+    // The square: like the tray icon, the time left or a symbol. With neither, the logo.
+    in property <string> badge;
+    in property <string> symbol;
+    // 0 plenty of time, 1 soon, 2 now, 3 joined, 4 silent.
+    in property <int> tone: 0;
+    // Without a title, the name of the app.
+    in property <string> event-title;
+    in property <string> when;
+    // At most two things to say: single rows, because the height must be right before the first drawing.
+    in property <StatusItem> first-status;
+    in property <StatusItem> second-status;
+    // Fades in.
+    in property <bool> shown: true;
+
+    out property <length> tall: 64px + (root.first-status.text != "" ? 16px + first.space + second.space : 0px);
+    property <color> on-badge: root.tone == 1 ? #0f1b2d : #ffffff;
+
+    Rectangle {
+        background: Theme.card;
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: Theme.dark ? Theme.off : Theme.line;
+        opacity: root.shown ? 1 : 0;
+        animate opacity { duration: root.shown ? Motion.quick : 0ms; }
+        if root.badge == "" && root.symbol == "" : Image { x: 8px; y: 8px; width: 48px; height: 48px; source: @image-url("../assets/svg/mark.svg"); }
+        if root.badge != "" || root.symbol != "" : Rectangle {
+            x: 8px;
+            y: 8px;
+            width: 48px;
+            height: 48px;
+            border-radius: 8px;
+            background: root.tone == 1 ? Theme.yellow : root.tone == 2 ? Theme.final : root.tone == 3 ? #1e7a4c : root.tone == 4 ? #566275 : Theme.blue;
+            if root.symbol != "" : Icon { x: 12px; y: 12px; size: 24px; line: 2.4px; name: root.symbol; tone: root.on-badge; }
+            if root.symbol == "" : Tx {
+                x: (parent.width - self.width) / 2;
+                cy: 24px;
+                text: root.badge;
+                color: root.on-badge;
+                font-family: "Barlow Condensed";
+                font-size: 25px;
+                font-weight: 700;
+            }
+        }
+        if root.event-title == "" : Tx { x: 68px; cy: root.when == "" ? 32px : 23px; text: "OUTATIME"; font-family: "Racing Sans One"; font-size: 18px; font-weight: 400; }
+        if root.event-title != "" : Tx { x: 68px; cy: 23px; width: parent.width - 82px; text: root.event-title; font-size: 16px; font-weight: 700; overflow: elide; }
+        Tx {
+            x: 68px;
+            cy: 43px;
+            width: parent.width - 82px;
+            text: root.when;
+            color: root.tone == 2 ? Theme.live : Theme.mute;
+            font-size: 14px;
+            font-weight: root.tone == 2 ? 600 : 400;
+            overflow: elide;
+        }
+        if root.first-status.text != "" : Rectangle { x: 10px; y: 64px; width: parent.width - 20px; height: 1px; background: Theme.line; }
+        first := StatusRow { y: 74px; item: root.first-status; }
+        second := StatusRow { y: 74px + first.space; item: root.second-status; }
+    }
+}

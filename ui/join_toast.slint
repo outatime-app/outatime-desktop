@@ -18,8 +18,9 @@ export component JoinToast inherits Window {
         heading: @tr("No meeting to join");
         body: @tr("Nothing with a meeting link is running or coming up today.");
         progress: root.progress;
-        tone: Theme.text-muted;
-        icon: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M12 7.5v5l3 2";
+        tone: Theme.blue;
+        buttons: false;
+        icon: "video";
         close => { root.dismiss(); }
     }
 }

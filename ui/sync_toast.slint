@@ -1,6 +1,6 @@
 import { Theme } from "theme.slint";
-import { PrimaryButton } from "widgets.slint";
-import { LinkText, ToastCard } from "toast_card.slint";
+import { Btn, TextBtn } from "widgets.slint";
+import { ToastCard } from "toast_card.slint";
 
 // A small note near the tray that says a calendar account can't sync. It closes by itself: Rust
 // drives `progress` (1 down to 0) and hides the window at 0.
@@ -24,13 +24,12 @@ export component SyncToast inherits Window {
     ToastCard {
         heading: root.heading;
         body: root.body;
-        body-max-height: 48px;
+        body-max-height: 38px;
         progress: root.progress;
-        tone: Theme.danger;
-        icon: "M12 3.5L22 20.5H2z M12 10v4.5 M12 17.6v.4";
+        tone: Theme.final;
+        icon: "alert";
         close => { root.dismiss(); }
-        PrimaryButton { text: root.action; compact: true; clicked => { root.act(); } }
-        LinkText { text: @tr("Open settings"); clicked => { root.settings(); } }
-        Rectangle { horizontal-stretch: 1; }
+        Btn { text: root.action; kind: "fill"; tall: 34px; clicked => { root.act(); } }
+        VerticalLayout { alignment: center; TextBtn { text: @tr("Open settings"); tone: Theme.ink; clicked => { root.settings(); } } }
     }
 }

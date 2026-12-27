@@ -211,6 +211,11 @@ fn stop_playback() {
     unsafe { PlaySoundW(std::ptr::null(), std::ptr::null_mut(), 0) };
 }
 
+/// Changes whenever a sound starts or is stopped: tells whether the one started before still plays.
+pub fn generation() -> u64 {
+    GENERATION.load(Ordering::Relaxed)
+}
+
 pub fn stop() {
     let mut playing = PLAYING.lock().unwrap_or_else(|e| e.into_inner());
     stop_playback();

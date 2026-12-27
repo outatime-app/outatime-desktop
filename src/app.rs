@@ -13,7 +13,7 @@ use crate::config::{self, Appearance, Config};
 use crate::store::{LockExt, Store};
 use crate::alerts::Alerts;
 use crate::ui::{AlertPopup, Motion, SettingsWindow, Theme, TrayPopover};
-use crate::{i18n, platform::{self, autostart, links, logging}, ui::{self, live, prefs, renderer, tray}, alerts::{support, sync_alert}, providers::sync, shortcut, update};
+use crate::{i18n, platform::{self, autostart, links, logging}, ui::{self, live, prefs, renderer, tray, tray_panel}, alerts::{support, sync_alert}, providers::sync, shortcut, update};
 
 fn apply_theme(settings: &SettingsWindow, popover: &TrayPopover, mode: i32) {
     settings.global::<Theme>().set_mode(mode);
@@ -141,12 +141,34 @@ pub fn run(cli: &Cli) -> Exit {
         });
     }
     refresh_popover();
+    // The previews in the settings show the same day, and follow the clock while the window is open.
+    let refresh_previews: Rc<dyn Fn()> = {
+        let (weak, source, config) = (settings.as_weak(), source.clone(), config.clone());
+        Rc::new(move || {
+            if let Some(s) = weak.upgrade() {
+                ui::samples::refresh(&s, source.as_ref(), &config.borrow());
+            }
+        })
+    };
+    {
+        let refresh = refresh_previews.clone();
+        platform::on_window_shown(move || refresh());
+    }
+    let preview_clock = slint::Timer::default();
+    {
+        let (refresh, weak) = (refresh_previews.clone(), settings.as_weak());
+        preview_clock.start(slint::TimerMode::Repeated, Duration::from_secs(30), move || {
+            if weak.upgrade().is_some_and(|s| s.window().is_visible()) {
+                refresh();
+            }
+        });
+    }
 
     // Language: the setting is "system" or a code. Applying it also redraws the text built in Rust.
     type Hook = Rc<dyn Fn()>;
     let relabel_tray: Rc<RefCell<Option<Hook>>> = Rc::new(RefCell::new(None));
     let apply_language: Rc<dyn Fn(&str)> = {
-        let (settings, store, refresh_popover, relabel_tray) = (settings.as_weak(), store.clone(), refresh_popover.clone(), relabel_tray.clone());
+        let (settings, store, refresh_popover, refresh_previews, relabel_tray) = (settings.as_weak(), store.clone(), refresh_popover.clone(), refresh_previews.clone(), relabel_tray.clone());
         Rc::new(move |setting| {
             let code = i18n::resolve(setting);
             i18n::set_current(code);
@@ -159,6 +181,7 @@ pub fn run(cli: &Cli) -> Exit {
                 live::refresh_settings(&s, &store);
             }
             refresh_popover();
+            refresh_previews();
             if let Some(relabel) = relabel_tray.borrow().as_ref() {
                 relabel();
             }
@@ -166,7 +189,7 @@ pub fn run(cli: &Cli) -> Exit {
     };
     apply_language(&config.borrow().language);
     {
-        let (config, apply_language) = (config.clone(), apply_language.clone());
+        let (weak, config, apply_language) = (settings.as_weak(), config.clone(), apply_language.clone());
         settings.on_language_changed(move |i| {
             let setting = i18n::setting_at(i);
             {
@@ -175,6 +198,10 @@ pub fn run(cli: &Cli) -> Exit {
                 cfg.save();
             }
             apply_language(setting);
+            // The voice speaks another language: its drawing changes too.
+            if let Some(s) = weak.upgrade() {
+                prefs::draw_sounds(&s, &config.borrow());
+            }
         });
     }
 
@@ -288,6 +315,16 @@ pub fn run(cli: &Cli) -> Exit {
             tracing::info!("tray icon created");
             *relabel_tray.borrow_mut() = Some(tray.relabel.clone());
             let menu_timer = tray::connect(&popover, &settings, alerts.clone(), tray.mute.clone(), tray.privacy.clone(), set_privacy.clone());
+            tray_panel::attach(tray_panel::Links {
+                icon: tray.icon.clone(),
+                store: store.clone(),
+                config: config.clone(),
+                alerts: alerts.clone(),
+                popover: popover.as_weak(),
+                settings: settings.as_weak(),
+                on_privacy: set_privacy.clone(),
+                native: tray.native.clone(),
+            });
             let countdown_timer = tray::start_countdown(&tray, store.clone(), config.clone(), alerts.clone());
             Some((tray, menu_timer, countdown_timer))
         }
@@ -316,7 +353,8 @@ pub fn run(cli: &Cli) -> Exit {
             exit = Exit::NeedsSoftwareRenderer;
         }
     }
-    drop((service, clock, alerts, support));
+    tray_panel::detach();
+    drop((service, clock, preview_clock, alerts, support));
     tracing::info!("bye");
     exit
 }

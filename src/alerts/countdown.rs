@@ -127,14 +127,84 @@ pub fn play(kind: Sound, loud: Loudness, left: i64, voice_kind: VoiceKind, with_
     sound::play_samples(with_lead(render(kind, loud, voice_kind, &plan)))
 }
 
-/// Plays "thirty seconds" in a voice, to hear it when it is picked in Settings.
-pub fn preview(voice_kind: VoiceKind, percent: u32) {
-    sound::play_samples(with_lead(scaled(&voice::clip(voice_kind, 30), sound::gain(percent) * VOICE_LEVEL)));
+/// Plays the seconds of a mark in a voice, to hear it when it is picked in Settings; says how long the
+/// silence in front and the voice last.
+pub fn preview(voice_kind: VoiceKind, percent: u32, secs: u32) -> (Duration, Duration) {
+    let total = sound::play_samples(with_lead(scaled(&voice::clip(voice_kind, secs), sound::gain(percent) * VOICE_LEVEL)));
+    let lead = Duration::from_secs_f32(LEAD_SECS);
+    (lead, total.saturating_sub(lead))
+}
+
+/// An alert in short, as Settings draws and plays it: the sound, then the voice with its mark or, without
+/// one, the sound again as loud as an ignored alert gets. Also says how many samples the first part has.
+fn short(kind: Sound, loud: Loudness, voice: Option<(VoiceKind, u32)>) -> (Vec<i16>, usize) {
+    let base = sound::base(kind).unwrap_or_default();
+    let louder = loud.repeat_percent(crate::config::LOUDER_AFTER_SECS);
+    let mut samples = scaled(base, sound::gain(loud.percent));
+    let first = samples.len();
+    match voice {
+        Some((who, secs)) => {
+            if first == 0 {
+                samples = with_lead(samples);
+            }
+            samples.extend(scaled(&voice::clip(who, secs), sound::gain(loud.percent) * VOICE_LEVEL));
+        }
+        None if louder > loud.percent => samples.extend(scaled(base, sound::gain(louder))),
+        None => {}
+    }
+    (samples, first)
+}
+
+/// Plays an alert in short, and says how long each of its two parts lasts (zero when there is none).
+pub fn listen(kind: Sound, loud: Loudness, voice: Option<(VoiceKind, u32)>) -> (Duration, Duration) {
+    let (samples, first) = short(kind, loud, voice);
+    if samples.is_empty() {
+        sound::stop();
+        return Default::default();
+    }
+    let first = Duration::from_secs_f32(first as f32 / sound::RATE as f32);
+    (first, sound::play_samples(samples).saturating_sub(first))
+}
+
+/// How loud what `listen` plays is, in `n` equal slices of its length: 0 to 1, at most as high as the
+/// volume. Also says where the second part starts, 0 to 1. No slices when nothing plays.
+pub fn levels(kind: Sound, loud: Loudness, voice: Option<(VoiceKind, u32)>, n: usize) -> (Vec<f32>, f32) {
+    let (samples, first) = short(kind, loud, voice);
+    if samples.is_empty() || n == 0 {
+        return (Vec::new(), 1.0);
+    }
+    let slice = |i: usize| &samples[i * samples.len() / n..(i + 1) * samples.len() / n];
+    let power = |s: &[i16]| (s.iter().map(|&v| f32::from(v).powi(2)).sum::<f32>() / s.len().max(1) as f32).sqrt();
+    let mut out: Vec<f32> = (0..n).map(|i| power(slice(i))).collect();
+    let top = out.iter().copied().fold(1.0, f32::max);
+    let loudest = if voice.is_some() { loud.percent } else { loud.repeat_percent(crate::config::LOUDER_AFTER_SECS) };
+    // A bar twice as high should sound about twice as loud, which takes more than twice the power; and the
+    // quietest volume must still show its bars.
+    let height = 0.4 + 0.6 * loudest as f32 / 100.0;
+    out.iter_mut().for_each(|v| *v = (*v / top).powf(0.7) * height);
+    (out, first as f32 / samples.len() as f32)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_drawn_levels_follow_what_is_played() {
+        let loud = Loudness { percent: 40, fade_in: false, louder: true, step: 30 };
+        let (bars, split) = levels(Sound::Chirp, loud, None, 40);
+        assert_eq!((bars.len(), split), (40, 0.5), "the sound twice");
+        assert!((0..20).all(|i| bars[i + 20] >= bars[i]), "the second time louder: {bars:?}");
+        assert!(bars.iter().all(|b| (0.0..=1.0).contains(b)));
+        let (once, split) = levels(Sound::Chirp, Loudness { louder: false, ..loud }, None, 40);
+        assert_eq!((once.len(), split), (40, 1.0));
+        assert_ne!(once, levels(Sound::Harp, Loudness { louder: false, ..loud }, None, 40).0, "each sound has its own");
+        let (_, split) = levels(Sound::Chirp, loud, Some((VoiceKind::Female, 30)), 40);
+        assert!(split > 0.2 && split < 0.9, "the voice comes after: {split}");
+        let (voice, split) = levels(Sound::Silent, loud, Some((VoiceKind::Female, 30)), 40);
+        assert_eq!((voice[0], split), (0.0, 0.0), "the voice alone, after the silence in front");
+        assert!(levels(Sound::Silent, loud, None, 40).0.is_empty());
+    }
 
     #[test]
     fn the_lead_in_and_the_wav_header_fit_in_the_mix_buffer() {

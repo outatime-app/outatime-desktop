@@ -30,8 +30,8 @@ fn saved(c: &Config, i: usize) -> &str {
     }
 }
 
-fn set_saved(c: &mut Config, i: usize, combo: &Combo) {
-    let text = combo.saved();
+/// An empty text turns the shortcut off.
+fn set_saved(c: &mut Config, i: usize, text: String) {
     match i {
         0 => c.alert_join_key = text,
         1 => c.alert_snooze_key = text,
@@ -84,9 +84,17 @@ struct Shortcuts {
     /// The field that is listening, and what it has seen so far.
     listening: RefCell<Option<(usize, Capture)>>,
     timer: Timer,
+    /// Its preview shows the keys on an alert.
+    settings: slint::Weak<SettingsWindow>,
 }
 
 impl Shortcuts {
+    fn show_keys(&self) {
+        if let Some(s) = self.settings.upgrade() {
+            crate::ui::samples::keys(&s, &self.config.borrow());
+        }
+    }
+
     fn edit(&self, i: usize, f: impl FnOnce(&mut ShortcutItem)) {
         if let Some(mut item) = self.model.row_data(i) {
             f(&mut item);
@@ -143,6 +151,21 @@ impl Shortcuts {
         }
     }
 
+    /// The action keeps no combination until another one is typed, or the default is put back.
+    fn turn_off(&self, i: usize) {
+        {
+            let mut c = self.config.borrow_mut();
+            set_saved(&mut c, i, String::new());
+            c.save();
+        }
+        self.edit(i, |it| {
+            it.combo = "".into();
+            it.note = "".into();
+            it.warn = false;
+        });
+        self.show_keys();
+    }
+
     /// Why a combination can't be given to action `i`, if it can't.
     fn problem(&self, i: usize, combo: &Combo) -> Option<String> {
         if let Err(p) = combo.check() {
@@ -169,7 +192,7 @@ impl Shortcuts {
         }
         {
             let mut c = self.config.borrow_mut();
-            set_saved(&mut c, i, combo);
+            set_saved(&mut c, i, combo.saved());
             c.save();
         }
         self.edit(i, |it| {
@@ -177,6 +200,7 @@ impl Shortcuts {
             it.note = "".into();
             it.warn = false;
         });
+        self.show_keys();
     }
 
     /// When the page opens: warn about a saved combination another app has taken since.
@@ -199,7 +223,7 @@ pub fn attach(s: &SettingsWindow, popover: &TrayPopover, config: Rc<RefCell<Conf
     let model = Rc::new(VecModel::from(items(&config.borrow())));
     s.set_shortcuts(ModelRc::from(model.clone()));
     let settings = s.as_weak();
-    let ui = Rc::new(Shortcuts { config, alerts, model, listening: RefCell::new(None), timer: Timer::default() });
+    let ui = Rc::new(Shortcuts { config, alerts, model, listening: RefCell::new(None), timer: Timer::default(), settings: settings.clone() });
     let weak = Rc::downgrade(&ui);
     ui.timer.start(TimerMode::Repeated, POLL, move || {
         if let Some(ui) = weak.upgrade() {
@@ -229,9 +253,15 @@ pub fn attach(s: &SettingsWindow, popover: &TrayPopover, config: Rc<RefCell<Conf
         me.reset(i as usize);
     });
     let me = ui.clone();
+    s.on_shortcut_off(move |i| {
+        me.stop();
+        me.turn_off(i as usize);
+    });
+    let me = ui.clone();
     s.on_shortcuts_requested(move || {
         me.stop();
         me.model.set_vec(items(&me.config.borrow()));
         me.check_taken();
+        me.show_keys();
     });
 }
