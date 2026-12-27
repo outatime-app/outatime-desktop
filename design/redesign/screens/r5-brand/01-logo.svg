@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="560" viewBox="0 0 1100 560"><clipPath id="clip"><rect width="1100" height="560" rx="0"/></clipPath><g clip-path="url(#clip)"><rect width="1100" height="560" fill="#FFFFFF"/>
+<rect x="60" y="60" width="256" height="256" rx="56" fill="#3D4FC4"/>
+<path d="M 120 128 L 180 188 L 120 248" fill="none" stroke="#FFC233" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 196 128 L 256 188 L 196 248" fill="none" stroke="#FFFFFF" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="60" y="419.4" font-family="Racing Sans One" font-size="84" font-weight="400" fill="#0F1B2D" xml:space="preserve">OUTATIME</text>
+<text x="60" y="475.95" font-family="Barlow" font-size="17" font-weight="400" fill="#566275" xml:space="preserve">Two arrows that point ahead, the first in the yellow of the alert.</text>
+<rect x="480" y="60" width="128" height="128" rx="28" fill="#3D4FC4"/>
+<path d="M 510 94 L 540 124 L 510 154" fill="none" stroke="#FFC233" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 548 94 L 578 124 L 548 154" fill="none" stroke="#FFFFFF" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="534.85" y="210.55" font-family="Barlow" font-size="13" font-weight="400" fill="#566275" xml:space="preserve">128</text>
+<rect x="636" y="60" width="64" height="64" rx="14" fill="#3D4FC4"/>
+<path d="M 651 77 L 666 92 L 651 107" fill="none" stroke="#FFC233" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 670 77 L 685 92 L 670 107" fill="none" stroke="#FFFFFF" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="661.07" y="146.55" font-family="Barlow" font-size="13" font-weight="400" fill="#566275" xml:space="preserve">64</text>
+<rect x="728" y="60" width="48" height="48" rx="10.5" fill="#3D4FC4"/>
+<path d="M 739.25 72.75 L 750.5 84 L 739.25 95.25" fill="none" stroke="#FFC233" stroke-width="6.375" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 753.5 72.75 L 764.75 84 L 753.5 95.25" fill="none" stroke="#FFFFFF" stroke-width="6.375" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="745.03" y="130.55" font-family="Barlow" font-size="13" font-weight="400" fill="#566275" xml:space="preserve">48</text>
+<rect x="804" y="60" width="32" height="32" rx="7" fill="#3D4FC4"/>
+<path d="M 811.5 68.5 L 819 76 L 811.5 83.5" fill="none" stroke="#FFC233" stroke-width="4.25" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 821 68.5 L 828.5 76 L 821 83.5" fill="none" stroke="#FFFFFF" stroke-width="4.25" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="813.17" y="114.55" font-family="Barlow" font-size="13" font-weight="400" fill="#566275" xml:space="preserve">32</text>
+<rect x="864" y="60" width="24" height="24" rx="5.25" fill="#3D4FC4"/>
+<path d="M 869.63 66.38 L 875.25 72 L 869.63 77.63" fill="none" stroke="#FFC233" stroke-width="3.1875" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 876.75 66.38 L 882.38 72 L 876.75 77.63" fill="none" stroke="#FFFFFF" stroke-width="3.1875" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="868.93" y="106.55" font-family="Barlow" font-size="13" font-weight="400" fill="#566275" xml:space="preserve">24</text>
+<rect x="916" y="60" width="16" height="16" rx="3.5" fill="#3D4FC4"/>
+<path d="M 919.75 64.25 L 923.5 68 L 919.75 71.75" fill="none" stroke="#FFC233" stroke-width="2.125" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 924.5 64.25 L 928.25 68 L 924.5 71.75" fill="none" stroke="#FFFFFF" stroke-width="2.125" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="918.38" y="98.55" font-family="Barlow" font-size="13" font-weight="400" fill="#566275" xml:space="preserve">16</text>
+<rect x="480" y="250" width="270" height="110" rx="12" fill="#0C111D"/>
+<rect x="500" y="273" width="64" height="64" rx="14" fill="#3D4FC4"/>
+<path d="M 515 290 L 530 305 L 515 320" fill="none" stroke="#FFC233" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 534 290 L 549 305 L 534 320" fill="none" stroke="#FFFFFF" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="580" y="316.9" font-family="Racing Sans One" font-size="34" font-weight="400" fill="#FFFFFF" xml:space="preserve">OUTATIME</text>
+<rect x="770" y="250" width="270" height="110" rx="12" fill="#3D4FC4"/>
+<rect x="790" y="273" width="64" height="64" rx="14" fill="#0F1B2D"/>
+<path d="M 805 290 L 820 305 L 805 320" fill="none" stroke="#FFC233" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 824 290 L 839 305 L 824 320" fill="none" stroke="#FFFFFF" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="870" y="316.9" font-family="Racing Sans One" font-size="34" font-weight="400" fill="#FFFFFF" xml:space="preserve">OUTATIME</text>
+</g></svg>

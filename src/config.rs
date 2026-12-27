@@ -179,7 +179,8 @@ pub struct Config {
     /// The notification sound plays between the announcements; when false only the voice is heard.
     pub final_voice_sound: bool,
     pub snooze_minutes: u32,
-    /// Global shortcuts of the alert, such as "Alt+Enter" (see `shortcut::Combo`).
+    /// Global shortcuts of the alert, such as "Alt+Enter" (see `shortcut::Combo`). Here and
+    /// below, an empty text is a shortcut turned off.
     pub alert_join_key: String,
     pub alert_snooze_key: String,
     pub alert_close_key: String,

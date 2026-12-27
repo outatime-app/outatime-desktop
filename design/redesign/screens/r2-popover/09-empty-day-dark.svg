@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="410" height="600" viewBox="0 0 410 600"><clipPath id="clip"><rect width="410" height="600" rx="12"/></clipPath><g clip-path="url(#clip)"><rect width="410" height="600" fill="#1B2437"/>
+<g id="day">
+<text x="20" y="43.5" font-family="Barlow" font-size="30" font-weight="700" fill="#EEF1F7" xml:space="preserve">Today</text>
+<path d="M 112.7 32.13 L 117.2 36.63 L 121.7 32.13" fill="none" stroke="#9AA5B8" stroke-width="1.4249999999999998" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="20" y="64.9" font-family="Barlow" font-size="14" font-weight="400" fill="#9AA5B8" xml:space="preserve">Thu 10 Dec</text>
+<rect x="354.5" y="24.5" width="35" height="35" rx="7.5" fill="none" stroke="#46526B" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 370.13 37.5 L 374.63 42 L 370.13 46.5" fill="none" stroke="#EEF1F7" stroke-width="1.4249999999999998" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="314.5" y="24.5" width="35" height="35" rx="7.5" fill="none" stroke="#46526B" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 333.88 37.5 L 329.38 42 L 333.88 46.5" fill="none" stroke="#EEF1F7" stroke-width="1.4249999999999998" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g id="empty">
+<ellipse cx="205" cy="230" rx="30" ry="30" fill="#232E46"/>
+<path d="M 195.67 230.67 L 202.33 237.33 L 215 223.33" fill="none" stroke="#5CC58B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="128.39" y="292.3" font-family="Barlow" font-size="18" font-weight="600" fill="#EEF1F7" xml:space="preserve">Nothing scheduled.</text>
+</g>
+<g id="footer">
+<rect x="1" y="542" width="408" height="57" rx="0" fill="#1B2437"/>
+<rect x="0" y="542" width="410" height="1" rx="0" fill="#2E384C"/>
+<text x="20" y="566.55" font-family="Barlow" font-size="13" font-weight="400" fill="#9AA5B8" xml:space="preserve">Quiet hours  19:00 – 08:00</text>
+<path d="M 22.21 577.81 C 22.99 576.46 24.44 575.63 26 575.63 C 27.56 575.63 29.01 576.46 29.79 577.81 M 29.97 575.33 L 29.85 577.9 L 27.4 577.55 M 29.79 582.19 C 29.01 583.54 27.56 584.38 26 584.38 C 24.44 584.38 22.99 583.54 22.21 582.19 M 22.03 584.67 L 22.15 582.1 L 24.6 582.45" fill="none" stroke="#9AA5B8" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="38" y="584.2" font-family="Barlow" font-size="12" font-weight="400" fill="#9AA5B8" xml:space="preserve">Updated 2m ago</text>
+<rect x="356" y="554" width="34" height="34" rx="8" fill="none"/>
+<path d="M 373 568.75 C 373.8 568.75 374.55 569.18 374.95 569.88 C 375.35 570.57 375.35 571.43 374.95 572.13 C 374.55 572.82 373.8 573.25 373 573.25 C 372.2 573.25 371.46 572.82 371.05 572.13 C 370.65 571.43 370.65 570.57 371.05 569.88 C 371.46 569.18 372.2 568.75 373 568.75 Z M 377.5 571 L 379.75 571 M 376.18 574.18 L 377.77 575.77 M 373 575.5 L 373 577.75 M 369.82 574.18 L 368.23 575.77 M 368.5 571 L 366.25 571 M 369.82 567.82 L 368.23 566.23 M 373 566.5 L 373 564.25 M 376.18 567.82 L 377.77 566.23 M 373 566.5 C 374.61 566.5 376.09 567.36 376.9 568.75 C 377.7 570.15 377.7 571.86 376.9 573.25 C 376.09 574.65 374.61 575.5 373 575.5 C 371.4 575.5 369.91 574.65 369.1 573.25 C 368.3 571.86 368.3 570.15 369.1 568.75 C 369.91 567.36 371.4 566.5 373 566.5 Z" fill="none" stroke="#EEF1F7" stroke-width="1.4249999999999998" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<rect x="0.5" y="0.5" width="409" height="599" rx="11.5" fill="none" stroke="#2E384C" stroke-width="1"/></g></svg>

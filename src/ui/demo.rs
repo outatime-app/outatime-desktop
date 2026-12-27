@@ -47,6 +47,8 @@ struct Ev<'a> {
 fn ev(e: Ev) -> EventItem {
     EventItem {
         start: e.start.into(),
+        clock: crate::ui::live::split_time(e.start).0.into(),
+        suffix: crate::ui::live::split_time(e.start).1.into(),
         end: e.end.into(),
         duration: e.duration.into(),
         title: e.title.into(),
@@ -157,11 +159,10 @@ pub fn fill_settings(settings: &SettingsWindow) {
     });}
 
 pub fn calendars() -> Vec<CalendarItem> {
-    let cal = |name: &str, account: &str, tone: usize, enabled: bool, lead: &str| CalendarItem {
+    let cal = |name: &str, account_id: i32, tone: usize, enabled: bool, lead: &str| CalendarItem {
         id: 0,
         name: name.into(),
-        account: account.into(),
-        account_id: if account == "matteo@example.com" { 1 } else if account == "team@example.org" { 2 } else { 3 },
+        account_id,
         tone: pal(tone),
         hex: "".into(),
         enabled,
@@ -170,10 +171,10 @@ pub fn calendars() -> Vec<CalendarItem> {
         leads: ModelRc::new(VecModel::from(vec![false, false, false, !lead.is_empty() && lead != "off", false])),
     };
     vec![
-        cal("Work", "matteo@example.com", 0, true, "10m  2m"),
-        cal("Personal", "matteo@example.com", 3, true, "10m"),
-        cal("Team calendar", "team@example.org", 1, true, "5m"),
-        cal("Birthdays", "matteo@example.com", 4, false, "off"),
-        cal("Holidays in Italy", "matteo@example.com", 2, false, "off"),
+        cal("Work", 1, 0, true, "10m  2m"),
+        cal("Personal", 1, 3, true, "10m"),
+        cal("Team calendar", 2, 1, true, "5m"),
+        cal("Birthdays", 1, 4, false, "off"),
+        cal("Holidays in Italy", 1, 2, false, "off"),
     ]
 }

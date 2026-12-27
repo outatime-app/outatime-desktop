@@ -19,6 +19,44 @@ pub fn prepare() {
     }
 }
 
+/// How a window that is about to be created behaves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Normal,
+    /// On top, without a taskbar button.
+    Panel,
+    /// The same, and it never takes the focus, not even when it appears.
+    Passive,
+}
+
+thread_local! {
+    static NEXT_KIND: std::cell::Cell<Kind> = const { std::cell::Cell::new(Kind::Normal) };
+}
+
+/// Sets up Slint like it does by itself, plus the window kinds of [`create_as`]. Call before any
+/// window exists.
+pub fn select_backend() {
+    use slint::winit_030::winit::platform::windows::WindowAttributesExtWindows;
+    use slint::winit_030::winit::window::WindowLevel;
+    let hook = |attributes: slint::winit_030::winit::window::WindowAttributes| match NEXT_KIND.get() {
+        Kind::Normal => attributes,
+        kind => attributes.with_window_level(WindowLevel::AlwaysOnTop).with_skip_taskbar(true).with_active(kind != Kind::Passive),
+    };
+    if let Err(err) = slint::BackendSelector::new().with_winit_window_attributes_hook(hook).select() {
+        tracing::warn!("window kinds are not available: {err}");
+    }
+}
+
+/// Creates a window of the given kind.
+pub fn create_as<T: slint::ComponentHandle>(kind: Kind, new: impl FnOnce() -> Result<T, slint::PlatformError>) -> Result<T, slint::PlatformError> {
+    NEXT_KIND.set(kind);
+    let made = new().inspect(|w| {
+        let _ = w.window(); // the attributes are read when the window is first asked for
+    });
+    NEXT_KIND.set(Kind::Normal);
+    made
+}
+
 /// Whether drawing is (or, after a restart, will be) done in software. Pure part of `is_software`.
 fn software_in_use(marker_exists: bool, env: Option<&str>) -> bool {
     env == Some(SOFTWARE) || (env.is_none() && marker_exists)
@@ -34,13 +72,17 @@ pub fn running_software() -> bool {
     std::env::var(ENV).as_deref() == Ok(SOFTWARE)
 }
 
+fn write_marker(why: &str) {
+    let _ = std::fs::create_dir_all(crate::config::app_dir());
+    if let Err(err) = std::fs::write(marker(), why) {
+        tracing::warn!("cannot save the renderer choice: {err}");
+    }
+}
+
 /// Saves the choice for the next start: the marker file is what `prepare` looks for.
 pub fn set_software(on: bool) {
     if on {
-        let _ = std::fs::create_dir_all(crate::config::app_dir());
-        if let Err(err) = std::fs::write(marker(), "Software renderer chosen in Settings (or OpenGL was not available).\n") {
-            tracing::warn!("cannot save the renderer choice: {err}");
-        }
+        write_marker("Software renderer chosen in Settings (or OpenGL was not available).\n");
     } else if let Err(err) = std::fs::remove_file(marker()) {
         if err.kind() != std::io::ErrorKind::NotFound {
             tracing::warn!("cannot clear the renderer choice: {err}");
@@ -84,10 +126,7 @@ pub fn should_fall_back(error: &str) -> bool {
 
 /// Remembers the choice and starts this program again with the software renderer.
 pub fn relaunch_with_software() {
-    let _ = std::fs::create_dir_all(crate::config::app_dir());
-    if let Err(err) = std::fs::write(marker(), "OpenGL was not available; drawing with the software renderer.\n") {
-        tracing::warn!("cannot save the renderer choice: {err}");
-    }
+    write_marker("OpenGL was not available; drawing with the software renderer.\n");
     let Ok(exe) = std::env::current_exe() else { return };
     match std::process::Command::new(exe).args(std::env::args_os().skip(1)).env(ENV, SOFTWARE).spawn() {
         Ok(_) => tracing::info!("OpenGL is not available: restarted with the software renderer"),

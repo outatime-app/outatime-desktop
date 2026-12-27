@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="430" height="160" viewBox="0 0 430 160"><clipPath id="clip"><rect width="430" height="160" rx="12"/></clipPath><g clip-path="url(#clip)"><rect width="430" height="160" fill="#1B2437"/>
+<rect x="0" y="0" width="52" height="160" rx="0" fill="#FFC233"/>
+<path d="M 17.25 36 L 31 36 L 31 44.75 C 31 47.25 29.13 49.13 26.63 49.13 L 21.63 49.13 C 19.13 49.13 17.25 47.25 17.25 44.75 Z M 31 37.88 C 37.25 37.25 37.25 44.75 31 44.13 M 21.63 30.38 L 21.63 32.88 M 26.63 30.38 L 26.63 32.88" fill="none" stroke="#0F1B2D" stroke-width="2.375" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 403 17 L 413 27 M 413 17 L 403 27" fill="none" stroke="#9AA5B8" stroke-width="1.5833333333333333" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="68" y="33.6" font-family="Barlow" font-size="16" font-weight="700" fill="#EEF1F7" xml:space="preserve">Outatime has alerted you 50 times</text>
+<text x="68" y="56.55" font-family="Barlow" font-size="13" font-weight="400" fill="#9AA5B8" xml:space="preserve">If it keeps you on time, you can buy me a coffee. This won't</text>
+<text x="68" y="74.55" font-family="Barlow" font-size="13" font-weight="400" fill="#9AA5B8" xml:space="preserve">show up often.</text>
+<rect x="68" y="112" width="122.91" height="34" rx="8" fill="#FFC233"/>
+<text x="80" y="133.9" font-family="Barlow" font-size="14" font-weight="600" fill="#0F1B2D" xml:space="preserve">Buy me a coffee</text>
+<text x="202.91" y="133.55" font-family="Barlow" font-size="13" font-weight="600" fill="#EEF1F7" xml:space="preserve">Not now</text>
+<text x="262.49" y="133.55" font-family="Barlow" font-size="13" font-weight="600" fill="#EEF1F7" xml:space="preserve">Don't show again</text>
+<rect x="52" y="156" width="378" height="4" rx="0" fill="#2E384C"/>
+<rect x="52" y="156" width="226.8" height="4" rx="0" fill="#FFC233"/>
+<rect x="0.5" y="0.5" width="429" height="159" rx="11.5" fill="none" stroke="#2E384C" stroke-width="1"/></g></svg>

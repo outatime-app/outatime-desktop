@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1010" height="400" viewBox="0 0 1010 400"><clipPath id="clip"><rect width="1010" height="400" rx="0"/></clipPath><g clip-path="url(#clip)"><rect width="1010" height="400" fill="#131A29"/>
+<text x="30" y="30.9" font-family="Barlow" font-size="14" font-weight="600" fill="#9AA5B8" xml:space="preserve">Open</text>
+<g id="tray menu">
+<rect x="30.5" y="48.5" width="295" height="307" rx="11.5" fill="#1B2437" stroke="#46526B" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="30" y="48" width="296" height="50" rx="12" fill="#3D4FC4"/>
+<rect x="30" y="78" width="296" height="20" rx="0" fill="#3D4FC4"/>
+<rect x="44" y="61" width="24" height="24" rx="5.25" fill="#0F1B2D"/>
+<path d="M 49.63 67.38 L 55.25 73 L 49.63 78.63" fill="none" stroke="#FFC233" stroke-width="3.1875" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 56.75 67.38 L 62.38 73 L 56.75 78.63" fill="none" stroke="#FFFFFF" stroke-width="3.1875" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="78" y="79.65" font-family="Racing Sans One" font-size="19" font-weight="400" fill="#FFFFFF" xml:space="preserve">OUTATIME</text>
+</g>
+<g id="Show schedule">
+<path d="M 49.75 123.5 L 60.25 123.5 L 60.25 134 L 49.75 134 Z M 49.75 126.88 L 60.25 126.88 M 52.75 121.63 L 52.75 124.25 M 57.25 121.63 L 57.25 124.25" fill="none" stroke="#9AA5B8" stroke-width="1.4249999999999998" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="76" y="133.25" font-family="Barlow" font-size="15" font-weight="600" fill="#EEF1F7" xml:space="preserve">Show schedule</text>
+<text x="247.74" y="132.2" font-family="Barlow" font-size="12" font-weight="400" fill="#9AA5B8" xml:space="preserve">Ctrl + Alt + O</text>
+</g>
+<g id="Settings">
+<path d="M 55 169.75 C 55.8 169.75 56.55 170.18 56.95 170.88 C 57.35 171.57 57.35 172.43 56.95 173.13 C 56.55 173.82 55.8 174.25 55 174.25 C 54.2 174.25 53.46 173.82 53.05 173.13 C 52.65 172.43 52.65 171.57 53.05 170.88 C 53.46 170.18 54.2 169.75 55 169.75 Z M 59.5 172 L 61.75 172 M 58.18 175.18 L 59.77 176.77 M 55 176.5 L 55 178.75 M 51.82 175.18 L 50.23 176.77 M 50.5 172 L 48.25 172 M 51.82 168.82 L 50.23 167.23 M 55 167.5 L 55 165.25 M 58.18 168.82 L 59.77 167.23 M 55 167.5 C 56.61 167.5 58.09 168.36 58.9 169.75 C 59.7 171.15 59.7 172.86 58.9 174.25 C 58.09 175.65 56.61 176.5 55 176.5 C 53.4 176.5 51.91 175.65 51.1 174.25 C 50.3 172.86 50.3 171.15 51.1 169.75 C 51.91 168.36 53.4 167.5 55 167.5 Z" fill="none" stroke="#9AA5B8" stroke-width="1.4249999999999998" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="76" y="177.25" font-family="Barlow" font-size="15" font-weight="600" fill="#EEF1F7" xml:space="preserve">Settings</text>
+<text x="211.77" y="176.2" font-family="Barlow" font-size="12" font-weight="400" fill="#9AA5B8" xml:space="preserve">Ctrl + Alt + Shift + O</text>
+</g>
+<rect x="44" y="199" width="268" height="1" rx="0" fill="#2E384C"/>
+<g id="Mute alerts for 1 hour">
+<path d="M 49 225.13 L 51.63 225.13 L 55 222.13 L 55 231.88 L 51.63 228.88 L 49 228.88 Z M 57.63 225.13 L 61.38 228.88 M 61.38 225.13 L 57.63 228.88" fill="none" stroke="#9AA5B8" stroke-width="1.4249999999999998" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="76" y="232.25" font-family="Barlow" font-size="15" font-weight="600" fill="#EEF1F7" xml:space="preserve">Mute alerts for 1 hour</text>
+<rect x="272" y="216" width="38" height="22" rx="11" fill="#46526B"/>
+<ellipse cx="283" cy="227" rx="8" ry="8" fill="#FFFFFF"/>
+</g>
+<g id="Privacy mode">
+<path d="M 47.88 271 C 50.88 265.75 59.13 265.75 62.13 271 C 59.13 276.25 50.88 276.25 47.88 271 Z M 55 268.9 C 55.75 268.9 56.44 269.3 56.82 269.95 C 57.2 270.6 57.2 271.4 56.82 272.05 C 56.44 272.7 55.75 273.1 55 273.1 C 54.25 273.1 53.56 272.7 53.19 272.05 C 52.8 271.4 52.8 270.6 53.19 269.95 C 53.56 269.3 54.25 268.9 55 268.9 Z M 49.75 277 L 60.25 265" fill="none" stroke="#9AA5B8" stroke-width="1.4249999999999998" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="76" y="276.25" font-family="Barlow" font-size="15" font-weight="600" fill="#EEF1F7" xml:space="preserve">Privacy mode</text>
+<rect x="272" y="260" width="38" height="22" rx="11" fill="#46526B"/>
+<ellipse cx="283" cy="271" rx="8" ry="8" fill="#FFFFFF"/>
+</g>
+<rect x="44" y="298" width="268" height="1" rx="0" fill="#2E384C"/>
+<g id="Quit OUTATIME">
+<path d="M 50.5 321.5 L 59.5 330.5 M 59.5 321.5 L 50.5 330.5" fill="none" stroke="#9AA5B8" stroke-width="1.4249999999999998" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="76" y="331.25" font-family="Barlow" font-size="15" font-weight="600" fill="#EEF1F7" xml:space="preserve">Quit OUTATIME</text>
+</g>
+<text x="356" y="30.9" font-family="Barlow" font-size="14" font-weight="600" fill="#9AA5B8" xml:space="preserve">Pointer on a row, both switches on</text>
+<g id="tray menu">
+<rect x="356.5" y="48.5" width="295" height="307" rx="11.5" fill="#1B2437" stroke="#46526B" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="356" y="48" width="296" height="50" rx="12" fill="#3D4FC4"/>
+<rect x="356" y="78" width="296" height="20" rx="0" fill="#3D4FC4"/>
+<rect x="370" y="61" width="24" height="24" rx="5.25" fill="#0F1B2D"/>
+<path d="M 375.63 67.38 L 381.25 73 L 375.63 78.63" fill="none" stroke="#FFC233" stroke-width="3.1875" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 382.75 67.38 L 388.38 73 L 382.75 78.63" fill="none" stroke="#FFFFFF" stroke-width="3.1875" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="404" y="79.65" font-family="Racing Sans One" font-size="19" font-weight="400" fill="#FFFFFF" xml:space="preserve">OUTATIME</text>
+</g>
+<g id="Show schedule">
+<path d="M 375.75 123.5 L 386.25 123.5 L 386.25 134 L 375.75 134 Z M 375.75 126.88 L 386.25 126.88 M 378.75 121.63 L 378.75 124.25 M 383.25 121.63 L 383.25 124.25" fill="none" stroke="#9AA5B8" stroke-width="1.4249999999999998" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="402" y="133.25" font-family="Barlow" font-size="15" font-weight="600" fill="#EEF1F7" xml:space="preserve">Show schedule</text>
+<text x="573.74" y="132.2" font-family="Barlow" font-size="12" font-weight="400" fill="#9AA5B8" xml:space="preserve">Ctrl + Alt + O</text>
+</g>
+<g id="Settings">
+<rect x="362" y="150" width="284" height="44" rx="8" fill="#232E46"/>
+<path d="M 381 169.75 C 381.8 169.75 382.55 170.18 382.95 170.88 C 383.35 171.57 383.35 172.43 382.95 173.13 C 382.55 173.82 381.8 174.25 381 174.25 C 380.2 174.25 379.46 173.82 379.05 173.13 C 378.65 172.43 378.65 171.57 379.05 170.88 C 379.46 170.18 380.2 169.75 381 169.75 Z M 385.5 172 L 387.75 172 M 384.18 175.18 L 385.77 176.77 M 381 176.5 L 381 178.75 M 377.82 175.18 L 376.23 176.77 M 376.5 172 L 374.25 172 M 377.82 168.82 L 376.23 167.23 M 381 167.5 L 381 165.25 M 384.18 168.82 L 385.77 167.23 M 381 167.5 C 382.61 167.5 384.09 168.36 384.9 169.75 C 385.7 171.15 385.7 172.86 384.9 174.25 C 384.09 175.65 382.61 176.5 381 176.5 C 379.4 176.5 377.91 175.65 377.1 174.25 C 376.3 172.86 376.3 171.15 377.1 169.75 C 377.91 168.36 379.4 167.5 381 167.5 Z" fill="none" stroke="#9AA5B8" stroke-width="1.4249999999999998" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="402" y="177.25" font-family="Barlow" font-size="15" font-weight="600" fill="#EEF1F7" xml:space="preserve">Settings</text>
+<text x="537.77" y="176.2" font-family="Barlow" font-size="12" font-weight="400" fill="#9AA5B8" xml:space="preserve">Ctrl + Alt + Shift + O</text>
+</g>
+<rect x="370" y="199" width="268" height="1" rx="0" fill="#2E384C"/>
+<g id="Mute alerts for 1 hour">
+<path d="M 375 225.13 L 377.63 225.13 L 381 222.13 L 381 231.88 L 377.63 228.88 L 375 228.88 Z M 383.63 225.13 L 387.38 228.88 M 387.38 225.13 L 383.63 228.88" fill="none" stroke="#9AA5B8" stroke-width="1.4249999999999998" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="402" y="224.25" font-family="Barlow" font-size="15" font-weight="600" fill="#EEF1F7" xml:space="preserve">Mute alerts for 1 hour</text>
+<text x="402" y="241.38" font-family="Barlow" font-size="12.5" font-weight="400" fill="#9AA5B8" xml:space="preserve">until 3:45 PM</text>
+<rect x="598" y="216" width="38" height="22" rx="11" fill="#3D4FC4"/>
+<ellipse cx="625" cy="227" rx="8" ry="8" fill="#FFFFFF"/>
+</g>
+<g id="Privacy mode">
+<path d="M 373.88 271 C 376.88 265.75 385.13 265.75 388.13 271 C 385.13 276.25 376.88 276.25 373.88 271 Z M 381 268.9 C 381.75 268.9 382.44 269.3 382.82 269.95 C 383.2 270.6 383.2 271.4 382.82 272.05 C 382.44 272.7 381.75 273.1 381 273.1 C 380.25 273.1 379.56 272.7 379.19 272.05 C 378.8 271.4 378.8 270.6 379.19 269.95 C 379.56 269.3 380.25 268.9 381 268.9 Z M 375.75 277 L 386.25 265" fill="none" stroke="#9AA5B8" stroke-width="1.4249999999999998" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="402" y="276.25" font-family="Barlow" font-size="15" font-weight="600" fill="#EEF1F7" xml:space="preserve">Privacy mode</text>
+<rect x="598" y="260" width="38" height="22" rx="11" fill="#3D4FC4"/>
+<ellipse cx="625" cy="271" rx="8" ry="8" fill="#FFFFFF"/>
+</g>
+<rect x="370" y="298" width="268" height="1" rx="0" fill="#2E384C"/>
+<g id="Quit OUTATIME">
+<path d="M 376.5 321.5 L 385.5 330.5 M 385.5 321.5 L 376.5 330.5" fill="none" stroke="#9AA5B8" stroke-width="1.4249999999999998" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="402" y="331.25" font-family="Barlow" font-size="15" font-weight="600" fill="#EEF1F7" xml:space="preserve">Quit OUTATIME</text>
+</g>
+<text x="682" y="30.9" font-family="Barlow" font-size="14" font-weight="600" fill="#9AA5B8" xml:space="preserve">With the keyboard</text>
+<g id="tray menu">
+<rect x="682.5" y="48.5" width="295" height="307" rx="11.5" fill="#1B2437" stroke="#46526B" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="682" y="48" width="296" height="50" rx="12" fill="#3D4FC4"/>
+<rect x="682" y="78" width="296" height="20" rx="0" fill="#3D4FC4"/>
+<rect x="696" y="61" width="24" height="24" rx="5.25" fill="#0F1B2D"/>
+<path d="M 701.63 67.38 L 707.25 73 L 701.63 78.63" fill="none" stroke="#FFC233" stroke-width="3.1875" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 708.75 67.38 L 714.38 73 L 708.75 78.63" fill="none" stroke="#FFFFFF" stroke-width="3.1875" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="730" y="79.65" font-family="Racing Sans One" font-size="19" font-weight="400" fill="#FFFFFF" xml:space="preserve">OUTATIME</text>
+</g>
+<g id="Show schedule">
+<path d="M 701.75 123.5 L 712.25 123.5 L 712.25 134 L 701.75 134 Z M 701.75 126.88 L 712.25 126.88 M 704.75 121.63 L 704.75 124.25 M 709.25 121.63 L 709.25 124.25" fill="none" stroke="#9AA5B8" stroke-width="1.4249999999999998" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="728" y="133.25" font-family="Barlow" font-size="15" font-weight="600" fill="#EEF1F7" xml:space="preserve">Show schedule</text>
+<text x="899.74" y="132.2" font-family="Barlow" font-size="12" font-weight="400" fill="#9AA5B8" xml:space="preserve">Ctrl + Alt + O</text>
+</g>
+<g id="Settings">
+<path d="M 707 169.75 C 707.8 169.75 708.55 170.18 708.95 170.88 C 709.35 171.57 709.35 172.43 708.95 173.13 C 708.55 173.82 707.8 174.25 707 174.25 C 706.2 174.25 705.46 173.82 705.05 173.13 C 704.65 172.43 704.65 171.57 705.05 170.88 C 705.46 170.18 706.2 169.75 707 169.75 Z M 711.5 172 L 713.75 172 M 710.18 175.18 L 711.77 176.77 M 707 176.5 L 707 178.75 M 703.82 175.18 L 702.23 176.77 M 702.5 172 L 700.25 172 M 703.82 168.82 L 702.23 167.23 M 707 167.5 L 707 165.25 M 710.18 168.82 L 711.77 167.23 M 707 167.5 C 708.61 167.5 710.09 168.36 710.9 169.75 C 711.7 171.15 711.7 172.86 710.9 174.25 C 710.09 175.65 708.61 176.5 707 176.5 C 705.4 176.5 703.91 175.65 703.1 174.25 C 702.3 172.86 702.3 171.15 703.1 169.75 C 703.91 168.36 705.4 167.5 707 167.5 Z" fill="none" stroke="#9AA5B8" stroke-width="1.4249999999999998" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="728" y="177.25" font-family="Barlow" font-size="15" font-weight="600" fill="#EEF1F7" xml:space="preserve">Settings</text>
+<text x="863.77" y="176.2" font-family="Barlow" font-size="12" font-weight="400" fill="#9AA5B8" xml:space="preserve">Ctrl + Alt + Shift + O</text>
+</g>
+<rect x="696" y="199" width="268" height="1" rx="0" fill="#2E384C"/>
+<g id="Mute alerts for 1 hour">
+<rect x="689" y="206" width="282" height="42" rx="7" fill="#232E46" stroke="#AEB8FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 701 225.13 L 703.63 225.13 L 707 222.13 L 707 231.88 L 703.63 228.88 L 701 228.88 Z M 709.63 225.13 L 713.38 228.88 M 713.38 225.13 L 709.63 228.88" fill="none" stroke="#9AA5B8" stroke-width="1.4249999999999998" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="728" y="232.25" font-family="Barlow" font-size="15" font-weight="600" fill="#EEF1F7" xml:space="preserve">Mute alerts for 1 hour</text>
+<rect x="924" y="216" width="38" height="22" rx="11" fill="#46526B"/>
+<ellipse cx="935" cy="227" rx="8" ry="8" fill="#FFFFFF"/>
+</g>
+<g id="Privacy mode">
+<path d="M 699.88 271 C 702.88 265.75 711.13 265.75 714.13 271 C 711.13 276.25 702.88 276.25 699.88 271 Z M 707 268.9 C 707.75 268.9 708.44 269.3 708.82 269.95 C 709.2 270.6 709.2 271.4 708.82 272.05 C 708.44 272.7 707.75 273.1 707 273.1 C 706.25 273.1 705.56 272.7 705.19 272.05 C 704.8 271.4 704.8 270.6 705.19 269.95 C 705.56 269.3 706.25 268.9 707 268.9 Z M 701.75 277 L 712.25 265" fill="none" stroke="#9AA5B8" stroke-width="1.4249999999999998" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="728" y="276.25" font-family="Barlow" font-size="15" font-weight="600" fill="#EEF1F7" xml:space="preserve">Privacy mode</text>
+<rect x="924" y="260" width="38" height="22" rx="11" fill="#46526B"/>
+<ellipse cx="935" cy="271" rx="8" ry="8" fill="#FFFFFF"/>
+</g>
+<rect x="696" y="298" width="268" height="1" rx="0" fill="#2E384C"/>
+<g id="Quit OUTATIME">
+<path d="M 702.5 321.5 L 711.5 330.5 M 711.5 321.5 L 702.5 330.5" fill="none" stroke="#9AA5B8" stroke-width="1.4249999999999998" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="728" y="331.25" font-family="Barlow" font-size="15" font-weight="600" fill="#EEF1F7" xml:space="preserve">Quit OUTATIME</text>
+</g>
+</g></svg>

@@ -11,6 +11,7 @@ on:
       - tools/build-site.mjs
       - assets/icon/**
       - assets/fonts/**
+      - assets/svg/**
       - docs/images/**
       - .github/workflows/pages.yml
   workflow_dispatch:

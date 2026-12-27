@@ -1,0 +1,159 @@
+import "../assets/fonts/RacingSansOne-Regular.ttf";
+import { Theme, Motion } from "theme.slint";
+import { Icon } from "icons.slint";
+import { Tx, Label } from "widgets.slint";
+
+// One line of the menu.
+component MenuRow inherits Rectangle {
+    in property <string> icon;
+    in property <string> text;
+    // The keys that do the same from anywhere ("" for none).
+    in property <string> keys;
+    // Said instead of the text when there is a second line and the text does not fit above it.
+    in property <string> short;
+    // A second line under the text.
+    in property <string> note;
+    in property <bool> switch: false;
+    in property <bool> on: false;
+    // The keyboard is on this row.
+    in property <bool> focused: false;
+    callback chosen();
+    // The keys go below when they do not fit next to the text, as in some languages.
+    property <bool> tight: root.keys != "" && label.preferred-width + keys-text.preferred-width + 74px > root.width;
+    property <string> below: root.note != "" ? root.note : root.tight ? root.keys : "";
+    property <length> text-width: root.width - 46px - (root.switch ? 64px : 16px);
+    property <bool> shortened: root.below != "" && root.short != "" && label.preferred-width > root.text-width;
+    // Without a second line, a long text may use two.
+    property <bool> two-lines: root.below == "" && label.preferred-width > root.text-width;
+    height: 44px;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-checkable: root.switch;
+    accessible-checked: root.on;
+    accessible-action-default => { root.chosen(); }
+    Rectangle {
+        x: 6px;
+        width: parent.width - 12px;
+        border-radius: 8px;
+        background: touch.has-hover || root.focused ? Theme.soft : transparent;
+        border-width: root.focused ? 2px : 0px;
+        border-color: Theme.link;
+    }
+    Icon { x: 16px; y: 13px; size: 18px; name: root.icon; tone: Theme.mute; }
+    label := Tx {
+        x: 46px;
+        cy: root.below != "" ? 14px : 22px;
+        visible: !root.two-lines && !root.shortened;
+        width: min(self.preferred-width, root.text-width);
+        text: root.text;
+        font-size: 15px;
+        font-weight: 600;
+        overflow: elide;
+    }
+    if root.shortened : Tx { x: 46px; cy: 14px; width: root.text-width; text: root.short; font-size: 14px; font-weight: 600; overflow: elide; }
+    if root.two-lines : Label {
+        x: 46px;
+        y: 0;
+        width: root.text-width;
+        height: parent.height;
+        vertical-alignment: center;
+        text: root.text;
+        font-size: 14px;
+        font-weight: 600;
+        wrap: word-wrap;
+        overflow: elide;
+    }
+    if root.below != "" : Tx { x: 46px; cy: 32px; width: root.text-width; text: root.below; color: Theme.mute; font-size: 12.5px; font-weight: 400; overflow: elide; }
+    keys-text := Tx {
+        x: parent.width - 16px - self.width;
+        cy: 22px;
+        visible: !root.tight;
+        text: root.keys;
+        color: Theme.mute;
+        font-size: 12px;
+        font-weight: 400;
+    }
+    if root.switch : Rectangle {
+        x: parent.width - 54px;
+        y: 11px;
+        width: 38px;
+        height: 22px;
+        border-radius: 11px;
+        background: root.on ? Theme.blue : Theme.off;
+        animate background { duration: Motion.quick; }
+        Rectangle {
+            x: root.on ? 19px : 3px;
+            y: 3px;
+            width: 16px;
+            height: 16px;
+            border-radius: 8px;
+            background: #ffffff;
+            animate x { duration: Motion.quick; easing: ease-out; }
+        }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.chosen(); } }
+}
+
+// The menu of the tray icon. Rust shows it next to the icon and hides it.
+export component TrayMenu inherits Window {
+    title: "OUTATIME";
+    no-frame: true;
+    background: transparent;
+    width: 296px;
+    height: 308px;
+
+    in property <string> keys-show;
+    in property <string> keys-settings;
+    in property <bool> muted;
+    // "until 3:45 PM", while muted.
+    in property <string> muted-until;
+    in property <bool> privacy;
+    // The row the keyboard is on; -1 for none.
+    in-out property <int> current: -1;
+
+    // 0 schedule, 1 settings, 2 mute, 3 privacy mode, 4 quit: the order of the rows.
+    callback chosen(int);
+    callback close-menu();
+
+    // The keyboard goes to the menu itself, not to one of its rows.
+    public function take-keys() { keys.focus(); }
+
+    forward-focus: keys;
+    keys := FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.Escape) { root.close-menu(); return accept; }
+            if (e.text == Key.DownArrow || (e.text == Key.Tab && !e.modifiers.shift)) { root.current = root.current >= 4 ? 0 : root.current + 1; return accept; }
+            if (e.text == Key.UpArrow || e.text == Key.Backtab) { root.current = root.current <= 0 ? 4 : root.current - 1; return accept; }
+            if (e.text == Key.Home) { root.current = 0; return accept; }
+            if (e.text == Key.End) { root.current = 4; return accept; }
+            if ((e.text == Key.Return || e.text == " ") && root.current >= 0) { root.chosen(root.current); return accept; }
+            reject
+        }
+        Rectangle {
+            background: Theme.card;
+            border-radius: 12px;
+            Rectangle {
+                x: 0;
+                y: 0;
+                height: 50px;
+                border-top-left-radius: 12px;
+                border-top-right-radius: 12px;
+                background: Theme.blue;
+                Image { x: 14px; y: 13px; width: 24px; height: 24px; source: @image-url("../assets/svg/mark-on-blue.svg"); }
+                Tx { x: 48px; cy: 25px; text: "OUTATIME"; color: #ffffff; font-family: "Racing Sans One"; font-size: 19px; font-weight: 400; }
+            }
+            MenuRow { y: 58px; icon: "calendar"; text: @tr("Show schedule"); keys: root.keys-show; focused: root.current == 0; chosen => { root.chosen(0); } }
+            MenuRow { y: 102px; icon: "gear"; text: @tr("Settings"); keys: root.keys-settings; focused: root.current == 1; chosen => { root.chosen(1); } }
+            Rectangle { x: 14px; y: 151px; width: parent.width - 28px; height: 1px; background: Theme.line; }
+            MenuRow { y: 157px; icon: "mute"; text: @tr("Mute alerts for 1 hour"); short: @tr("Alerts muted"); note: root.muted ? root.muted-until : ""; switch: true; on: root.muted; focused: root.current == 2; chosen => { root.chosen(2); } }
+            MenuRow { y: 201px; icon: "eyeoff"; text: @tr("Privacy mode"); switch: true; on: root.privacy; focused: root.current == 3; chosen => { root.chosen(3); } }
+            Rectangle { x: 14px; y: 250px; width: parent.width - 28px; height: 1px; background: Theme.line; }
+            MenuRow { y: 256px; icon: "close"; text: @tr("Quit OUTATIME"); focused: root.current == 4; chosen => { root.chosen(4); } }
+            Rectangle {
+                border-radius: 12px;
+                border-width: 1px;
+                border-color: Theme.dark ? Theme.off : Theme.line;
+            }
+        }
+    }
+}

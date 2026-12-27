@@ -79,11 +79,16 @@ writeFileSync(`${out}/index.html`, fill(layout, {
 }));
 
 cpSync('site/style.css', `${out}/style.css`);
-cpSync('assets/fonts/RacingSansOne-Regular.ttf', `${out}/RacingSansOne-Regular.ttf`);
-cpSync('assets/icon/icon-128.png', `${out}/img/icon-128.png`);
+for (const f of ['RacingSansOne-Regular.ttf', 'Barlow-Regular.ttf', 'Barlow-SemiBold.ttf', 'BarlowCondensed-Bold.ttf']) {
+  cpSync(`assets/fonts/${f}`, `${out}/${f}`);
+}
+cpSync('assets/svg/mark-on-blue.svg', `${out}/img/mark-on-blue.svg`);
 cpSync('assets/icon/icon-32.png', `${out}/favicon.png`);
-for (const f of ['popup-light.png', 'popup-final-dark.png', 'popover.png', 'settings-calendars.png']) {
-  cpSync(`docs/images/${f}`, `${out}/img/${f}`);
+for (const f of ['popup-reminder', 'popup-soon', 'popup-final', 'popup-started', 'popover', 'settings-calendars']) {
+  for (const t of ['light', 'dark']) cpSync(`docs/images/${f}-${t}.png`, `${out}/img/${f}-${t}.png`);
+}
+for (const s of ['base-normal', 'base-soon', 'base-urgent', 'joined', 'quiet']) {
+  cpSync(`docs/images/tray-${s}.png`, `${out}/img/tray-${s}.png`);
 }
 writeFileSync(`${out}/CNAME`, DOMAIN + '\n');
 writeFileSync(`${out}/.nojekyll`, '');

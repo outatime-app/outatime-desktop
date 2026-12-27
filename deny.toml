@@ -1,0 +1,5 @@
+# Read by the `audit` job in .github/workflows/ci.yml.
+[graph]
+# The app is built for Windows only. Cargo.lock also lists what Slint uses on Linux and macOS,
+# which is never compiled, so an advisory about it does not concern the app.
+targets = ["x86_64-pc-windows-msvc"]

@@ -1,0 +1,176 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="900" viewBox="0 0 1180 900"><clipPath id="clip"><rect width="1180" height="900" rx="0"/></clipPath><g clip-path="url(#clip)"><rect width="1180" height="900" fill="#FFFFFF"/>
+<text x="40" y="46.3" font-family="Barlow" font-size="18" font-weight="700" fill="#0F1B2D" xml:space="preserve">Colors</text>
+<rect x="40.5" y="68.5" width="61" height="47" rx="7.5" fill="#F3F5F9" stroke="#B9C1CF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="40" y="134.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">bg</text>
+<text x="40" y="149.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">#f3f5f9</text>
+<rect x="114.5" y="68.5" width="61" height="47" rx="7.5" fill="#FFFFFF" stroke="#B9C1CF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="114" y="134.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">side / card</text>
+<text x="114" y="149.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">#ffffff</text>
+<rect x="188.5" y="68.5" width="61" height="47" rx="7.5" fill="#E9ECF5" stroke="#B9C1CF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="188" y="134.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">soft</text>
+<text x="188" y="149.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">#e9ecf5</text>
+<rect x="262.5" y="68.5" width="61" height="47" rx="7.5" fill="#D9DEE6" stroke="#B9C1CF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="262" y="134.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">line</text>
+<text x="262" y="149.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">#d9dee6</text>
+<rect x="336.5" y="68.5" width="61" height="47" rx="7.5" fill="#B9C1CF" stroke="#B9C1CF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="336" y="134.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">off</text>
+<text x="336" y="149.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">#b9c1cf</text>
+<rect x="410.5" y="68.5" width="61" height="47" rx="7.5" fill="#0F1B2D" stroke="#B9C1CF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="410" y="134.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">ink</text>
+<text x="410" y="149.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">#0f1b2d</text>
+<rect x="484.5" y="68.5" width="61" height="47" rx="7.5" fill="#566275" stroke="#B9C1CF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="484" y="134.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">mute</text>
+<text x="484" y="149.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">#566275</text>
+<rect x="558.5" y="68.5" width="61" height="47" rx="7.5" fill="#3D4FC4" stroke="#B9C1CF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="558" y="134.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">blue</text>
+<text x="558" y="149.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">#3d4fc4</text>
+<rect x="632.5" y="68.5" width="61" height="47" rx="7.5" fill="#3D4FC4" stroke="#B9C1CF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="632" y="134.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">link</text>
+<text x="632" y="149.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">#3d4fc4</text>
+<rect x="706.5" y="68.5" width="61" height="47" rx="7.5" fill="#FFC233" stroke="#B9C1CF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="706" y="134.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">yellow</text>
+<text x="706" y="149.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">#ffc233</text>
+<rect x="780.5" y="68.5" width="61" height="47" rx="7.5" fill="#C24E00" stroke="#B9C1CF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="780" y="134.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">final</text>
+<text x="780" y="149.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">#c24e00</text>
+<rect x="854.5" y="68.5" width="61" height="47" rx="7.5" fill="#B42318" stroke="#B9C1CF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="854" y="134.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">danger text</text>
+<text x="854" y="149.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">#b42318</text>
+<rect x="928.5" y="68.5" width="61" height="47" rx="7.5" fill="#B42318" stroke="#B9C1CF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="928" y="134.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">danger fill</text>
+<text x="928" y="149.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">#b42318</text>
+<rect x="1002.5" y="68.5" width="61" height="47" rx="7.5" fill="#1E7A4C" stroke="#B9C1CF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1002" y="134.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">success</text>
+<text x="1002" y="149.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">#1e7a4c</text>
+<rect x="1076.5" y="68.5" width="61" height="47" rx="7.5" fill="#B34700" stroke="#B9C1CF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1076" y="134.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">live</text>
+<text x="1076" y="149.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">#b34700</text>
+<text x="40" y="186.3" font-family="Barlow" font-size="18" font-weight="700" fill="#0F1B2D" xml:space="preserve">Type</text>
+<text x="40" y="261.4" font-family="Barlow Condensed" font-size="84" font-weight="700" fill="#0F1B2D" xml:space="preserve">2:45</text>
+<text x="40" y="288.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">Barlow Condensed 700, 84: start time</text>
+<text x="240" y="237.1" font-family="Barlow" font-size="26" font-weight="700" fill="#0F1B2D" xml:space="preserve">Product sync</text>
+<text x="240" y="288.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">Barlow 700, 26: event</text>
+<text x="440" y="234.65" font-family="Barlow" font-size="19" font-weight="700" fill="#0F1B2D" xml:space="preserve">Section title</text>
+<text x="440" y="288.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">Barlow 700, 19</text>
+<text x="600" y="233.25" font-family="Barlow" font-size="15" font-weight="600" fill="#0F1B2D" xml:space="preserve">Setting name</text>
+<text x="600" y="288.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">Barlow 600, 15</text>
+<text x="740" y="232.55" font-family="Barlow" font-size="13" font-weight="400" fill="#566275" xml:space="preserve">Explanation under a setting</text>
+<text x="740" y="288.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">Barlow 400, 13</text>
+<text x="940" y="239.9" font-family="Racing Sans One" font-size="34" font-weight="400" fill="#0F1B2D" xml:space="preserve">OUTATIME</text>
+<text x="940" y="288.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">Racing Sans One: only the wordmark</text>
+<text x="40" y="330.3" font-family="Barlow" font-size="18" font-weight="700" fill="#0F1B2D" xml:space="preserve">Buttons: normal, hover, pressed, focus, disabled</text>
+<text x="40" y="376.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">Primary</text>
+<rect x="140" y="352" width="140" height="40" rx="8" fill="#3D4FC4"/>
+<text x="185.91" y="376.9" font-family="Barlow" font-size="14" font-weight="600" fill="#FFFFFF" xml:space="preserve">Primary</text>
+<rect x="300" y="352" width="140" height="40" rx="8" fill="#3D4FC4"/>
+<rect x="300" y="352" width="140" height="40" rx="8" fill="#FFFFFF" opacity="0.12"/>
+<text x="345.91" y="376.9" font-family="Barlow" font-size="14" font-weight="600" fill="#FFFFFF" xml:space="preserve">Primary</text>
+<rect x="460" y="352" width="140" height="40" rx="8" fill="#3D4FC4"/>
+<rect x="460" y="352" width="140" height="40" rx="8" fill="#FFFFFF" opacity="0.22"/>
+<text x="505.91" y="376.9" font-family="Barlow" font-size="14" font-weight="600" fill="#FFFFFF" xml:space="preserve">Primary</text>
+<rect x="617" y="349" width="146" height="46" rx="10" fill="none" stroke="#3D4FC4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="620" y="352" width="140" height="40" rx="8" fill="#3D4FC4"/>
+<text x="665.91" y="376.9" font-family="Barlow" font-size="14" font-weight="600" fill="#FFFFFF" xml:space="preserve">Primary</text>
+<rect x="780" y="352" width="140" height="40" rx="8" fill="#3D4FC4" opacity="0.4"/>
+<text x="825.91" y="376.9" font-family="Barlow" font-size="14" font-weight="600" opacity="0.4" fill="#FFFFFF" xml:space="preserve">Primary</text>
+<text x="40" y="428.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">Join</text>
+<rect x="140" y="404" width="140" height="40" rx="8" fill="#0F1B2D"/>
+<text x="196.45" y="428.9" font-family="Barlow" font-size="14" font-weight="600" fill="#FFFFFF" xml:space="preserve">Join</text>
+<rect x="300" y="404" width="140" height="40" rx="8" fill="#0F1B2D"/>
+<rect x="300" y="404" width="140" height="40" rx="8" fill="#FFFFFF" opacity="0.12"/>
+<text x="356.45" y="428.9" font-family="Barlow" font-size="14" font-weight="600" fill="#FFFFFF" xml:space="preserve">Join</text>
+<rect x="460" y="404" width="140" height="40" rx="8" fill="#0F1B2D"/>
+<rect x="460" y="404" width="140" height="40" rx="8" fill="#FFFFFF" opacity="0.22"/>
+<text x="516.45" y="428.9" font-family="Barlow" font-size="14" font-weight="600" fill="#FFFFFF" xml:space="preserve">Join</text>
+<rect x="617" y="401" width="146" height="46" rx="10" fill="none" stroke="#3D4FC4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="620" y="404" width="140" height="40" rx="8" fill="#0F1B2D"/>
+<text x="676.45" y="428.9" font-family="Barlow" font-size="14" font-weight="600" fill="#FFFFFF" xml:space="preserve">Join</text>
+<rect x="780" y="404" width="140" height="40" rx="8" fill="#0F1B2D" opacity="0.4"/>
+<text x="836.45" y="428.9" font-family="Barlow" font-size="14" font-weight="600" opacity="0.4" fill="#FFFFFF" xml:space="preserve">Join</text>
+<text x="40" y="480.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">Outline</text>
+<rect x="140.5" y="456.5" width="139" height="39" rx="7.5" fill="none" stroke="#B9C1CF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="188.2" y="480.9" font-family="Barlow" font-size="14" font-weight="600" fill="#0F1B2D" xml:space="preserve">Outline</text>
+<rect x="300.5" y="456.5" width="139" height="39" rx="7.5" fill="#E9ECF5" stroke="#B9C1CF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="348.2" y="480.9" font-family="Barlow" font-size="14" font-weight="600" fill="#0F1B2D" xml:space="preserve">Outline</text>
+<rect x="460.5" y="456.5" width="139" height="39" rx="7.5" fill="#D9DEE6" stroke="#B9C1CF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="508.2" y="480.9" font-family="Barlow" font-size="14" font-weight="600" fill="#0F1B2D" xml:space="preserve">Outline</text>
+<rect x="617" y="453" width="146" height="46" rx="10" fill="none" stroke="#3D4FC4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="620.5" y="456.5" width="139" height="39" rx="7.5" fill="none" stroke="#B9C1CF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="668.2" y="480.9" font-family="Barlow" font-size="14" font-weight="600" fill="#0F1B2D" xml:space="preserve">Outline</text>
+<rect x="780.5" y="456.5" width="139" height="39" rx="7.5" fill="none" stroke="#B9C1CF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.4"/>
+<text x="828.2" y="480.9" font-family="Barlow" font-size="14" font-weight="600" opacity="0.4" fill="#0F1B2D" xml:space="preserve">Outline</text>
+<text x="40" y="532.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">Danger</text>
+<rect x="140.5" y="508.5" width="139" height="39" rx="7.5" fill="none" stroke="#B9C1CF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="187.95" y="532.9" font-family="Barlow" font-size="14" font-weight="600" fill="#B42318" xml:space="preserve">Danger</text>
+<rect x="300.5" y="508.5" width="139" height="39" rx="7.5" fill="#E9ECF5" stroke="#B9C1CF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="347.95" y="532.9" font-family="Barlow" font-size="14" font-weight="600" fill="#B42318" xml:space="preserve">Danger</text>
+<rect x="460.5" y="508.5" width="139" height="39" rx="7.5" fill="#D9DEE6" stroke="#B9C1CF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="507.95" y="532.9" font-family="Barlow" font-size="14" font-weight="600" fill="#B42318" xml:space="preserve">Danger</text>
+<rect x="617" y="505" width="146" height="46" rx="10" fill="none" stroke="#3D4FC4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="620.5" y="508.5" width="139" height="39" rx="7.5" fill="none" stroke="#B9C1CF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="667.95" y="532.9" font-family="Barlow" font-size="14" font-weight="600" fill="#B42318" xml:space="preserve">Danger</text>
+<rect x="780.5" y="508.5" width="139" height="39" rx="7.5" fill="none" stroke="#B9C1CF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.4"/>
+<text x="827.95" y="532.9" font-family="Barlow" font-size="14" font-weight="600" opacity="0.4" fill="#B42318" xml:space="preserve">Danger</text>
+<text x="40" y="584.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">Support</text>
+<rect x="140" y="560" width="140" height="40" rx="8" fill="#FFC233"/>
+<text x="185.05" y="584.9" font-family="Barlow" font-size="14" font-weight="600" fill="#0F1B2D" xml:space="preserve">Support</text>
+<rect x="300" y="560" width="140" height="40" rx="8" fill="#FFC233"/>
+<rect x="300" y="560" width="140" height="40" rx="8" fill="#000000" opacity="0.12"/>
+<text x="345.05" y="584.9" font-family="Barlow" font-size="14" font-weight="600" fill="#0F1B2D" xml:space="preserve">Support</text>
+<rect x="460" y="560" width="140" height="40" rx="8" fill="#FFC233"/>
+<rect x="460" y="560" width="140" height="40" rx="8" fill="#000000" opacity="0.22"/>
+<text x="505.05" y="584.9" font-family="Barlow" font-size="14" font-weight="600" fill="#0F1B2D" xml:space="preserve">Support</text>
+<rect x="617" y="557" width="146" height="46" rx="10" fill="none" stroke="#3D4FC4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="620" y="560" width="140" height="40" rx="8" fill="#FFC233"/>
+<text x="665.05" y="584.9" font-family="Barlow" font-size="14" font-weight="600" fill="#0F1B2D" xml:space="preserve">Support</text>
+<rect x="780" y="560" width="140" height="40" rx="8" fill="#FFC233" opacity="0.4"/>
+<text x="825.05" y="584.9" font-family="Barlow" font-size="14" font-weight="600" opacity="0.4" fill="#0F1B2D" xml:space="preserve">Support</text>
+<text x="40" y="638.3" font-family="Barlow" font-size="18" font-weight="700" fill="#0F1B2D" xml:space="preserve">Controls</text>
+<rect x="40" y="660" width="44" height="24" rx="12" fill="#3D4FC4"/>
+<ellipse cx="72" cy="672" rx="9" ry="9" fill="#FFFFFF"/>
+<rect x="100" y="660" width="44" height="24" rx="12" fill="#B9C1CF"/>
+<ellipse cx="112" cy="672" rx="9" ry="9" fill="#FFFFFF"/>
+<rect x="157" y="657" width="50" height="30" rx="15" fill="none" stroke="#3D4FC4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="160" y="660" width="44" height="24" rx="12" fill="#3D4FC4"/>
+<ellipse cx="192" cy="672" rx="9" ry="9" fill="#FFFFFF"/>
+<rect x="220" y="660" width="44" height="24" rx="12" fill="#3D4FC4" opacity="0.45"/>
+<ellipse cx="252" cy="672" rx="9" ry="9" fill="#FFFFFF" opacity="0.45"/>
+<rect x="300" y="654" width="270" height="36" rx="8" fill="#E9ECF5"/>
+<rect x="303" y="657" width="88" height="30" rx="6" fill="#3D4FC4"/>
+<rect x="394" y="657" width="86" height="30" rx="6" fill="#D9DEE6"/>
+<text x="319.58" y="676.9" font-family="Barlow" font-size="14" font-weight="600" fill="#FFFFFF" xml:space="preserve">Selected</text>
+<text x="418.7" y="676.9" font-family="Barlow" font-size="14" font-weight="600" fill="#0F1B2D" xml:space="preserve">Hover</text>
+<text x="504.66" y="676.9" font-family="Barlow" font-size="14" font-weight="600" fill="#0F1B2D" xml:space="preserve">Normal</text>
+<rect x="601" y="654" width="198" height="36" rx="7" fill="#E9ECF5" stroke="#3D4FC4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="612" y="676.9" font-family="Barlow" font-size="14" font-weight="500" fill="#0F1B2D" xml:space="preserve">Field with focus</text>
+<rect x="821" y="654" width="198" height="36" rx="7" fill="#E9ECF5" stroke="#B42318" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="832" y="676.9" font-family="Barlow" font-size="14" font-weight="500" fill="#0F1B2D" xml:space="preserve">Field with an error</text>
+<text x="40" y="732.3" font-family="Barlow" font-size="18" font-weight="700" fill="#0F1B2D" xml:space="preserve">Icons, 24 px grid, 1.9 px line</text>
+<path d="M 45 760 L 59 760 L 59 774 L 45 774 Z M 45 764.5 L 59 764.5 M 49 757.5 L 49 761 M 55 757.5 L 55 761" fill="none" stroke="#0F1B2D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 87 770.5 L 99 770.5 L 97.5 768 L 97.5 764 C 97.5 761.5 95.5 759.5 93 759.5 C 90.5 759.5 88.5 761.5 88.5 764 L 88.5 768 Z M 91.5 773.5 L 94.5 773.5 M 93 757.5 L 93 759" fill="none" stroke="#0F1B2D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 126 763.5 L 129.5 763.5 L 134 759.5 L 134 772.5 L 129.5 768.5 L 126 768.5 Z M 137.5 763 C 139 764.8 139 767.2 137.5 769 M 140 760.5 C 143 763.8 143 768.2 140 771.5" fill="none" stroke="#0F1B2D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 167 763.5 L 170.5 763.5 L 175 759.5 L 175 772.5 L 170.5 768.5 L 167 768.5 Z M 178.5 763.5 L 183.5 768.5 M 183.5 763.5 L 178.5 768.5" fill="none" stroke="#0F1B2D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 223.5 768.5 C 217.5 771 211.5 765 214 758.5 C 210 760 208 763.5 208.5 767 C 209.5 774 219.5 776 223.5 768.5 Z" fill="none" stroke="#0F1B2D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 248 760.5 L 266 760.5 L 266 771.5 L 248 771.5 Z M 251.5 764 L 252 764 M 255 764 L 255.5 764 M 258.5 764 L 259 764 M 262 764 L 262.5 764 M 253 768 L 261 768" fill="none" stroke="#0F1B2D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 290 761 L 306 761 M 290 766 L 306 766 M 290 771 L 306 771 M 295 759 L 295 763 M 301 764 L 301 768 M 293.5 769 L 293.5 773" fill="none" stroke="#0F1B2D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 339 757 C 342.22 757 345.19 758.72 346.79 761.5 C 348.4 764.28 348.4 767.72 346.79 770.5 C 345.19 773.28 342.22 775 339 775 C 335.78 775 332.81 773.28 331.21 770.5 C 329.6 767.72 329.6 764.28 331.21 761.5 C 332.81 758.72 335.78 757 339 757 Z M 339 765 L 339 770.5 M 339 761.6 L 339 761.7" fill="none" stroke="#0F1B2D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 380 763 C 381.07 763 382.06 763.57 382.6 764.5 C 383.13 765.43 383.13 766.57 382.6 767.5 C 382.06 768.43 381.07 769 380 769 C 378.93 769 377.94 768.43 377.4 767.5 C 376.87 766.57 376.87 765.43 377.4 764.5 C 377.94 763.57 378.93 763 380 763 Z M 386 766 L 389 766 M 384.24 770.24 L 386.36 772.36 M 380 772 L 380 775 M 375.76 770.24 L 373.64 772.36 M 374 766 L 371 766 M 375.76 761.76 L 373.64 759.64 M 380 760 L 380 757 M 384.24 761.76 L 386.36 759.64 M 380 760 C 382.14 760 384.12 761.14 385.2 763 C 386.27 764.86 386.27 767.14 385.2 769 C 384.12 770.86 382.14 772 380 772 C 377.86 772 375.88 770.86 374.8 769 C 373.73 767.14 373.73 764.86 374.8 763 C 375.88 761.14 377.86 760 380 760 Z" fill="none" stroke="#0F1B2D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 414.5 762.25 C 415.84 759.93 418.32 758.5 421 758.5 C 423.68 758.5 426.16 759.93 427.5 762.25 M 427.8 758 L 427.6 762.4 L 423.4 761.8 M 427.5 769.75 C 426.16 772.07 423.68 773.5 421 773.5 C 418.32 773.5 415.84 772.07 414.5 769.75 M 414.2 774 L 414.4 769.6 L 418.6 770.2" fill="none" stroke="#0F1B2D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 452.5 766 C 456.5 759 467.5 759 471.5 766 C 467.5 773 456.5 773 452.5 766 Z M 462 763.2 C 463 763.2 463.92 763.73 464.42 764.6 C 464.93 765.47 464.93 766.53 464.42 767.4 C 463.92 768.27 463 768.8 462 768.8 C 461 768.8 460.08 768.27 459.58 767.4 C 459.07 766.53 459.07 765.47 459.58 764.6 C 460.08 763.73 461 763.2 462 763.2 Z" fill="none" stroke="#0F1B2D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 493.5 766 C 497.5 759 508.5 759 512.5 766 C 508.5 773 497.5 773 493.5 766 Z M 503 763.2 C 504 763.2 504.92 763.73 505.42 764.6 C 505.93 765.47 505.93 766.53 505.42 767.4 C 504.92 768.27 504 768.8 503 768.8 C 502 768.8 501.08 768.27 500.58 767.4 C 500.07 766.53 500.07 765.47 500.58 764.6 C 501.08 763.73 502 763.2 503 763.2 Z M 496 774 L 510 758" fill="none" stroke="#0F1B2D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 538 760 L 550 772 M 550 760 L 538 772" fill="none" stroke="#0F1B2D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 578 766.5 L 583 771.5 L 592.5 761" fill="none" stroke="#0F1B2D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 626 759 L 626 773 M 619 766 L 633 766" fill="none" stroke="#0F1B2D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 669.5 760 L 663.5 766 L 669.5 772" fill="none" stroke="#0F1B2D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 705.5 760 L 711.5 766 L 705.5 772" fill="none" stroke="#0F1B2D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 743 763.5 L 749 769.5 L 755 763.5" fill="none" stroke="#0F1B2D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 784 768.5 L 790 762.5 L 796 768.5" fill="none" stroke="#0F1B2D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 829.5 758.5 C 831.64 758.5 833.62 759.64 834.7 761.5 C 835.77 763.36 835.77 765.64 834.7 767.5 C 833.62 769.36 831.64 770.5 829.5 770.5 C 827.36 770.5 825.38 769.36 824.3 767.5 C 823.23 765.64 823.23 763.36 824.3 761.5 C 825.38 759.64 827.36 758.5 829.5 758.5 Z M 834 769 L 839 774" fill="none" stroke="#0F1B2D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 872 758 L 881 773.5 L 863 773.5 Z M 872 764 L 872 768 M 872 770.8 L 872 770.9" fill="none" stroke="#0F1B2D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 906.5 762.75 C 907.84 760.43 910.32 759 913 759 C 915.68 759 918.16 760.43 919.5 762.75 C 920.83 765.07 920.83 767.93 919.5 770.25 C 918.16 772.57 915.68 774 913 774 C 910.32 774 907.84 772.57 906.5 770.25 M 906 757.5 L 906.4 762.6 L 911.2 762" fill="none" stroke="#0F1B2D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 952 758 L 952 764 L 946 764 M 956 774 L 956 768 L 962 768" fill="none" stroke="#0F1B2D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 988 762 L 999 762 L 999 769 C 999 771 997.5 772.5 995.5 772.5 L 991.5 772.5 C 989.5 772.5 988 771 988 769 Z M 999 763.5 C 1004 763 1004 769 999 768.5 M 991.5 757.5 L 991.5 759.5 M 995.5 757.5 L 995.5 759.5" fill="none" stroke="#0F1B2D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1027 761 L 1039 761 L 1039 771 L 1027 771 Z M 1039 765 L 1045 761.5 L 1045 770.5 L 1039 767 Z" fill="none" stroke="#0F1B2D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1068 759 L 1086 759 L 1086 770 L 1068 770 Z M 1077 770 L 1077 774 M 1073 774 L 1081 774" fill="none" stroke="#0F1B2D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1114 759.5 L 1125 766 L 1114 772.5 Z" fill="none" stroke="#0F1B2D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g></svg>

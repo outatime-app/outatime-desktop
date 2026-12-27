@@ -8,9 +8,9 @@ use serde_json::Value;
 use crate::model::{Account, Attendee, EventRec, ProviderKind, RemoteCalendar};
 use crate::platform::links::{self, EntryPoint};
 use crate::providers::oauth::{self, OAuthConfig};
-use crate::providers::provider::{self, ApiError, CalendarSource, ConnectInput, Connected, Credential, EventsRequest, EventsResult, Provider};
+use crate::providers::provider::{ApiError, CalendarSource, ConnectInput, Connected, Credential, EventsRequest, EventsResult, Provider};
 use crate::timeutil::{local_day_start, rfc3339};
-use crate::{providers::http, providers::secrets};
+use crate::providers::{http::{self, text}, secrets};
 
 const API: &str = "https://graph.microsoft.com/v1.0";
 
@@ -89,16 +89,7 @@ impl Provider for MicrosoftProvider {
             return Err(crate::t!("Outatime needs permission to read your calendars. Sign in again and accept it."));
         }
         let identity = self.account_email(&tokens.access_token).await.map_err(|e| e.to_string())?;
-        if let Some(expected) = expect {
-            if expected != identity {
-                return Err(provider::identity_mismatch(&identity, expected));
-            }
-        }
-        let Some(refresh) = tokens.refresh_token.as_deref() else {
-            return Err(crate::t!("Microsoft did not return a refresh token. Try again."));
-        };
-        secrets::save(ProviderKind::Microsoft, &identity, refresh).map_err(|e| crate::t!("Cannot store the sign-in securely: {}", e))?;
-        Ok(Connected { identity, label: None, credential: Credential::bearer(tokens.access_token, tokens.expires_in) })
+        oauth::finish_sign_in(ProviderKind::Microsoft, identity, expect, tokens, crate::t!("Microsoft did not return a refresh token. Try again."))
     }
 
     async fn authorize(&self, acc: &Account) -> Result<Credential, ApiError> {
@@ -141,10 +132,6 @@ impl CalendarSource for MicrosoftProvider {
         }
         Ok(result)
     }
-}
-
-fn text(v: &Value) -> String {
-    v.as_str().unwrap_or_default().to_string()
 }
 
 pub fn parse_calendar_list(v: &Value) -> Vec<RemoteCalendar> {

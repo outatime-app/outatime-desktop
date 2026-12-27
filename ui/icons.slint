@@ -1,0 +1,57 @@
+// Line icons on a 24 px grid. The paths are the ICONS of design/redesign/tool/parts.mjs.
+export component Icon inherits Rectangle {
+    in property <string> name;
+    in property <color> tone;
+    in property <length> size: 18px;
+    // 0: the line that suits the size.
+    in property <length> line: 0px;
+    in property <bool> solid: false;
+    width: root.size;
+    height: root.size;
+    property <length> stroke: root.solid ? 0px : root.line > 0px ? root.line : max(1.3px, root.size / 24 * 1.9);
+    // A path is shrunk by the width of its line, so it gets that much more room.
+    Path {
+        x: -root.stroke / 2;
+        y: -root.stroke / 2;
+        width: root.size + root.stroke;
+        height: root.size + root.stroke;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: root.solid ? transparent : root.tone;
+        fill: root.solid ? root.tone : transparent;
+        stroke-width: root.stroke;
+        stroke-line-cap: round;
+        stroke-line-join: round;
+        commands: root.name == "calendar" ? "M 5 6 L 19 6 L 19 20 L 5 20 Z M 5 10.5 L 19 10.5 M 9 3.5 L 9 7 M 15 3.5 L 15 7"
+            : root.name == "bell" ? "M 6 16.5 L 18 16.5 L 16.5 14 L 16.5 10 C 16.5 7.5 14.5 5.5 12 5.5 C 9.5 5.5 7.5 7.5 7.5 10 L 7.5 14 Z M 10.5 19.5 L 13.5 19.5 M 12 3.5 L 12 5"
+            : root.name == "speaker" ? "M 4 9.5 L 7.5 9.5 L 12 5.5 L 12 18.5 L 7.5 14.5 L 4 14.5 Z M 15.5 9 C 17 10.8 17 13.2 15.5 15 M 18 6.5 C 21 9.8 21 14.2 18 17.5"
+            : root.name == "mute" ? "M 4 9.5 L 7.5 9.5 L 12 5.5 L 12 18.5 L 7.5 14.5 L 4 14.5 Z M 15.5 9.5 L 20.5 14.5 M 20.5 9.5 L 15.5 14.5"
+            : root.name == "moon" ? "M 19.5 14.5 C 13.5 17 7.5 11 10 4.5 C 6 6 4 9.5 4.5 13 C 5.5 20 15.5 22 19.5 14.5 Z"
+            : root.name == "keyboard" ? "M 3 6.5 L 21 6.5 L 21 17.5 L 3 17.5 Z M 6.5 10 L 7 10 M 10 10 L 10.5 10 M 13.5 10 L 14 10 M 17 10 L 17.5 10 M 8 14 L 16 14"
+            : root.name == "sliders" ? "M 4 7 L 20 7 M 4 12 L 20 12 M 4 17 L 20 17 M 9 5 L 9 9 M 15 10 L 15 14 M 7.5 15 L 7.5 19"
+            : root.name == "info" ? "M 12 3 C 15.22 3 18.19 4.72 19.79 7.5 C 21.4 10.28 21.4 13.72 19.79 16.5 C 18.19 19.28 15.22 21 12 21 C 8.78 21 5.81 19.28 4.21 16.5 C 2.6 13.72 2.6 10.28 4.21 7.5 C 5.81 4.72 8.78 3 12 3 Z M 12 11 L 12 16.5 M 12 7.6 L 12 7.7"
+            : root.name == "gear" ? "M 12 9 C 13.07 9 14.06 9.57 14.6 10.5 C 15.13 11.43 15.13 12.57 14.6 13.5 C 14.06 14.43 13.07 15 12 15 C 10.93 15 9.94 14.43 9.4 13.5 C 8.87 12.57 8.87 11.43 9.4 10.5 C 9.94 9.57 10.93 9 12 9 Z M 18 12 L 21 12 M 16.24 16.24 L 18.36 18.36 M 12 18 L 12 21 M 7.76 16.24 L 5.64 18.36 M 6 12 L 3 12 M 7.76 7.76 L 5.64 5.64 M 12 6 L 12 3 M 16.24 7.76 L 18.36 5.64 M 12 6 C 14.14 6 16.12 7.14 17.2 9 C 18.27 10.86 18.27 13.14 17.2 15 C 16.12 16.86 14.14 18 12 18 C 9.86 18 7.88 16.86 6.8 15 C 5.73 13.14 5.73 10.86 6.8 9 C 7.88 7.14 9.86 6 12 6 Z"
+            : root.name == "sync" ? "M 5.5 8.25 C 6.84 5.93 9.32 4.5 12 4.5 C 14.68 4.5 17.16 5.93 18.5 8.25 M 18.8 4 L 18.6 8.4 L 14.4 7.8 M 18.5 15.75 C 17.16 18.07 14.68 19.5 12 19.5 C 9.32 19.5 6.84 18.07 5.5 15.75 M 5.2 20 L 5.4 15.6 L 9.6 16.2"
+            : root.name == "eye" ? "M 2.5 12 C 6.5 5 17.5 5 21.5 12 C 17.5 19 6.5 19 2.5 12 Z M 12 9.2 C 13 9.2 13.92 9.73 14.42 10.6 C 14.93 11.47 14.93 12.53 14.42 13.4 C 13.92 14.27 13 14.8 12 14.8 C 11 14.8 10.08 14.27 9.58 13.4 C 9.07 12.53 9.07 11.47 9.58 10.6 C 10.08 9.73 11 9.2 12 9.2 Z"
+            : root.name == "eyeoff" ? "M 2.5 12 C 6.5 5 17.5 5 21.5 12 C 17.5 19 6.5 19 2.5 12 Z M 12 9.2 C 13 9.2 13.92 9.73 14.42 10.6 C 14.93 11.47 14.93 12.53 14.42 13.4 C 13.92 14.27 13 14.8 12 14.8 C 11 14.8 10.08 14.27 9.58 13.4 C 9.07 12.53 9.07 11.47 9.58 10.6 C 10.08 9.73 11 9.2 12 9.2 Z M 5 20 L 19 4"
+            : root.name == "close" ? "M 6 6 L 18 18 M 18 6 L 6 18"
+            : root.name == "check" ? "M 5 12.5 L 10 17.5 L 19.5 7"
+            : root.name == "plus" ? "M 12 5 L 12 19 M 5 12 L 19 12"
+            : root.name == "left" ? "M 14.5 6 L 8.5 12 L 14.5 18"
+            : root.name == "right" ? "M 9.5 6 L 15.5 12 L 9.5 18"
+            : root.name == "down" ? "M 6 9.5 L 12 15.5 L 18 9.5"
+            : root.name == "up" ? "M 6 14.5 L 12 8.5 L 18 14.5"
+            : root.name == "search" ? "M 10.5 4.5 C 12.64 4.5 14.62 5.64 15.7 7.5 C 16.77 9.36 16.77 11.64 15.7 13.5 C 14.62 15.36 12.64 16.5 10.5 16.5 C 8.36 16.5 6.38 15.36 5.3 13.5 C 4.23 11.64 4.23 9.36 5.3 7.5 C 6.38 5.64 8.36 4.5 10.5 4.5 Z M 15 15 L 20 20"
+            : root.name == "alert" ? "M 12 4 L 21 19.5 L 3 19.5 Z M 12 10 L 12 14 M 12 16.8 L 12 16.9"
+            : root.name == "reset" ? "M 5.5 8.75 C 6.84 6.43 9.32 5 12 5 C 14.68 5 17.16 6.43 18.5 8.75 C 19.83 11.07 19.83 13.93 18.5 16.25 C 17.16 18.57 14.68 20 12 20 C 9.32 20 6.84 18.57 5.5 16.25 M 5 3.5 L 5.4 8.6 L 10.2 8"
+            : root.name == "shrink" ? "M 10 4 L 10 10 L 4 10 M 14 20 L 14 14 L 20 14"
+            : root.name == "play" ? "M 8 5.5 L 19 12 L 8 18.5 Z"
+            : root.name == "pause" ? "M 9 6 L 9 18 M 15 6 L 15 18"
+            : root.name == "cup" ? "M 5 8 L 16 8 L 16 15 C 16 17 14.5 18.5 12.5 18.5 L 8.5 18.5 C 6.5 18.5 5 17 5 15 Z M 16 9.5 C 21 9 21 15 16 14.5 M 8.5 3.5 L 8.5 5.5 M 12.5 3.5 L 12.5 5.5"
+            : root.name == "video" ? "M 3 7 L 15 7 L 15 17 L 3 17 Z M 15 11 L 21 7.5 L 21 16.5 L 15 13 Z"
+            : root.name == "monitor" ? "M 3 5 L 21 5 L 21 16 L 3 16 Z M 12 16 L 12 20 M 8 20 L 16 20"
+            : root.name == "trash" ? "M 4 7 L 20 7 M 10 11 L 10 17 M 14 11 L 14 17 M 6 7 L 7 20 L 17 20 L 18 7 M 9 7 L 9 4 L 15 4 L 15 7"
+            : root.name == "arrow" ? "M 7 17 L 17 7 M 9.5 7 L 17 7 L 17 14.5"
+            : "";
+    }
+}

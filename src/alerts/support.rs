@@ -13,8 +13,8 @@ use crate::alerts::Alerts;
 use crate::config::Config;
 use crate::alerts::quiet::Quiet;
 use crate::alerts::toast::Countdown;
-use crate::ui::{SupportToast, Theme};
-use crate::{platform::links, platform, ui::tray};
+use crate::ui::SupportToast;
+use crate::platform::{self, links};
 
 pub const URL: &str = "https://buymeacoffee.com/mattesf";
 /// The note first appears after this many alerts, then again every `EVERY`.
@@ -94,14 +94,12 @@ impl Support {
             c.alerts_total
         };
         fill(&self.toast, total);
-        self.toast.global::<Theme>().set_mode(self.config.borrow().appearance.to_mode());
-        platform::show_toast(self.toast.window(), tray::last_rect());
-        self.countdown.start(&self.toast, SupportToast::set_progress);
+        let theme = self.config.borrow().appearance.to_mode();
+        self.countdown.show(&self.toast, theme, SupportToast::set_progress);
     }
 
     fn hide(&self) {
-        self.countdown.stop();
-        let _ = self.toast.hide();
+        self.countdown.hide(&self.toast);
     }
 
     fn open(&self) {

@@ -388,12 +388,12 @@ impl Store {
     }
 
     /// Events of enabled calendars overlapping [from, to), earliest first.
-    /// Cancelled events are skipped.
+    /// Cancelled events are skipped. `raw` stays empty: it is big, only kept to look into problems.
     pub fn events_between(&self, from: i64, to: i64) -> Result<Vec<StoredEvent>> {
-        let mut st = self.conn.prepare(
+        let mut st = self.conn.prepare_cached(
             "SELECT e.id, e.remote_id, e.ical_uid, e.html_link, e.title, e.start_ts, e.end_ts, e.all_day, e.start_tz, e.location,
                     e.description, e.status, e.recurring_id, e.organizer_email, e.organizer_self, e.creator_email, e.creator_self,
-                    e.my_response, e.transparency, e.visibility, e.event_type, e.updated, e.attachments_json, e.links_json, e.raw,
+                    e.my_response, e.transparency, e.visibility, e.event_type, e.updated, e.attachments_json, e.links_json, '',
                     c.id, c.name, COALESCE(c.color_override, c.provider_color), COALESCE(NULLIF(a.label, ''), a.email), c.lead_minutes, a.provider
              FROM events e JOIN calendars c ON c.id = e.calendar_id JOIN accounts a ON a.id = c.account_id
              WHERE c.enabled = 1 AND e.status != 'cancelled' /* model::EVENT_CANCELLED */ AND e.start_ts < ?2 AND e.end_ts > ?1

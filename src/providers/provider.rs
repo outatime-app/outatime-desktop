@@ -167,11 +167,6 @@ pub trait Provider: CalendarSource {
     fn forget(&self, acc: &Account);
 }
 
-/// Message for a reconnect that ended on another account.
-pub fn identity_mismatch(got: &str, expected: &str) -> String {
-    crate::t!("You signed in as {}, but this account is {}.", got, expected)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

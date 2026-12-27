@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="960" viewBox="0 0 880 960"><clipPath id="clip"><rect width="880" height="960" rx="0"/></clipPath><g clip-path="url(#clip)"><rect width="880" height="960" fill="#F3F5F9"/>
+<g id="column">
+<rect x="96" y="0" width="412" height="960" rx="0" fill="#FFFFFF"/>
+</g>
+<g id="rail">
+<rect x="0" y="0" width="96" height="960" rx="0" fill="#3D4FC4"/>
+<rect x="28" y="14" width="40" height="40" rx="8.75" fill="#0F1B2D"/>
+<path d="M 37.38 24.63 L 46.75 34 L 37.38 43.38" fill="none" stroke="#FFC233" stroke-width="5.3125" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 49.25 24.63 L 58.63 34 L 49.25 43.38" fill="none" stroke="#FFFFFF" stroke-width="5.3125" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="10.4" y="75.6" font-family="Racing Sans One" font-size="16" font-weight="400" fill="#FFFFFF" xml:space="preserve">OUTATIME</text>
+<path d="M 41.58 103.5 L 54.42 103.5 L 54.42 116.33 L 41.58 116.33 Z M 41.58 107.63 L 54.42 107.63 M 45.25 101.21 L 45.25 104.42 M 50.75 101.21 L 50.75 104.42" fill="none" stroke="#FFFFFF" stroke-width="1.7416666666666665" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="21.58" y="135.2" font-family="Barlow" font-size="12" font-weight="600" fill="#FFFFFF" xml:space="preserve">Calendars</text>
+<path d="M 42.5 175.13 L 53.5 175.13 L 52.13 172.83 L 52.13 169.17 C 52.13 166.88 50.29 165.04 48 165.04 C 45.71 165.04 43.88 166.88 43.88 169.17 L 43.88 172.83 Z M 46.63 177.88 L 49.38 177.88 M 48 163.21 L 48 164.58" fill="none" stroke="#FFFFFF" stroke-width="1.7416666666666665" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="31.97" y="197.2" font-family="Barlow" font-size="12" font-weight="600" fill="#FFFFFF" xml:space="preserve">Alerts</text>
+<path d="M 40.67 230.71 L 43.88 230.71 L 48 227.04 L 48 238.96 L 43.88 235.29 L 40.67 235.29 Z M 51.21 230.25 C 52.58 231.9 52.58 234.1 51.21 235.75 M 53.5 227.96 C 56.25 230.98 56.25 235.02 53.5 238.04" fill="none" stroke="#FFFFFF" stroke-width="1.7416666666666665" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="10.4" y="259.2" font-family="Barlow" font-size="12" font-weight="600" fill="#FFFFFF" xml:space="preserve">Sound &amp; voice</text>
+<path d="M 54.88 297.29 C 49.38 299.58 43.88 294.08 46.17 288.13 C 42.5 289.5 40.67 292.71 41.13 295.92 C 42.04 302.33 51.21 304.17 54.88 297.29 Z" fill="none" stroke="#FFFFFF" stroke-width="1.7416666666666665" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="17.95" y="321.2" font-family="Barlow" font-size="12" font-weight="600" fill="#FFFFFF" xml:space="preserve">Quiet hours</text>
+<path d="M 39.75 351.96 L 56.25 351.96 L 56.25 362.04 L 39.75 362.04 Z M 42.96 355.17 L 43.42 355.17 M 46.17 355.17 L 46.63 355.17 M 49.38 355.17 L 49.83 355.17 M 52.58 355.17 L 53.04 355.17 M 44.33 358.83 L 51.67 358.83" fill="none" stroke="#FFFFFF" stroke-width="1.7416666666666665" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="21.72" y="383.2" font-family="Barlow" font-size="12" font-weight="600" fill="#FFFFFF" xml:space="preserve">Shortcuts</text>
+<path d="M 40.67 414.42 L 55.33 414.42 M 40.67 419 L 55.33 419 M 40.67 423.58 L 55.33 423.58 M 45.25 412.58 L 45.25 416.25 M 50.75 417.17 L 50.75 420.83 M 43.88 421.75 L 43.88 425.42" fill="none" stroke="#FFFFFF" stroke-width="1.7416666666666665" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="27.74" y="445.2" font-family="Barlow" font-size="12" font-weight="600" fill="#FFFFFF" xml:space="preserve">General</text>
+<rect x="8" y="894" width="80" height="56" rx="8" fill="#FFFFFF"/>
+<path d="M 48 904.75 C 50.95 904.75 53.67 906.33 55.14 908.88 C 56.62 911.42 56.62 914.58 55.14 917.13 C 53.67 919.67 50.95 921.25 48 921.25 C 45.05 921.25 42.33 919.67 40.86 917.13 C 39.38 914.58 39.38 911.42 40.86 908.88 C 42.33 906.33 45.05 904.75 48 904.75 Z M 48 912.08 L 48 917.13 M 48 908.97 L 48 909.06" fill="none" stroke="#3D4FC4" stroke-width="1.7416666666666665" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="37.57" y="939.2" font-family="Barlow" font-size="12" font-weight="600" fill="#3D4FC4" xml:space="preserve">Info</text>
+</g>
+<g id="title">
+<text x="120" y="53.9" font-family="Barlow" font-size="34" font-weight="700" fill="#0F1B2D" xml:space="preserve">Info</text>
+</g>
+<g id="search">
+<rect x="120" y="70" width="364" height="36" rx="8" fill="#E9ECF5"/>
+<path d="M 137.88 82.38 C 139.48 82.38 140.97 83.23 141.78 84.63 C 142.58 86.02 142.58 87.73 141.78 89.13 C 140.97 90.52 139.48 91.38 137.88 91.38 C 136.27 91.38 134.79 90.52 133.98 89.13 C 133.17 87.73 133.17 86.02 133.98 84.63 C 134.79 83.23 136.27 82.38 137.88 82.38 Z M 141.25 90.25 L 145 94" fill="none" stroke="#566275" stroke-width="1.4249999999999998" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="156" y="92.9" font-family="Barlow" font-size="14" font-weight="400" fill="#566275" xml:space="preserve">Search settings</text>
+<text x="440.4" y="92.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">Ctrl+F</text>
+</g>
+<rect x="120" y="128" width="364" height="92" rx="10" fill="#E9ECF5"/>
+<rect x="136" y="142" width="64" height="64" rx="14" fill="#3D4FC4"/>
+<path d="M 151 159 L 166 174 L 151 189" fill="none" stroke="#FFC233" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 170 159 L 185 174 L 170 189" fill="none" stroke="#FFFFFF" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="216" y="174.5" font-family="Racing Sans One" font-size="30" font-weight="400" fill="#0F1B2D" xml:space="preserve">OUTATIME</text>
+<text x="217" y="198.9" font-family="Barlow" font-size="14" font-weight="400" fill="#566275" xml:space="preserve">0.1.0-alpha.13</text>
+<text x="120" y="252.65" font-family="Barlow" font-size="19" font-weight="700" fill="#0F1B2D" xml:space="preserve">Updates</text>
+<rect x="120" y="263" width="364" height="2" rx="0" fill="#0F1B2D"/>
+<rect x="120.5" y="280.5" width="363" height="39" rx="7.5" fill="none" stroke="#B9C1CF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="245.67" y="304.9" font-family="Barlow" font-size="14" font-weight="600" fill="#0F1B2D" xml:space="preserve">Check for updates</text>
+<text x="120" y="350.25" font-family="Barlow" font-size="15" font-weight="600" fill="#0F1B2D" xml:space="preserve">Check for updates automatically</text>
+<text x="120" y="368.55" font-family="Barlow" font-size="13" font-weight="400" fill="#566275" xml:space="preserve">Looks on GitHub at start and once a day. Nothing</text>
+<text x="120" y="385.55" font-family="Barlow" font-size="13" font-weight="400" fill="#566275" xml:space="preserve">installs without your click.</text>
+<rect x="440" y="342" width="44" height="24" rx="12" fill="#3D4FC4"/>
+<ellipse cx="472" cy="354" rx="9" ry="9" fill="#FFFFFF"/>
+<text x="120" y="435.65" font-family="Barlow" font-size="19" font-weight="700" fill="#0F1B2D" xml:space="preserve">Support Outatime</text>
+<rect x="120" y="446" width="364" height="2" rx="0" fill="#0F1B2D"/>
+<text x="120" y="474.55" font-family="Barlow" font-size="13" font-weight="400" fill="#566275" xml:space="preserve">Free and open source. If it keeps you on time, you can buy me a</text>
+<text x="120" y="491.55" font-family="Barlow" font-size="13" font-weight="400" fill="#566275" xml:space="preserve">coffee.</text>
+<rect x="120" y="505" width="364" height="40" rx="8" fill="#FFC233"/>
+<path d="M 242.3 522 L 250.55 522 L 250.55 527.25 C 250.55 528.75 249.42 529.88 247.92 529.88 L 244.92 529.88 C 243.42 529.88 242.3 528.75 242.3 527.25 Z M 250.55 523.13 C 254.3 522.75 254.3 527.25 250.55 526.88 M 244.92 518.63 L 244.92 520.13 M 247.92 518.63 L 247.92 520.13" fill="none" stroke="#0F1B2D" stroke-width="1.4249999999999998" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="264.54" y="529.9" font-family="Barlow" font-size="14" font-weight="600" fill="#0F1B2D" xml:space="preserve">Buy me a coffee</text>
+<text x="120" y="575.25" font-family="Barlow" font-size="15" font-weight="600" fill="#0F1B2D" xml:space="preserve">Remind me now and then</text>
+<text x="120" y="593.55" font-family="Barlow" font-size="13" font-weight="400" fill="#566275" xml:space="preserve">A small note near the tray after many alerts. It closes</text>
+<text x="120" y="610.55" font-family="Barlow" font-size="13" font-weight="400" fill="#566275" xml:space="preserve">by itself after 15 seconds.</text>
+<rect x="440" y="567" width="44" height="24" rx="12" fill="#3D4FC4"/>
+<ellipse cx="472" cy="579" rx="9" ry="9" fill="#FFFFFF"/>
+<text x="120" y="660.65" font-family="Barlow" font-size="19" font-weight="700" fill="#0F1B2D" xml:space="preserve">Links</text>
+<rect x="120" y="671" width="364" height="2" rx="0" fill="#0F1B2D"/>
+<text x="120" y="699.08" font-family="Barlow" font-size="14.5" font-weight="600" fill="#0F1B2D" xml:space="preserve">Report a problem</text>
+<text x="120" y="716.38" font-family="Barlow" font-size="12.5" font-weight="400" fill="#566275" xml:space="preserve">Opens the issues page on GitHub.</text>
+<text x="453.37" y="705.73" font-family="Barlow" font-size="13.5" font-weight="600" fill="#3D4FC4" xml:space="preserve">Open</text>
+<rect x="120" y="722" width="364" height="1" rx="0" fill="#D9DEE6"/>
+<text x="120" y="748.08" font-family="Barlow" font-size="14.5" font-weight="600" fill="#0F1B2D" xml:space="preserve">Source code</text>
+<text x="453.37" y="748.73" font-family="Barlow" font-size="13.5" font-weight="600" fill="#3D4FC4" xml:space="preserve">Open</text>
+<rect x="120" y="765" width="364" height="1" rx="0" fill="#D9DEE6"/>
+<text x="120" y="791.08" font-family="Barlow" font-size="14.5" font-weight="600" fill="#0F1B2D" xml:space="preserve">Privacy policy</text>
+<text x="453.37" y="791.73" font-family="Barlow" font-size="13.5" font-weight="600" fill="#3D4FC4" xml:space="preserve">Open</text>
+<rect x="120" y="808" width="364" height="1" rx="0" fill="#D9DEE6"/>
+<text x="532" y="49" font-family="Barlow" font-size="20" font-weight="700" fill="#0F1B2D" xml:space="preserve">Your data stays here</text>
+<text x="532" y="70.9" font-family="Barlow" font-size="14" font-weight="400" fill="#566275" xml:space="preserve">Read-only access, no server, no telemetry</text>
+<rect x="532.5" y="96.5" width="323" height="69" rx="9.5" fill="#FFFFFF" stroke="#D9DEE6" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="550" y="126.6" font-family="Barlow" font-size="16" font-weight="700" fill="#0F1B2D" xml:space="preserve">Calendars</text>
+<text x="550" y="147.73" font-family="Barlow" font-size="13.5" font-weight="400" fill="#566275" xml:space="preserve">Read only, straight from the provider</text>
+<rect x="532.5" y="178.5" width="323" height="69" rx="9.5" fill="#FFFFFF" stroke="#D9DEE6" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="550" y="208.6" font-family="Barlow" font-size="16" font-weight="700" fill="#0F1B2D" xml:space="preserve">Sign-in tokens</text>
+<text x="550" y="229.73" font-family="Barlow" font-size="13.5" font-weight="400" fill="#566275" xml:space="preserve">Windows Credential Manager</text>
+<rect x="532.5" y="260.5" width="323" height="69" rx="9.5" fill="#FFFFFF" stroke="#D9DEE6" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="550" y="290.6" font-family="Barlow" font-size="16" font-weight="700" fill="#0F1B2D" xml:space="preserve">Updates</text>
+<text x="550" y="311.73" font-family="Barlow" font-size="13.5" font-weight="400" fill="#566275" xml:space="preserve">Signed and checked before installing</text>
+<rect x="532.5" y="342.5" width="323" height="69" rx="9.5" fill="#FFFFFF" stroke="#D9DEE6" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="550" y="372.6" font-family="Barlow" font-size="16" font-weight="700" fill="#0F1B2D" xml:space="preserve">Analytics</text>
+<text x="550" y="393.73" font-family="Barlow" font-size="13.5" font-weight="400" fill="#566275" xml:space="preserve">None</text>
+</g></svg>

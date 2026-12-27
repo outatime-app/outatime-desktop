@@ -3,13 +3,22 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::time::{Duration, Instant};
 
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use crate::config::{AlertPosition, AlertScreen, AlertSize, Config, Sound, VoiceKind, LOUDER_STEPS, VOLUME_MAX, VOLUME_MIN};
 use crate::platform::{self, MonitorInfo};
 use crate::alerts::quiet::parse_hm;
+use crate::shortcut::Action;
 use crate::ui::SettingsWindow;
+
+/// The languages to choose from, with the saved one selected.
+pub fn show_languages(s: &SettingsWindow, setting: &str) {
+    let names: Vec<slint::SharedString> = crate::i18n::options().into_iter().map(Into::into).collect();
+    s.set_language_options(slint::ModelRc::new(slint::VecModel::from(names)));
+    s.set_language_index(crate::i18n::index_of(setting));
+}
 
 /// Indices of the settings (`(name, page, description)`) that match every word of `query`, case
 /// ignored. Matches in the name or the page come before those found only in the description.
@@ -20,9 +29,74 @@ pub fn search_matches(entries: &[(String, String, String)], query: &str) -> Vec<
     }
     let all_in = |hay: &str| words.iter().all(|w| hay.contains(w));
     let by_name = |(label, place, _): &(String, String, String)| all_in(&format!("{label} {place}").to_lowercase());
-    let found: Vec<usize> = (0..entries.len()).filter(|&i| by_name(&entries[i])).collect();
-    let in_text = (0..entries.len()).filter(|&i| !by_name(&entries[i]) && all_in(&format!("{} {} {}", entries[i].0, entries[i].1, entries[i].2).to_lowercase()));
-    found.iter().copied().chain(in_text).collect()
+    let (mut found, mut rest): (Vec<usize>, Vec<usize>) = (0..entries.len()).partition(|&i| by_name(&entries[i]));
+    rest.retain(|&i| all_in(&format!("{} {} {}", entries[i].0, entries[i].1, entries[i].2).to_lowercase()));
+    found.append(&mut rest);
+    found
+}
+
+/// Bars of a drawn sound.
+const BARS: usize = 44;
+
+/// What an alert plays when Settings lets it be heard: the sound, how loud, and the voice with its mark.
+fn heard(c: &Config, final_alert: bool) -> (Sound, crate::config::Loudness, Option<(VoiceKind, u32)>) {
+    let mark = (final_alert && c.final_voice).then(|| crate::alerts::voice::nearest_mark(c.final_alert_secs.into())).flatten();
+    let kind = if mark.is_some() && !c.final_voice_sound { Sound::Silent } else { c.sound };
+    (kind, c.loudness(final_alert), mark.map(|secs| (c.final_voice_kind, secs)))
+}
+
+/// Draws the reminder and the final alert from the samples they play.
+pub fn draw_sounds(s: &SettingsWindow, c: &Config) {
+    let draw = |final_alert| {
+        let (kind, loud, voice) = heard(c, final_alert);
+        let (bars, split) = crate::alerts::countdown::levels(kind, loud, voice, BARS);
+        (ModelRc::new(VecModel::from(bars)), split)
+    };
+    let (bars, split) = draw(false);
+    s.set_reminder_bars(bars);
+    s.set_reminder_split(split);
+    let (bars, split) = draw(true);
+    s.set_final_bars(bars);
+    s.set_final_split(split);
+}
+
+/// A stretch of a drawn sound and how long it takes: 0 to 1 is the first part, 1 to 2 the second.
+type Stretch = (f32, f32, Duration);
+
+/// Where the line on a drawn sound is after `elapsed`. None once everything has played.
+fn drawn_position(parts: &[Stretch], elapsed: Duration) -> Option<f32> {
+    let mut left = elapsed;
+    for &(from, to, length) in parts {
+        if left < length {
+            return Some(from + (to - from) * left.as_secs_f32() / length.as_secs_f32());
+        }
+        left -= length;
+    }
+    None
+}
+
+/// Moves the line on the drawing of the reminder or of the final alert while the sound just started
+/// plays, until it ends or something else plays.
+fn follow_sound(s: &SettingsWindow, timer: &Rc<slint::Timer>, final_alert: bool, parts: Vec<Stretch>) {
+    let Some(at) = drawn_position(&parts, Duration::ZERO) else {
+        s.set_preview_playing(-1);
+        return;
+    };
+    s.set_preview_at(at);
+    s.set_preview_playing(final_alert.into());
+    let (weak, own, started, sound) = (s.as_weak(), Rc::downgrade(timer), Instant::now(), crate::alerts::sound::generation());
+    timer.start(slint::TimerMode::Repeated, Duration::from_millis(33), move || {
+        let at = drawn_position(&parts, started.elapsed()).filter(|_| crate::alerts::sound::generation() == sound);
+        if let Some(s) = weak.upgrade() {
+            match at {
+                Some(at) => s.set_preview_at(at),
+                None => s.set_preview_playing(-1),
+            }
+        }
+        if let (None, Some(timer)) = (at, own.upgrade()) {
+            timer.stop();
+        }
+    });
 }
 
 /// Up, up, down, down, left, right, left, right, B, A.
@@ -108,9 +182,11 @@ fn show_alerts(s: &SettingsWindow, c: &Config) {
     s.set_final_voice(c.final_voice);
     s.set_voice_kind_index(c.final_voice_kind.index());
     s.set_voice_mode_index(i32::from(c.final_voice_sound));
+    draw_sounds(s, c);
 }
 
 fn show_quiet(s: &SettingsWindow, c: &Config) {
+    s.set_preview_quiet(c.quiet_summary().into());
     s.set_quiet_enabled(c.quiet_enabled);
     s.set_quiet_from(parse_hm(&c.quiet_from).unwrap_or(19 * 60) as i32);
     s.set_quiet_to(parse_hm(&c.quiet_to).unwrap_or(8 * 60) as i32);
@@ -179,12 +255,9 @@ pub fn reset_section(c: &mut Config, section: Section) {
             c.skip_declined = d.skip_declined;
         }
         Section::Shortcuts => {
-            c.alert_join_key = d.alert_join_key;
-            c.alert_snooze_key = d.alert_snooze_key;
-            c.alert_close_key = d.alert_close_key;
-            c.popover_key = d.popover_key;
-            c.settings_key = d.settings_key;
-            c.join_next_key = d.join_next_key;
+            for a in Action::ALL {
+                a.save(c, a.saved(&d).to_string());
+            }
         }
         Section::Quiet => {
             c.quiet_enabled = d.quiet_enabled;
@@ -254,6 +327,8 @@ pub fn attach(s: &SettingsWindow, config: Rc<RefCell<Config>>) {
     }
     show(s, &config.borrow());
     let monitors: Rc<RefCell<Vec<MonitorInfo>>> = Rc::default();
+    // Moves the line on the drawn sounds.
+    let sound_timer: Rc<slint::Timer> = Rc::default();
 
     {
         // The screens are only known once the window exists, so the page asks when it opens.
@@ -287,7 +362,7 @@ pub fn attach(s: &SettingsWindow, config: Rc<RefCell<Config>>) {
         });
     }
     {
-        let (weak, config, monitors) = (s.as_weak(), config.clone(), monitors.clone());
+        let (weak, config, monitors, timer) = (s.as_weak(), config.clone(), monitors.clone(), sound_timer.clone());
         s.on_alerts_changed(move || {
             let Some(s) = weak.upgrade() else { return };
             let mut c = config.borrow_mut();
@@ -302,7 +377,12 @@ pub fn attach(s: &SettingsWindow, config: Rc<RefCell<Config>>) {
             if let Some(kind) = VoiceKind::from_index(s.get_voice_kind_index()){
                 if c.final_voice_kind != kind {
                     c.final_voice_kind = kind;
-                    crate::alerts::countdown::preview(kind, c.loudness(true).percent); // hear the new voice
+                    // Hear the new voice.
+                    let mark = crate::alerts::voice::nearest_mark(c.final_alert_secs.into()).unwrap_or(30);
+                    let (lead, voice) = crate::alerts::countdown::preview(kind, c.loudness(true).percent, mark);
+                    // Drawn after a sound, the voice has no silence in front; alone, it does.
+                    let parts = if c.final_voice_sound { vec![(1.0, 1.0, lead), (1.0, 2.0, voice)] } else { vec![(1.0, 2.0, lead + voice)] };
+                    follow_sound(&s, &timer, true, parts);
                 }
             }
             if let Some(m) = AlertScreen::from_index(s.get_show_index()) {
@@ -335,22 +415,42 @@ pub fn attach(s: &SettingsWindow, config: Rc<RefCell<Config>>) {
             if let Some(sound) = Sound::from_index(s.get_sound_index()) {
                 if c.sound != sound {
                     c.sound = sound;
-                    crate::alerts::sound::play(sound, c.volume, false); // preview
+                    let length = crate::alerts::sound::play(sound, c.volume, false); // preview
+                    follow_sound(&s, &timer, false, vec![(0.0, 1.0, length)]);
                 }
             }
             if let Some(m) = monitors.borrow().get(s.get_monitor_index() as usize) {
                 c.alert_monitor = m.name.clone();
             }
+            draw_sounds(&s, &c);
             c.save();
         });
     }
     {
-        let config = config.clone();
+        let (weak, config, timer) = (s.as_weak(), config.clone(), sound_timer.clone());
         // Slider released: play the chosen sound at the volume just set (the settings were saved by `changed`).
         s.on_volume_released(move |final_alert| {
             let c = config.borrow();
-            crate::alerts::sound::play(c.sound, c.loudness(final_alert).percent, false);
+            let length = crate::alerts::sound::play(c.sound, c.loudness(final_alert).percent, false);
+            // The drawing of a voice alone has no sound to follow.
+            let drawn = !(final_alert && c.final_voice && !c.final_voice_sound);
+            if let Some(s) = weak.upgrade() {
+                follow_sound(&s, &timer, final_alert, if drawn { vec![(0.0, 1.0, length)] } else { Vec::new() });
+            }
         });
+    }
+    {
+        let (weak, config, timer) = (s.as_weak(), config.clone(), sound_timer.clone());
+        s.on_play_preview(move |final_alert| {
+            let c = config.borrow();
+            let (kind, loud, voice) = heard(&c, final_alert);
+            let (first, second) = crate::alerts::countdown::listen(kind, loud, voice);
+            if let Some(s) = weak.upgrade() {
+                follow_sound(&s, &timer, final_alert, vec![(0.0, 1.0, first), (1.0, 2.0, second)]);
+            }
+        });
+        // The line goes away by itself: the timer sees that the sound has stopped.
+        s.on_stop_preview(crate::alerts::sound::stop);
     }
     {
         let (weak, config, monitors) = (s.as_weak(), config.clone(), monitors);
@@ -380,6 +480,7 @@ pub fn attach(s: &SettingsWindow, config: Rc<RefCell<Config>>) {
             c.quiet_from = hm(s.get_quiet_from());
             c.quiet_to = hm(s.get_quiet_to());
             c.save();
+            s.set_preview_quiet(c.quiet_summary().into());
         });
     }
     {
@@ -399,6 +500,19 @@ pub fn attach(s: &SettingsWindow, config: Rc<RefCell<Config>>) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_line_on_a_drawn_sound_crosses_its_parts_and_ends() {
+        use super::drawn_position;
+        let ms = std::time::Duration::from_millis;
+        let both = [(0.0, 1.0, ms(2000)), (1.0, 2.0, ms(1000))];
+        assert_eq!(drawn_position(&both, ms(0)), Some(0.0));
+        assert_eq!(drawn_position(&both, ms(1000)), Some(0.5));
+        assert_eq!(drawn_position(&both, ms(2500)), Some(1.5));
+        assert_eq!(drawn_position(&both, ms(3000)), None, "over");
+        assert_eq!(drawn_position(&[(0.0, 1.0, ms(0)), (1.0, 2.0, ms(1000))], ms(500)), Some(1.5), "a voice alone starts in the second part");
+        assert_eq!(drawn_position(&[(0.0, 1.0, ms(0))], ms(0)), None, "silent");
+    }
+
     #[test]
     fn search_matches_every_word_in_the_name_or_the_page() {
         let e = |l: &str, p: &str| (l.to_string(), p.to_string(), String::new());

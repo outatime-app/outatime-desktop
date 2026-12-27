@@ -1,0 +1,92 @@
+# board (file name in screens/, without -light/-dark)	preview arguments	new tags to add to src/ui/preview.rs first
+r1-popup/01-reminder-more-than-2-min	--view popup --secs 600 --tag a	
+r1-popup/02-reminder-last-2-min	--view popup --secs 116 --tag b	
+r1-popup/03-final-alert	--view popup --secs 24 --tag c	
+r1-popup/04-started	--view popup --secs -180 --tag d	
+r1-popup/05-no-meeting-link	--view popup --secs 116 --tag nolink	nolink
+r1-popup/06-snooze-not-possible	--view popup --secs 50 --tag e	
+r1-popup/07-postpone-not-possible	--view popup --secs 116 --tag nopostpone	nopostpone
+r1-popup/08-final-only-close-and-dismiss	--view popup --secs 9 --tag nolink-nopostpone	nolink, nopostpone
+r1-popup/09-postpone-menu-open	--view popup --secs 116 --tag menu	
+r1-popup/10-dismiss-asks-to-confirm	--view popup --secs 116 --tag confirm	
+r1-popup/11-more-alerts-waiting	--view popup --secs 116 --tag waiting	
+r1-popup/12-privacy-details-hidden	--view popup --secs 116 --tag priv	
+r1-popup/13-privacy-details-shown	--view popup --secs 116 --tag priv-shown-waiting	
+r1-popup/14-privacy-final-alert-hidden	--view popup --secs 24 --tag priv-final	
+r1-popup/15-long-names-24-hour-clock	--view popup --secs 116 --tag longname-clock24	clock24
+r1-popup/16-different-modifier-per-shortcut	--view popup --secs 116 --tag listed	
+r1-popup/17-no-shortcuts-set	--view popup --secs 116 --tag nokeys	nokeys
+r1-popup/18-french	--view popup --secs 116 --lang fr --tag fr-confirm	
+r1-popup/19-german	--view popup --secs 116 --lang de --tag de	
+r1-popup/20-italian-started	--view popup --secs -180 --lang it --tag it-late	
+r1-popup/21-italian-reminder	--view popup --secs 116 --lang it --tag it	
+r2-popover/01-today	--view popover --tag sync	
+r2-popover/02-meeting-in-progress	--view popover --tag live	
+r2-popover/03-next-event-details-open	--view popover --tag nextexp	
+r2-popover/04-event-details-open	--view popover --tag expand	
+r2-popover/05-all-day-and-live-rows	--view popover --tag allday	allday
+r2-popover/06-another-day	--view popover --day 1 --tag day	
+r2-popover/07-month-picker	--view popover --tag month	
+r2-popover/08-empty-day-next-one-offered	--view popover --tag emptyday	emptyday
+r2-popover/09-empty-day	--view popover --tag emptyday-nolater	emptyday, nolater
+r2-popover/10-privacy-details-hidden	--view popover --tag priv	
+r2-popover/11-privacy-details-shown	--view popover --tag priv-shown	
+r2-popover/12-sync-problem	--view popover --tag syncbad	syncbad
+r2-popover/13-update-available	--view popover --tag update	
+r2-popover/14-quiet-hours-off	--view popover --tag noquiet	noquiet
+r2-popover/15-resized-by-the-user	--view popover --tag resized	
+r2-popover/16-next-without-a-link	--view popover --tag nolink	nolink
+r2-popover/17-smallest-size	--view popover --tag smallest	smallest
+r3-toast/01-support	--view toast --tag a	
+r3-toast/02-one-account-cannot-sync	--view synctoast --tag a	
+r3-toast/03-several-accounts-cannot-sync	--view synctoast --tag two	
+r3-toast/04-sign-in-expired	--view synctoast --tag reauth	
+r3-toast/05-no-meeting-to-join	--view jointoast --tag a	
+r3-toast/06-support-french	--view toast --lang fr --tag fr	
+r4-settings/01-calendars	--view settings --page 0 --tag open	
+r4-settings/02-calendars-edit-a-calendar	--view settings --page 0 --tag open-edit-tall	
+r4-settings/03-calendars-own-reminders	--view settings --page 0 --tag open-edit-ownleads-tall	ownleads
+r4-settings/04-calendars-custom-color	--view settings --page 0 --tag open-picker-custom-tall	custom
+r4-settings/05-calendars-add-menu	--view settings --page 0 --tag addlist	addlist
+r4-settings/06-calendars-waiting-for-the-sign-in	--view settings --page 0 --tag signin	signin
+r4-settings/07-calendars-ics-form	--view settings --page 0 --tag icsform-tall	
+r4-settings/08-calendars-ics-checking	--view settings --page 0 --tag icsform-icsbusy-tall	icsbusy
+r4-settings/09-calendars-ics-error	--view settings --page 0 --tag icsform-icsbad-tall	icsbad
+r4-settings/10-calendars-empty	--view settings --page 0 --tag noaccounts	
+r4-settings/11-calendars-account-problems	--view settings --page 0 --tag accountbad	accountbad
+r4-settings/12-calendars-sync-feedback	--view settings --page 0 --tag syncing	
+r4-settings/13-calendars-remove-an-account	--view settings --page 0 --tag open-removing	removing
+r4-settings/20-alerts-whole-page	--view settings --page 1 --tag xtall	
+r4-settings/21-alerts-window-size	--view settings --page 1 --tag a	
+r4-settings/22-alerts-final-alert-preview	--view settings --page 1 --tag finaltab-spot4	finaltab
+r4-settings/23-alerts-final-alert-off	--view settings --page 1 --tag finaltab-finaloff	finaltab, finaloff
+r4-settings/24-alerts-chosen-screen-and-privacy	--view settings --page 1 --tag choose-priv-spot2-xtall	
+r4-settings/30-sound-whole-page	--view settings --page 2 --tag voice-xtall	voice
+r4-settings/31-sound-window-size	--view settings --page 2 --tag voice	voice
+r4-settings/32-sound-silent	--view settings --page 2 --tag silent-tall	silent
+r4-settings/33-sound-final-alert-on-its-own	--view settings --page 2 --tag ownfinal-xtall	ownfinal
+r4-settings/34-sound-final-alert-off	--view settings --page 2 --tag finaloff-tall	finaloff
+r4-settings/40-quiet-hours	--view settings --page 3 --tag a	
+r4-settings/41-quiet-hours-time-picker	--view settings --page 3 --tag clockpick	clockpick
+r4-settings/42-quiet-hours-off	--view settings --page 3 --tag noquiet	noquiet
+r4-settings/50-shortcuts	--view settings --page 4 --tag a	
+r4-settings/51-shortcuts-listening	--view settings --page 4 --tag capture	capture
+r4-settings/52-shortcuts-keys-held	--view settings --page 4 --tag listen	
+r4-settings/53-shortcuts-problems	--view settings --page 4 --tag clash	
+r4-settings/60-general	--view settings --page 5 --tag tall	
+r4-settings/61-general-restart-needed	--view settings --page 5 --tag restart-tall	restart
+r4-settings/70-info	--view settings --page 6 --tag a	
+r4-settings/71-info-checking	--view settings --page 6 --tag checking	checking
+r4-settings/72-info-up-to-date	--view settings --page 6 --tag uptodate	uptodate (test it before "update")
+r4-settings/73-info-update-available	--view settings --page 6 --tag update	
+r4-settings/74-info-downloading	--view settings --page 6 --tag update-loading	loading
+r4-settings/75-info-just-updated	--view settings --page 6 --tag justnow	justnow
+r4-settings/76-info-check-failed	--view settings --page 6 --tag checkbad	checkbad
+r4-settings/80-search-results	--view settings --page 1 --tag find_snooze	
+r4-settings/81-search-no-match	--view settings --page 1 --tag find_zzz	
+r4-settings/82-search-the-setting-glows	--view settings --page 1 --tag "glow_Snooze for"	
+r4-settings/83-saved	--view settings --page 1 --tag savedpill	savedpill
+r4-settings/84-smallest-window	--view settings --page 1 --tag smallest	smallest
+r4-settings/85-large-window	--view settings --page 1 --tag large	settings size for "large"
+r4-settings/86-italian-labels	--view settings --page 4 --lang it --tag it	
+r4-settings/87-spanish-and-french-labels	--view settings --page 3 --lang fr --tag fr	

@@ -73,6 +73,17 @@ pub fn fmt_time(ts: i64) -> String {
     if crate::i18n::uses_12h() { t.strftime("%-I:%M %p").to_string() } else { t.strftime("%H:%M").to_string() }
 }
 
+/// The clock of [`fmt_time`] and what follows it, which the interface draws smaller: ("2:45", "PM"),
+/// or ("14:45", "") with the 24-hour clock.
+pub fn split_time(time: &str) -> (&str, &str) {
+    time.split_once(' ').unwrap_or((time, ""))
+}
+
+/// "until 4:30 PM, 1h 45m"
+pub fn until_text(start: i64, end: i64) -> String {
+    format!("{}, {}", t!("until {}", fmt_time(end)), fmt_span(end - start))
+}
+
 /// "45m", "2h", "1h 45m"
 pub fn fmt_span(secs: i64) -> String {
     let m = secs.max(0) / 60;
@@ -127,7 +138,7 @@ pub fn sync_status(accounts: &[crate::model::Account], now: i64) -> (String, boo
 }
 
 /// [start, end) of the local day `offset` days from today, as unix seconds.
-fn day_bounds(offset: usize) -> (i64, i64) {
+pub(crate) fn day_bounds(offset: usize) -> (i64, i64) {
     let today = ZonedDateTime::now().date();
     let at = |d: Date| crate::timeutil::local_day_start(d).unwrap_or_else(|| d.to_zoned_datetime(TimeZone::UTC).map(|z| z.timestamp().as_second()).unwrap_or_default());
     let d = today.checked_add(Span::new().days(offset as i64)).unwrap_or(today);
@@ -248,13 +259,17 @@ fn to_item(e: &StoredEvent, now: i64, today: bool) -> (EventItem, Urls) {
     let ev = &e.event;
     let guests: Vec<&crate::model::Attendee> = ev.attendees.iter().filter(|a| !a.resource).collect();
     let organizer = if ev.organizer_self { t!("You") } else { ev.organizer_email.clone() };
+    let start = if ev.all_day { t!("All day") } else { fmt_time(ev.start) };
+    let (clock, suffix) = if ev.all_day { (start.as_str(), "") } else { split_time(&start) };
     let item = EventItem {
+        clock: clock.into(),
+        suffix: suffix.into(),
         location: ev.location.clone().into(),
         description: plain_text(&ev.description).into(),
         organizer: organizer.into(),
         attendees: ModelRc::new(VecModel::from(guests.iter().take(MAX_GUESTS).map(|a| guest_item(a)).collect::<Vec<_>>())),
         more_attendees: guests.len().saturating_sub(MAX_GUESTS) as i32,
-        start: if ev.all_day { t!("All day").into() } else { fmt_time(ev.start).into() },
+        start: start.as_str().into(),
         end: if ev.all_day { "".into() } else { fmt_time(ev.end).into() },
         duration: if ev.all_day { "".into() } else { fmt_span(ev.end - ev.start).into() },
         title: ev.title.clone().into(),
@@ -382,7 +397,6 @@ pub fn refresh_settings(settings: &SettingsWindow, store: &Mutex<Store>) {
         .map(|c| CalendarItem {
             id: c.id as i32,
             name: c.name.clone().into(),
-            account: c.account_email.clone().into(),
             account_id: c.account_id as i32,
             tone: color_from_hex(c.color()),
             hex: c.color().into(),
@@ -414,9 +428,15 @@ pub fn notifier(settings: slint::Weak<SettingsWindow>, popover: slint::Weak<Tray
             let _ = slint::invoke_from_event_loop(move || crate::alerts::sync_alert::report(crate::alerts::sync_alert::Failing { id, title, reason, reauth }));
             return;
         }
-        let (store, source) = (store.clone(), source.clone());
+        let (store, source, preview) = (store.clone(), source.clone(), source.clone());
         let _ = settings.upgrade_in_event_loop(move |s| match note {
-            Note::Changed => refresh_settings(&s, &store),
+            Note::Changed => {
+                refresh_settings(&s, &store);
+                // Hidden previews catch up when Settings is shown.
+                if s.window().is_visible() {
+                    crate::ui::samples::day(&s, preview.as_ref());
+                }
+            }
             Note::LoginPending(p) => {
                 s.set_login_pending(p);
                 if p {
@@ -440,6 +460,9 @@ pub fn notifier(settings: slint::Weak<SettingsWindow>, popover: slint::Weak<Tray
                 // Only the account the user is waiting for drives the button and the toast.
                 if s.get_sync_id() == id as i32 && s.get_sync_state() == 1 {
                     s.set_sync_state(if ok { 2 } else { 3 });
+                }
+                if s.window().is_visible() {
+                    crate::ui::samples::day(&s, preview.as_ref());
                 }
             }
         });
@@ -489,30 +512,18 @@ pub fn attach_settings(settings: &SettingsWindow, service: Rc<Service>) {
         let svc = service.clone();
         settings.on_cancel_login(move || svc.send(Cmd::CancelLogin));
     }
-    {
+    // Sends a command about the account of a row.
+    let on_account = |cmd: fn(i64) -> Cmd| {
         let (svc, weak) = (service.clone(), settings.as_weak());
-        settings.on_sync_account(move |i| {
+        move |i| {
             if let Some(id) = weak.upgrade().and_then(|s| id_of_account(&s, i)) {
-                svc.send(Cmd::SyncAccount(id));
+                svc.send(cmd(id));
             }
-        });
-    }
-    {
-        let (svc, weak) = (service.clone(), settings.as_weak());
-        settings.on_reconnect_account(move |i| {
-            if let Some(id) = weak.upgrade().and_then(|s| id_of_account(&s, i)) {
-                svc.send(Cmd::Reconnect(id));
-            }
-        });
-    }
-    {
-        let (svc, weak) = (service.clone(), settings.as_weak());
-        settings.on_remove_account(move |i| {
-            if let Some(id) = weak.upgrade().and_then(|s| id_of_account(&s, i)) {
-                svc.send(Cmd::RemoveAccount(id));
-            }
-        });
-    }
+        }
+    };
+    settings.on_sync_account(on_account(Cmd::SyncAccount));
+    settings.on_reconnect_account(on_account(Cmd::Reconnect));
+    settings.on_remove_account(on_account(Cmd::RemoveAccount));
     {
         let (svc, weak) = (service.clone(), settings.as_weak());
         settings.on_calendar_toggled(move |i, enabled| {

@@ -10,6 +10,7 @@ use std::time::Duration;
 use slint::{ComponentHandle, Timer, TimerMode};
 
 use crate::platform;
+use crate::ui::{tray, Theme};
 
 const STEP: Duration = Duration::from_millis(100);
 
@@ -25,8 +26,20 @@ impl Countdown {
         Countdown { tick: Rc::new(Timer::default()), shown_ms: Rc::new(Cell::new(0)), show_for }
     }
 
-    /// Start (or restart) the bar for a note that is shown; `set_progress` draws it, 1 down to 0.
-    pub fn start<T: ComponentHandle + 'static>(&self, toast: &T, set_progress: fn(&T, f32)) {
+    /// Show the note near the tray, unless it is there already, and start its bar.
+    pub fn show<'a, T: ComponentHandle + 'static>(&self, toast: &'a T, theme_mode: i32, set_progress: fn(&T, f32))
+    where
+        Theme<'a>: slint::Global<'a, T>,
+    {
+        toast.global::<Theme>().set_mode(theme_mode);
+        if !toast.window().is_visible() {
+            platform::show_toast(toast.window(), tray::last_rect());
+        }
+        self.start(toast, set_progress);
+    }
+
+    /// Start (or restart) the bar; `set_progress` draws it, 1 down to 0.
+    fn start<T: ComponentHandle + 'static>(&self, toast: &T, set_progress: fn(&T, f32)) {
         self.shown_ms.set(0);
         set_progress(toast, 1.0);
         let weak = toast.as_weak();
@@ -51,8 +64,9 @@ impl Countdown {
         });
     }
 
-    /// Stop the bar (the note was closed some other way).
-    pub fn stop(&self) {
+    /// Close the note before its time is over.
+    pub fn hide<T: ComponentHandle>(&self, toast: &T) {
         self.tick.stop();
+        let _ = toast.hide();
     }
 }

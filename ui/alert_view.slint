@@ -1,0 +1,483 @@
+import { Theme, Pal } from "theme.slint";
+import { Tx, Para, Press, KeyCap, Btn, IconBtn, ProviderChip } from "widgets.slint";
+
+// The digits of a clock, each in a cell of the same width: the digits of the font are not equally
+// wide, and the clock would move from side to side every second.
+component Digits inherits Rectangle {
+    in property <int> value;
+    in property <int> least: 1;
+    in property <length> size;
+    property <int> count: max(root.least, root.value < 10 ? 1 : root.value < 100 ? 2 : root.value < 1000 ? 3 : 4);
+    property <length> cell: root.size * 0.47;
+    width: root.count * root.cell;
+    for i in root.count : Tx {
+        x: i * root.cell + (root.cell - self.width) / 2;
+        cy: parent.height / 2;
+        text: Math.mod(Math.floor(root.value / Math.pow(10, root.count - 1 - i)), 10);
+        color: #ffffff;
+        font-family: "Barlow Condensed";
+        font-weight: 700;
+        font-size: root.size;
+    }
+}
+
+component Mark inherits Text {
+    color: #ffffff;
+    font-family: "Barlow Condensed";
+    font-weight: 700;
+}
+
+// A part of the clock, as tall as the digits next to it.
+component Word inherits Rectangle {
+    in property <string> text;
+    in property <length> size;
+    width: t.preferred-width;
+    t := Mark { y: parent.height / 2 - self.font-size * 0.65; text: root.text; font-size: root.size; }
+}
+
+// Sixty ticks that go out clockwise from the top. One `Path` for each: the software renderer
+// ignores rotation.
+component Dial inherits Rectangle {
+    in property <int> lit;
+    in property <color> tone;
+    in property <float> k;
+    width: 160px * root.k;
+    height: 160px * root.k;
+    for i in 60 : Path {
+        property <float> sx: Math.sin(i * 6deg);
+        property <float> sy: Math.cos(i * 6deg);
+        x: (80 + 73.4 * self.sx - 10) * 1px * root.k;
+        y: (80 - 73.4 * self.sy - 10) * 1px * root.k;
+        width: 20px * root.k;
+        height: 20px * root.k;
+        viewbox-width: 800;
+        viewbox-height: 800;
+        stroke: i >= 60 - root.lit ? root.tone : #ffffff52;
+        stroke-width: 2.96px * root.k;
+        stroke-line-cap: round;
+        // Whole numbers: in some languages a number with decimals becomes a text with a comma.
+        commands: "M " + Math.round(400 - 264 * self.sx) + " " + Math.round(400 + 264 * self.sy) + " L " + Math.round(400 + 264 * self.sx) + " " + Math.round(400 - 264 * self.sy);
+    }
+}
+
+// The alert, 470 x 392 times `k`. The popup window adds the keys and the timers. With `live` off it
+// is a drawing: no clicks, no focus.
+export component AlertView inherits Rectangle {
+    in property <Pal> pal: Theme.pal;
+    in property <float> k: 1;
+    in property <bool> live: true;
+
+    in property <string> event-title;
+    in property <string> start-clock;
+    in property <string> start-suffix;
+    in property <string> until-text;
+    in property <color> calendar-tone;
+    in property <string> calendar;
+    in property <string> account;
+    in property <string> provider;
+    in property <bool> has-link: true;
+    in property <string> link-label;
+    in property <string> link-kind;
+    in property <int> waiting: 0;
+    in property <bool> privacy: false;
+    in-out property <bool> revealed: false;
+    in property <int> secs;
+    in property <int> total-secs;
+    in property <int> final-seconds: 30;
+    in property <int> snooze-minutes: 2;
+    in property <int> duration-secs: 3600;
+    in property <string> key-hint;
+    in property <string> key-join;
+    in property <string> key-snooze;
+    in property <string> key-close;
+    // The keys stand out in yellow (Settings, Shortcuts).
+    in property <bool> caps-lit: false;
+    property <float> cap-k: root.caps-lit ? 1.22 : root.k;
+    in property <[int]> postpone-mins;
+    in property <[string]> postpone-times;
+    in-out property <bool> postpone-open: false;
+    in-out property <bool> confirm-dismiss: false;
+    // Milliseconds left of the confirmation, drawn as a bar on the button.
+    in-out property <int> confirm-left: 4000;
+
+    callback join();
+    callback close-alert();
+    callback dismiss();
+    callback snooze();
+    callback postpone(int);
+    callback postpone-menu-opened();
+
+    property <bool> masked: root.privacy && !root.revealed;
+    // A calendar named like its account is written once.
+    property <bool> one-name: root.calendar == root.account || root.account == "";
+    property <int> abs-secs: root.secs < 0 ? -root.secs : root.secs;
+    // How long ago the event started, in the largest sensible unit.
+    property <string> elapsed: root.abs-secs < 60 ? @tr("{} s", root.abs-secs) : root.abs-secs < 3600 ? @tr("{} min", Math.floor(root.abs-secs / 60)) : @tr("{} h {} min", Math.floor(root.abs-secs / 3600), Math.floor(Math.mod(root.abs-secs, 3600) / 60));
+    property <bool> started: root.secs <= 0;
+    out property <bool> is-final: root.secs <= root.final-seconds;
+    property <float> snooze-secs: Math.min(root.snooze-minutes * 60, root.secs - root.final-seconds);
+    out property <bool> can-snooze: !root.is-final && root.snooze-secs >= 30;
+    property <string> snooze-label: root.snooze-secs >= 60 ? @tr("Snooze {} min", Math.floor(root.snooze-secs / 60)) : @tr("Snooze {} s", Math.floor(root.snooze-secs));
+    // A postpone must end before the event does.
+    property <bool> can-postpone: root.postpone-mins.length > 0 && root.postpone-mins[root.postpone-mins.length - 1] * 60 < root.secs + root.duration-secs;
+
+    property <color> band: root.is-final ? root.pal.final : root.pal.blue;
+    // What the dial counts from: the wait when the alert appeared, or the length of the final alert.
+    property <int> whole: root.is-final ? root.final-seconds : root.total-secs;
+    property <int> lit: root.started ? 0 : root.whole <= 0 ? 60 : Math.clamp(Math.ceil(60 * root.secs / root.whole), 0, 60);
+
+    width: 470px * root.k;
+    height: 392px * root.k;
+    border-radius: 12px * root.k;
+    background: root.pal.card;
+
+    if root.postpone-open && root.live : TouchArea {
+        clicked => { root.postpone-open = false; }
+    }
+
+    // The band. The bar at its left follows the round corner because it is the whole band, covered.
+    Rectangle {
+        x: 0;
+        y: 0;
+        height: 226px * root.k;
+        border-top-left-radius: 12px * root.k;
+        border-top-right-radius: 12px * root.k;
+        background: root.masked ? root.band : root.calendar-tone;
+        if !root.masked : Rectangle {
+            x: 8px * root.k;
+            width: 4px * root.k;
+            background: #ffffffd9;
+        }
+        if !root.masked : Rectangle {
+            x: 10px * root.k;
+            width: parent.width - self.x;
+            border-top-right-radius: 12px * root.k;
+            background: root.band;
+        }
+
+        // top row
+        if root.is-final : Rectangle {
+            x: 25px * root.k;
+            y: 20px * root.k;
+            width: 20px * root.k;
+            height: 20px * root.k;
+            border-radius: 10px * root.k;
+            background: #ffffff;
+            Tx { x: (parent.width - self.width) / 2; cy: parent.height / 2; text: "!"; color: root.pal.final; font-size: 14px * root.k; font-weight: 700; }
+        }
+        if root.is-final : now := Tx {
+            x: 54px * root.k;
+            cy: 30px * root.k;
+            text: root.started ? @tr("Started") : @tr("Starting now");
+            color: #ffffff;
+            font-size: 16px * root.k;
+            font-weight: 600;
+            Tx {
+                x: parent.width + 10px * root.k;
+                cy: 30px * root.k - parent.y;
+                width: max(0px, 278px * root.k - parent.x - self.x);
+                text: root.masked ? @tr("Details hidden") : root.one-name ? root.calendar : root.calendar + ", " + root.account;
+                color: #ffffffe6;
+                font-size: 13px * root.k;
+                font-weight: 400;
+                overflow: elide;
+            }
+        }
+        if !root.is-final && root.masked : Tx { x: 26px * root.k; cy: 30px * root.k; text: @tr("Details hidden"); color: #ffffff; font-size: 15px * root.k; }
+        if !root.is-final && !root.masked : ProviderChip { x: 25px * root.k; y: 20px * root.k; size: 20px * root.k; kind: root.provider; visible: root.provider != ""; }
+        if !root.is-final && !root.masked : Tx {
+            x: (root.provider != "" ? 54px : 26px) * root.k;
+            cy: 30px * root.k;
+            // The account gives way only down to what it needs: a short one leaves room to the calendar.
+            width: min(self.preferred-width, root.one-name ? 224px * root.k : max(110px * root.k, 214px * root.k - whole-account.preferred-width));
+            text: root.calendar;
+            color: #ffffff;
+            font-size: 15px * root.k;
+            font-weight: 600;
+            overflow: elide;
+            if !root.one-name : Tx {
+                x: parent.width + 10px * root.k;
+                cy: 30px * root.k - parent.y;
+                width: max(0px, 278px * root.k - parent.x - self.x);
+                text: root.account;
+                color: #ffffffdb;
+                font-size: 13px * root.k;
+                font-weight: 400;
+                overflow: elide;
+            }
+        }
+
+        whole-account := Tx { visible: false; text: root.account; font-size: 13px * root.k; font-weight: 400; }
+
+        // time, title and end
+        if root.masked : Tx { x: 26px * root.k; cy: 112px * root.k; text: @tr("Meeting"); color: #ffffff; font-family: "Barlow Condensed"; font-size: 44px * root.k; font-weight: 700; }
+        if !root.masked : Tx {
+            x: 24px * root.k;
+            cy: 90px * root.k;
+            text: root.start-clock;
+            color: #ffffff;
+            font-family: "Barlow Condensed";
+            font-size: 84px * root.k;
+            font-weight: 700;
+            Tx {
+                x: parent.width + 8px * root.k;
+                cy: 111px * root.k - parent.y;
+                text: root.start-suffix;
+                color: #ffffff;
+                font-family: "Barlow Condensed";
+                font-size: 22px * root.k;
+                font-weight: 600;
+            }
+        }
+        if !root.masked : Tx { x: 26px * root.k; cy: 158px * root.k; width: 252px * root.k; text: root.event-title; color: #ffffff; font-size: 26px * root.k; font-weight: 700; overflow: elide; }
+        if !root.masked : Tx { x: 26px * root.k; cy: 190px * root.k; width: 252px * root.k; text: root.until-text; color: #ffffffeb; font-size: 14px * root.k; font-weight: 400; overflow: elide; }
+
+        // the dial, 160 px around (368, 108)
+        Dial {
+            x: 288px * root.k;
+            y: 28px * root.k;
+            k: root.k;
+            lit: root.lit;
+            tone: root.is-final || root.secs <= 120 ? root.pal.yellow : #ffffff;
+            if root.started : ago := Mark {
+                property <length> size: self.text.character-count > 18 ? 24px : 30px;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2 - self.font-size * 0.05;
+                width: 116px * root.k;
+                text: @tr("{} ago", root.elapsed);
+                font-size: self.size * root.k;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+                line-height-factor: 0.95;
+            }
+            if !root.started && root.is-final : HorizontalLayout {
+                y: 73.6px * root.k - self.height / 2;
+                height: 48px * root.k;
+                alignment: center;
+                Digits { value: root.secs; size: 48px * root.k; }
+                // The text around the number, without it: " s".
+                Word { text: @tr("{} s", ""); size: 48px * root.k; }
+            }
+            if !root.started && !root.is-final : clock := HorizontalLayout {
+                property <int> minutes: Math.floor(root.secs / 60);
+                // Four digits and the colon fit at 40 px; an hour or more needs smaller ones.
+                property <length> size: (self.minutes < 100 ? 40px : self.minutes < 1000 ? 38px : 34px) * root.k;
+                y: 73.6px * root.k - self.height / 2;
+                height: 48px * root.k;
+                alignment: center;
+                // The minutes change once a minute: they need no cells.
+                Word { text: clock.minutes + ":"; size: clock.size; }
+                Digits { value: Math.mod(root.secs, 60); least: 2; size: clock.size; }
+            }
+            if !root.started : Tx {
+                x: (parent.width - self.width) / 2;
+                cy: (root.is-final ? 103.4px : 102.4px) * root.k;
+                width: min(self.preferred-width, 118px * root.k);
+                text: @tr("to start");
+                color: #ffffff;
+                font-size: 13.2px * root.k;
+                overflow: elide;
+            }
+        }
+
+        if root.waiting > 0 : Rectangle {
+            x: 446px * root.k - self.width;
+            y: 197px * root.k;
+            width: pill.preferred-width + 22px * root.k;
+            height: 24px * root.k;
+            border-radius: 12px * root.k;
+            background: #ffffff;
+            pill := Tx { x: 11px * root.k; cy: parent.height / 2; text: @tr("+{} waiting", root.waiting); color: root.band; font-size: 13px * root.k; font-weight: 700; }
+        }
+        if root.privacy : IconBtn {
+            x: 433px * root.k;
+            y: 7px * root.k;
+            k: root.k;
+            size: 28px;
+            icon-size: 22px;
+            name: root.revealed ? "eye" : "eyeoff";
+            tone: #ffffff;
+            hover: #ffffff2e;
+            ring: #ffffff;
+            flat: true;
+            live: root.live;
+            tip: root.revealed ? @tr("Hide event details") : @tr("Show event details");
+            tip-below: true;
+            clicked => { root.revealed = !root.revealed; }
+        }
+    }
+
+    if root.has-link : Btn {
+        x: 24px * root.k;
+        y: 238px * root.k;
+        width: 422px * root.k;
+        tall: 48px;
+        size: 17px;
+        k: root.k;
+        pal: root.pal;
+        live: root.live;
+        kind: root.is-final ? "final" : "join";
+        service: root.masked ? "" : root.link-kind;
+        text: root.masked ? @tr("Join meeting") : root.link-label;
+        clicked => { root.join(); }
+        if root.key-join != "" : KeyCap {
+            x: parent.width - self.width - (root.caps-lit ? 4px : 14px * root.k);
+            y: (parent.height - self.height) / 2;
+            k: root.cap-k;
+            text: root.key-join;
+            lit: root.caps-lit;
+            fill: transparent;
+            edge: parent.tone;
+            tone: parent.tone;
+        }
+    }
+
+    // The other buttons share the row: equal widths when the longest label fits, otherwise each its
+    // text and an equal part of what is left. Without Join they take two rows, two and two.
+    property <bool> one-row: root.has-link || (!root.can-snooze && !root.can-postpone);
+    property <length> bh: (root.has-link ? 40px : 48px) * root.k;
+    property <length> y1: (root.has-link ? 298px : 238px) * root.k;
+    property <length> y2: root.one-row ? root.y1 : root.y1 + root.bh + 12px * root.k;
+    property <length> gap: 8px * root.k;
+    property <length> w-snooze: root.can-snooze ? b-snooze.natural : 0px;
+    property <length> w-postpone: root.can-postpone ? b-postpone.natural : 0px;
+    property <int> n1: (root.can-snooze ? 1 : 0) + (root.can-postpone ? 1 : 0) + (root.one-row ? 2 : 0);
+    property <length> sum1: root.w-snooze + root.w-postpone + (root.one-row ? b-close.natural + b-dismiss.natural : 0px);
+    property <length> max1: max(max(root.w-snooze, root.w-postpone), root.one-row ? max(b-close.natural, b-dismiss.natural) : 0px);
+    pure function share(natural: length, n: int, sum: length, longest: length) -> length {
+        longest <= (422px * root.k - (n - 1) * root.gap) / n
+            ? (422px * root.k - (n - 1) * root.gap) / n
+            : natural + (422px * root.k - (n - 1) * root.gap - sum) / n
+    }
+    pure function share2(natural: length) -> length {
+        root.one-row ? root.share(natural, root.n1, root.sum1, root.max1) : root.share(natural, 2, b-close.natural + b-dismiss.natural, max(b-close.natural, b-dismiss.natural))
+    }
+
+    b-snooze := Btn {
+        visible: root.can-snooze;
+        x: 24px * root.k;
+        y: root.y1;
+        width: root.can-snooze ? root.share(self.natural, root.n1, root.sum1, root.max1) : 0px;
+        tall: root.bh / root.k;
+        k: root.k;
+        pal: root.pal;
+        live: root.live && root.can-snooze;
+        text: root.snooze-label;
+        clicked => { root.snooze(); }
+    }
+    b-postpone := Btn {
+        visible: root.can-postpone;
+        x: b-snooze.x + (root.can-snooze ? b-snooze.width + root.gap : 0px);
+        y: root.y1;
+        width: root.can-postpone ? root.share(self.natural, root.n1, root.sum1, root.max1) : 0px;
+        tall: root.bh / root.k;
+        k: root.k;
+        pal: root.pal;
+        live: root.live && root.can-postpone;
+        hot: root.postpone-open;
+        text: @tr("Postpone");
+        clicked => {
+            root.postpone-menu-opened();
+            root.postpone-open = !root.postpone-open;
+        }
+    }
+    b-close := Btn {
+        x: root.one-row ? b-postpone.x + (root.can-postpone ? b-postpone.width + root.gap : 0px) : 24px * root.k;
+        y: root.y2;
+        width: root.share2(self.natural);
+        tall: root.bh / root.k;
+        k: root.k;
+        pal: root.pal;
+        live: root.live;
+        text: @tr("Close");
+        clicked => { root.close-alert(); }
+    }
+    // Two clicks: the first one asks for confirmation (and goes back after a few seconds).
+    b-dismiss := Btn {
+        x: b-close.x + b-close.width + root.gap;
+        y: root.y2;
+        width: root.share2(self.natural);
+        tall: root.bh / root.k;
+        k: root.k;
+        pal: root.pal;
+        live: root.live;
+        kind: root.confirm-dismiss ? "red" : "danger";
+        progress: root.confirm-dismiss ? root.confirm-left / 4000 : -1;
+        text: root.confirm-dismiss ? @tr("Confirm") : @tr("Dismiss");
+        clicked => {
+            if (root.confirm-dismiss) {
+                root.confirm-dismiss = false;
+                root.dismiss();
+            } else {
+                root.confirm-left = 4000;
+                root.confirm-dismiss = true;
+            }
+        }
+    }
+    if root.can-snooze && root.key-snooze != "" : KeyCap { x: b-snooze.x + b-snooze.width + (root.caps-lit ? 4px : -6px * root.k) - self.width; y: b-snooze.y - self.height / 2; k: root.cap-k; text: root.key-snooze; lit: root.caps-lit; fill: root.pal.bg; edge: root.pal.off; tone: root.pal.ink; }
+    if root.key-close != "" : KeyCap { x: b-close.x + b-close.width + (root.caps-lit ? 4px : -6px * root.k) - self.width; y: b-close.y - self.height / 2; k: root.cap-k; text: root.key-close; lit: root.caps-lit; fill: root.pal.bg; edge: root.pal.off; tone: root.pal.ink; }
+
+    if root.key-hint != "" : Para {
+        x: 24px * root.k;
+        y: 345px * root.k;
+        width: 422px * root.k;
+        height: 40px * root.k;
+        text: root.key-hint;
+        color: root.pal.mute;
+        font-size: 12px * root.k;
+        leading: 15px * root.k;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    Rectangle {
+        border-radius: root.border-radius;
+        border-width: 1px;
+        border-color: root.pal.frame;
+    }
+
+    if root.postpone-open && root.can-postpone : Rectangle {
+        // As wide as its title needs (translations differ), and never out of the popup.
+        width: max(210px * root.k, menu-title.preferred-width + 32px * root.k);
+        height: menu.preferred-height;
+        x: min(b-postpone.x, 470px * root.k - 12px * root.k - self.width);
+        y: root.y1 - 8px * root.k - self.height;
+        background: root.pal.card;
+        border-radius: 10px * root.k;
+        border-width: max(1px, 1px * root.k);
+        border-color: root.pal.off;
+        drop-shadow-blur: 14px * root.k;
+        drop-shadow-color: #00000040;
+        drop-shadow-offset-y: 3px * root.k;
+        // A click between the choices does not close the menu.
+        TouchArea { }
+        menu := VerticalLayout {
+            padding-bottom: 8px * root.k;
+            Rectangle {
+                height: 34px * root.k;
+                menu-title := Tx { x: 16px * root.k; cy: 20px * root.k; text: @tr("Remind me again in"); color: root.pal.mute; font-size: 13px * root.k; }
+            }
+            for m[i] in root.postpone-mins : Rectangle {
+                visible: m * 60 < root.secs + root.duration-secs;
+                height: self.visible ? 36px * root.k : 0px;
+                Rectangle {
+                    x: 6px * root.k;
+                    width: parent.width - 12px * root.k;
+                    border-radius: 6px * root.k;
+                    background: choice.pressed ? root.pal.line : choice.has-hover ? root.pal.soft : root.pal.soft.with-alpha(0);
+                    choice := Press {
+                        k: root.k;
+                        radius: 2px;
+                        ring: root.pal.link;
+                        clicked => {
+                            root.postpone-open = false;
+                            root.postpone(m);
+                        }
+                    }
+                }
+                Tx { x: 16px * root.k; cy: parent.height / 2; text: @tr("{} min", m); color: root.pal.ink; font-size: 15px * root.k; font-weight: 600; }
+                Tx { x: parent.width - self.width - 16px * root.k; cy: parent.height / 2; text: root.postpone-times[i]; color: root.pal.mute; font-size: 14px * root.k; }
+            }
+        }
+    }
+}

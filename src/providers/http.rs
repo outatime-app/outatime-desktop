@@ -4,6 +4,11 @@ use serde_json::Value;
 
 use crate::providers::provider::ApiError;
 
+/// The text of a JSON value, empty when it is something else or missing.
+pub fn text(v: &Value) -> String {
+    v.as_str().unwrap_or_default().to_string()
+}
+
 /// GET `url` and parse the JSON body. Status codes map to `ApiError` the way the sync logic
 /// expects: 401 -> `Unauthorized`, 410 -> `Gone`, other failures -> `Http` with the API's
 /// `error.message` when it has one (Google and Microsoft Graph both use that shape).

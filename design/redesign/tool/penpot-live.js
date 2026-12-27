@@ -1,0 +1,13 @@
+// Runs in the Penpot plugin: draws out/outlined.json in the open file, one page per section. Skips boards already there.
+const J = storage.J = { stop: false, next: 0, slow: 0 }, all = await (await fetch('http://127.0.0.1:8765/outlined.json')).json(); J.of = all.length;
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const st = (o) => `${o.f ? ` fill="${o.f}"` : ' fill="none"'}${o.s ? ` stroke="${o.s}" stroke-width="${o.sw}" stroke-linecap="round" stroke-linejoin="round"` : ''}${o.op < 1 ? ` opacity="${o.op}"` : ''}${o.n ? ` id="${esc(o.n.slice(0, 40))}"` : ''}`;
+const el = (o) => { const i = o.s ? o.sw / 2 : 0; if (o.t === 'r') return `<rect x="${o.x + i}" y="${o.y + i}" width="${Math.max(0.5, o.w - 2 * i)}" height="${Math.max(0.5, o.h - 2 * i)}" rx="${Math.max(0, Math.min(o.rad, o.w / 2, o.h / 2) - i)}"${st(o)}/>`; if (o.t === 'c') return `<ellipse cx="${o.x + o.w / 2}" cy="${o.y + o.h / 2}" rx="${o.w / 2 - i}" ry="${o.h / 2 - i}"${st(o)}/>`; return `<path d="${o.d.trim()}"${st(o)}/>`; };
+const seen = {}, P = {}; for (const b of all) { const k = b.page + b.name.replace(/ · .*/, ''), p = P[b.page] ??= { x: 0, y: 0, h: 0 }; if (seen[k]) { b.x = seen[k][0] + b.w + 24; b.y = seen[k][1]; continue; } const pair = / (light|dark)$/.test(b.name) ? 2 : 1; if (p.x > 0 && p.x + b.w * pair > 2900) { p.x = 0; p.y += p.h + 100; p.h = 0; } seen[k] = [b.x = p.x, b.y = p.y]; p.x += (b.w + 24) * pair + 80; p.h = Math.max(p.h, b.h); }
+(async () => { try { for (const d of all) { if (J.stop) break; const t = Date.now(); let pg = penpotUtils.getPageByName(d.page);
+  if (!pg) { const p1 = penpot.currentPage; if (/^Page 1$/.test(p1.name) && !penpot.root.children.length) { p1.name = d.page; pg = p1; } else { pg = penpot.createPage(); pg.name = d.page; } }
+  if (penpot.currentPage.name !== d.page) await penpot.openPage(pg);
+  if (!penpot.root.children.some((c) => c.name === d.name)) { const b = penpot.createBoard(); b.name = d.name; b.x = d.x; b.y = d.y; b.resize(d.w, d.h); b.fills = d.fill ? [{ fillColor: d.fill, fillOpacity: 1 }] : []; if (d.rad) b.borderRadius = d.rad; if (d.stroke) b.strokes = [{ strokeColor: d.stroke, strokeWidth: d.sw, strokeAlignment: 'inner', strokeStyle: 'solid' }];
+    const g = penpot.createShapeFromSvg(`<svg xmlns="http://www.w3.org/2000/svg" width="${d.w}" height="${d.h}" viewBox="0 0 ${d.w} ${d.h}">${d.items.map(el).join('')}</svg>`); g.name = 'drawing'; g.x = d.x; g.y = d.y; b.appendChild(g); }
+  J.next++; J.slow = Math.max(J.slow, Date.now() - t); await new Promise((r) => setTimeout(r, 250)); } J.done = true; } catch (e) { J.err = String(e?.message ?? e); } })();
+return J.of;

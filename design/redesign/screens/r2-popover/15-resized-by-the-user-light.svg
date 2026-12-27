@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="540" height="700" viewBox="0 0 540 700"><clipPath id="clip"><rect width="540" height="700" rx="12"/></clipPath><g clip-path="url(#clip)"><rect width="540" height="700" fill="#FFFFFF"/>
+<g id="day">
+<text x="20" y="43.5" font-family="Barlow" font-size="30" font-weight="700" fill="#0F1B2D" xml:space="preserve">Today</text>
+<path d="M 112.7 32.13 L 117.2 36.63 L 121.7 32.13" fill="none" stroke="#566275" stroke-width="1.4249999999999998" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="20" y="64.9" font-family="Barlow" font-size="14" font-weight="400" fill="#566275" xml:space="preserve">Thu 10 Dec</text>
+<rect x="484.5" y="24.5" width="35" height="35" rx="7.5" fill="none" stroke="#B9C1CF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 500.13 37.5 L 504.63 42 L 500.13 46.5" fill="none" stroke="#0F1B2D" stroke-width="1.4249999999999998" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="444.5" y="24.5" width="35" height="35" rx="7.5" fill="none" stroke="#B9C1CF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 463.88 37.5 L 459.38 42 L 463.88 46.5" fill="none" stroke="#0F1B2D" stroke-width="1.4249999999999998" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g id="next">
+<rect x="0" y="84" width="540" height="190" rx="0" fill="#3D4FC4"/>
+<rect x="0" y="84" width="6" height="190" rx="0" fill="#7A5CD6"/>
+<rect x="6" y="84" width="2" height="190" rx="0" fill="#FFFFFF" opacity="0.85"/>
+<text x="19" y="146.3" font-family="Barlow Condensed" font-size="58" font-weight="700" fill="#FFFFFF" xml:space="preserve">2:45</text>
+<text x="122.89" y="145.3" font-family="Barlow Condensed" font-size="18" font-weight="600" fill="#FFFFFF" xml:space="preserve">– 4:30 PM</text>
+<text x="20" y="179.7" font-family="Barlow" font-size="22" font-weight="700" fill="#FFFFFF" xml:space="preserve">Product sync</text>
+<rect x="20" y="191" width="18" height="18" rx="4" fill="#FFFFFF"/>
+<path d="M 25.46 197.23 C 26.25 196.22 27.44 195.59 28.73 195.51 C 30.01 195.43 31.27 195.91 32.18 196.82" fill="none" stroke="#EA4335" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 25.46 202.77 C 24.9 202.07 24.58 201.21 24.51 200.32 C 24.45 199.42 24.66 198.53 25.11 197.75" fill="none" stroke="#FBBC05" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 32.13 203.24 C 31.25 204.09 30.07 204.54 28.85 204.5 C 27.63 204.46 26.48 203.92 25.66 203.01" fill="none" stroke="#34A853" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 33.5 200 C 33.5 201.17 33.05 202.29 32.24 203.13" fill="none" stroke="#4285F4" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 29.25 200 L 33.5 200" fill="none" stroke="#4285F4" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="46" y="204.55" font-family="Barlow" font-size="13" font-weight="400" fill="#FFFFFF" xml:space="preserve">Work, 1h 45m</text>
+<text x="460.45" y="204.55" font-family="Barlow" font-size="13" font-weight="600" fill="#FFFFFF" xml:space="preserve">Details</text>
+<path d="M 508 198.33 L 512 202.33 L 516 198.33" fill="none" stroke="#FFFFFF" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="454.91" y="131.95" font-family="Barlow" font-size="17" font-weight="600" fill="#FFFFFF" xml:space="preserve">in 1h 12m</text>
+<rect x="20" y="222" width="500" height="38" rx="8" fill="#FFFFFF"/>
+<path d="M 202.79 236.83 L 212.79 236.83 L 212.79 245.17 L 202.79 245.17 Z M 212.79 240.17 L 217.79 237.25 L 217.79 244.75 L 212.79 241.83 Z" fill="#3D4FC4"/>
+<text x="226.29" y="246.25" font-family="Barlow" font-size="15" font-weight="600" fill="#0F1B2D" xml:space="preserve">Join Google Meet</text>
+</g>
+<g id="events">
+<text x="20" y="300.55" font-family="Barlow" font-size="13" font-weight="600" fill="#566275" xml:space="preserve">Later today</text>
+<rect x="0" y="320" width="6" height="48" rx="0" fill="#2F7F7F"/>
+<text x="20" y="345.8" font-family="Barlow Condensed" font-size="28" font-weight="700" fill="#0F1B2D" xml:space="preserve">5:00</text>
+<text x="69.36" y="345.55" font-family="Barlow Condensed" font-size="13" font-weight="600" fill="#566275" xml:space="preserve">PM</text>
+<text x="20" y="364.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">to 5:45</text>
+<text x="104" y="339.6" font-family="Barlow" font-size="16" font-weight="600" fill="#0F1B2D" xml:space="preserve">Weekly planning</text>
+<rect x="104" y="350" width="5.98" height="5.98" rx="0" fill="#F25022"/>
+<rect x="111.02" y="350" width="5.98" height="5.98" rx="0" fill="#7FBA00"/>
+<rect x="104" y="357.02" width="5.98" height="5.98" rx="0" fill="#00A4EF"/>
+<rect x="111.02" y="357.02" width="5.98" height="5.98" rx="0" fill="#FFB900"/>
+<text x="124" y="361.55" font-family="Barlow" font-size="13" font-weight="400" fill="#566275" xml:space="preserve">Team calendar, 45m</text>
+<path d="M 506.5 342.13 L 511 346.63 L 515.5 342.13" fill="none" stroke="#566275" stroke-width="1.4249999999999998" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="442.43" y="333" width="51.57" height="22" rx="6" fill="#E9ECF5"/>
+<text x="450.43" y="348.2" font-family="Barlow" font-size="12" font-weight="600" fill="#0F1B2D" xml:space="preserve">Teams</text>
+<rect x="20" y="376" width="500" height="1" rx="0" fill="#D9DEE6"/>
+<rect x="0" y="385" width="6" height="48" rx="0" fill="#B07A1C"/>
+<text x="20" y="410.8" font-family="Barlow Condensed" font-size="28" font-weight="700" fill="#0F1B2D" xml:space="preserve">6:15</text>
+<text x="64.26" y="410.55" font-family="Barlow Condensed" font-size="13" font-weight="600" fill="#566275" xml:space="preserve">PM</text>
+<text x="20" y="429.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">to 7:00</text>
+<text x="104" y="404.6" font-family="Barlow" font-size="16" font-weight="600" fill="#0F1B2D" xml:space="preserve">Dentist</text>
+<path d="M 106.66 418.5 C 107.52 417.4 108.81 416.72 110.2 416.64 C 111.59 416.55 112.96 417.06 113.95 418.06" fill="none" stroke="#EA4335" stroke-width="2.4916666666666663" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 106.66 424.5 C 106.06 423.74 105.71 422.81 105.64 421.84 C 105.57 420.87 105.79 419.9 106.28 419.06" fill="none" stroke="#FBBC05" stroke-width="2.4916666666666663" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 113.89 425 C 112.94 425.93 111.65 426.42 110.33 426.37 C 109.01 426.33 107.76 425.75 106.88 424.76" fill="none" stroke="#34A853" stroke-width="2.4916666666666663" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 115.38 421.5 C 115.38 422.76 114.88 423.98 114 424.89" fill="none" stroke="#4285F4" stroke-width="2.4916666666666663" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 110.77 421.5 L 115.38 421.5" fill="none" stroke="#4285F4" stroke-width="2.275" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="124" y="426.55" font-family="Barlow" font-size="13" font-weight="400" fill="#566275" xml:space="preserve">Personal, 45m</text>
+<path d="M 506.5 407.13 L 511 411.63 L 515.5 407.13" fill="none" stroke="#566275" stroke-width="1.4249999999999998" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="20" y="441" width="500" height="1" rx="0" fill="#D9DEE6"/>
+<rect x="0" y="450" width="6" height="48" rx="0" fill="#B5527A"/>
+<text x="20" y="479.25" font-family="Barlow" font-size="15" font-weight="600" fill="#0F1B2D" xml:space="preserve">All day</text>
+<text x="104" y="469.6" font-family="Barlow" font-size="16" font-weight="600" fill="#0F1B2D" xml:space="preserve">Office party</text>
+<path d="M 106.71 483.25 L 114.29 483.25 L 114.29 490.83 L 106.71 490.83 Z M 106.71 485.69 L 114.29 485.69 M 108.88 481.9 L 108.88 483.79 M 112.13 481.9 L 112.13 483.79" fill="none" stroke="#B07A1C" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="124" y="491.55" font-family="Barlow" font-size="13" font-weight="400" fill="#566275" xml:space="preserve">Office</text>
+<path d="M 506.5 472.13 L 511 476.63 L 515.5 472.13" fill="none" stroke="#566275" stroke-width="1.4249999999999998" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<rect x="534" y="300" width="4" height="120" rx="2" fill="#B9C1CF"/>
+<g id="footer">
+<rect x="1" y="642" width="538" height="57" rx="0" fill="#FFFFFF"/>
+<rect x="0" y="642" width="540" height="1" rx="0" fill="#D9DEE6"/>
+<text x="20" y="666.55" font-family="Barlow" font-size="13" font-weight="400" fill="#566275" xml:space="preserve">Quiet hours  19:00 – 08:00</text>
+<path d="M 22.21 677.81 C 22.99 676.46 24.44 675.63 26 675.63 C 27.56 675.63 29.01 676.46 29.79 677.81 M 29.97 675.33 L 29.85 677.9 L 27.4 677.55 M 29.79 682.19 C 29.01 683.54 27.56 684.38 26 684.38 C 24.44 684.38 22.99 683.54 22.21 682.19 M 22.03 684.67 L 22.15 682.1 L 24.6 682.45" fill="none" stroke="#566275" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="38" y="684.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">Updated 2m ago</text>
+<rect x="486" y="654" width="34" height="34" rx="8" fill="none"/>
+<path d="M 503 668.75 C 503.8 668.75 504.55 669.18 504.95 669.88 C 505.35 670.57 505.35 671.43 504.95 672.13 C 504.55 672.82 503.8 673.25 503 673.25 C 502.2 673.25 501.46 672.82 501.05 672.13 C 500.65 671.43 500.65 670.57 501.05 669.88 C 501.46 669.18 502.2 668.75 503 668.75 Z M 507.5 671 L 509.75 671 M 506.18 674.18 L 507.77 675.77 M 503 675.5 L 503 677.75 M 499.82 674.18 L 498.23 675.77 M 498.5 671 L 496.25 671 M 499.82 667.82 L 498.23 666.23 M 503 666.5 L 503 664.25 M 506.18 667.82 L 507.77 666.23 M 503 666.5 C 504.61 666.5 506.09 667.36 506.9 668.75 C 507.7 670.15 507.7 671.86 506.9 673.25 C 506.09 674.65 504.61 675.5 503 675.5 C 501.4 675.5 499.91 674.65 499.1 673.25 C 498.3 671.86 498.3 670.15 499.1 668.75 C 499.91 667.36 501.4 666.5 503 666.5 Z" fill="none" stroke="#0F1B2D" stroke-width="1.4249999999999998" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="448" y="654" width="34" height="34" rx="8" fill="#E9ECF5"/>
+<path d="M 463.5 665 L 463.5 669.5 L 459 669.5 M 466.5 677 L 466.5 672.5 L 471 672.5" fill="none" stroke="#0F1B2D" stroke-width="1.4249999999999998" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="429.18" y="622" width="71.64" height="26" rx="6" fill="#0F1B2D"/>
+<text x="438.18" y="639.2" font-family="Barlow" font-size="12" font-weight="500" fill="#FFFFFF" xml:space="preserve">Reset size</text>
+</g>
+<rect x="0.5" y="0.5" width="539" height="699" rx="11.5" fill="none" stroke="#C9D0DC" stroke-width="1"/></g></svg>

@@ -21,7 +21,7 @@ use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
 
 use crate::config::Config;
 use crate::shortcut::hotkeys::{Binding, Hotkeys};
-use crate::ui::live::{fmt_span, fmt_time};
+use crate::ui::live::{fmt_time, split_time, until_text};
 use crate::model::{AlertState, EventRec, MeetingLink, StoredEvent};
 use crate::platform::{self, MonitorInfo};
 use quiet::Quiet;
@@ -56,6 +56,12 @@ pub(crate) fn params(c: &Config) -> Params {
         skip_all_day: c.skip_all_day,
         skip_declined: c.skip_declined,
     }
+}
+
+/// Take a popup off the screen and stop its countdown (`fill` starts it again).
+fn hide(p: &AlertPopup) {
+    p.window().hide().ok();
+    p.set_running(false);
 }
 
 /// The parameters for one event: its calendar may have its own lead times.
@@ -215,14 +221,14 @@ pub struct Alerts {
     screens_timer: Timer,
     privacy: Cell<bool>,
     retry: Timer,
-    /// When the alert sound last played, and how many repeats are left while nobody reacts.
+    /// When the sound that played last ends (or ended), and how many repeats are left while nobody reacts.
     sound_ends: Cell<Option<std::time::Instant>>,
     repeats_left: Cell<u8>,
     /// When the alert on screen first played its sound, and whether it is the final alert.
     alert_started: Cell<Option<std::time::Instant>>,
     final_alert: Cell<bool>,
-    /// Global shortcuts (the alert's three and the popover's): the thread that listens for them,
-    /// what is registered now, the poll, and what the popover's one does.
+    /// Global shortcuts: the thread that listens for them, what those of the popover and of Settings
+    /// do, what is registered now, and the poll.
     hotkeys: Hotkeys,
     toggle_popover: RefCell<Option<Rc<dyn Fn()>>>,
     open_settings: RefCell<Option<Rc<dyn Fn()>>>,
@@ -264,16 +270,11 @@ impl Alerts {
             me: me.clone(),
         });
         a.wire(&a.popup);
+        a.popup.set_running(false);
         let weak = Rc::downgrade(&a);
         a.keys_timer.start(TimerMode::Repeated, Duration::from_millis(100), move || {
             if let Some(a) = weak.upgrade() {
                 a.poll_keys();
-            }
-        });
-        let weak = Rc::downgrade(&a);
-        a.screens_timer.start(TimerMode::Repeated, SCREENS_POLL, move || {
-            if let Some(a) = weak.upgrade() {
-                a.follow_screens();
             }
         });
         let weak = Rc::downgrade(&a);
@@ -370,14 +371,13 @@ impl Alerts {
         };
         let mut news = News::default();
         for (e, saved) in events {
-            let state = saved.unwrap_or_else(|| AlertState::fresh(e.event.start));
+            let mut state = saved.unwrap_or_else(|| AlertState::fresh(e.event.start));
             let Some(fire) = scheduler::evaluate(&e.event, &state, now, &params_for(&p, &e)) else { continue };
             if hold_setting && fire.trigger != scheduler::Trigger::Final && platform::fullscreen_busy() {
                 // Not marked as shown: it appears once the full-screen app is gone, if still relevant.
                 continue;
             }
             tracing::info!("alert due: {:?}", fire.trigger);
-            let mut state = state;
             scheduler::apply_fire(&mut state, &e.event, &fire);
             let _ = self.store.lock_recover().save_alert_state(e.calendar_id, &e.event.remote_id, &state);
             if fire.trigger != scheduler::Trigger::Final {
@@ -462,18 +462,10 @@ impl Alerts {
     }
 
     /// A sample alert for the Settings page, shown with the current position and size. It is not
-    /// stored: no state is saved and its link is not opened.
-    pub fn show_test(&self) {
-        self.show_sample(false);
-    }
-
-    /// The same, as the final alert: it opens with the seconds left set in Settings, and says
-    /// them when the announcement is on. Nothing to show while the final alert is off.
-    pub fn show_test_final(&self) {
-        self.show_sample(true);
-    }
-
-    fn show_sample(&self, final_alert: bool) {
+    /// stored: no state is saved and its link is not opened. The final alert opens with the seconds
+    /// left set in Settings, and says them when the announcement is on; while it is off there is
+    /// nothing to show.
+    pub fn show_test(&self, final_alert: bool) {
         let now = jiff::Timestamp::now().as_second();
         let left = if final_alert { i64::from(self.config.borrow().final_alert_secs) } else { 120 };
         if left == 0 {
@@ -588,7 +580,11 @@ impl Alerts {
     fn fill(&self, p: &AlertPopup, e: &StoredEvent, now: i64) {
         let c = self.config.borrow();
         p.set_event_title(e.event.title.clone().into());
-        p.set_time_range(format!("{} – {}  ·  {}", fmt_time(e.event.start), fmt_time(e.event.end), fmt_span(e.event.end - e.event.start)).into());
+        let start = fmt_time(e.event.start);
+        let (clock, suffix) = split_time(&start);
+        p.set_start_clock(clock.into());
+        p.set_start_suffix(suffix.into());
+        p.set_until_text(until_text(e.event.start, e.event.end).into());
         p.set_calendar_tone(crate::ui::live::color_from_hex(&e.calendar_color));
         p.set_calendar(e.calendar_name.clone().into());
         p.set_account(e.account_email.clone().into());
@@ -599,6 +595,7 @@ impl Alerts {
         p.set_final_seconds(c.final_alert_secs as i32);
         p.set_snooze_minutes(c.snooze_minutes as i32);
         p.set_secs((e.event.start - now) as i32);
+        p.set_total_secs((e.event.start - now) as i32);
         p.set_duration_secs((e.event.end - e.event.start) as i32);
         p.set_postpone_open(false);
         p.set_confirm_dismiss(false);
@@ -606,10 +603,7 @@ impl Alerts {
         p.set_revealed(false);
         p.set_postpone_mins(ModelRc::new(VecModel::from(postpone_choices(&c))));
         p.set_running(true);
-        let (keys, hint) = match shortcut::captions([&c.alert_join_key, &c.alert_snooze_key, &c.alert_close_key]) {
-            shortcut::Captions::Shared { keys, modifiers } => (keys, crate::t!("Hold {} and press the key shown on a button", modifiers)),
-            shortcut::Captions::Listed([join, snooze, close]) => (Default::default(), format!("{}: {}   ·   {}: {}   ·   {}: {}", crate::t!("Join"), join, crate::t!("Snooze"), snooze, crate::t!("Close"), close)),
-        };
+        let (hint, keys) = shortcut::alert_captions(&c);
         p.set_key_hint(hint.into());
         p.set_key_join(keys[0].clone().into());
         p.set_key_snooze(keys[1].clone().into());
@@ -660,7 +654,7 @@ impl Alerts {
         let reduced = self.popup.global::<Motion>().get_reduced();
         for (k, p) in self.extras.borrow().iter().enumerate() {
             if k >= extra_count {
-                p.window().hide().ok();
+                hide(p);
                 continue;
             }
             let was = p.window().is_visible() && !retrying;
@@ -682,6 +676,14 @@ impl Alerts {
         }
         *self.current.borrow_mut() = Some(e);
         self.show_waiting();
+        if !self.screens_timer.running() {
+            let weak = self.me.clone();
+            self.screens_timer.start(TimerMode::Repeated, SCREENS_POLL, move || {
+                if let Some(a) = weak.upgrade() {
+                    a.follow_screens();
+                }
+            });
+        }
     }
 
     /// A screen was plugged in or out while an alert is up: show it on the screens there are now.
@@ -731,47 +733,28 @@ impl Alerts {
         } else {
             Vec::new()
         };
-        wanted.extend(shortcut::popover_binding(&c.popover_key));
-        wanted.extend(shortcut::settings_binding(&c.settings_key));
-        wanted.extend(shortcut::join_next_binding(&c.join_next_key));
+        wanted.extend([Action::Popover, Action::Settings, Action::JoinNext].into_iter().filter_map(|a| shortcut::always_on_binding(a, a.saved(&c))));
         drop(c);
         if *self.armed_keys.borrow() != wanted {
             self.hotkeys.set(wanted.clone());
             *self.armed_keys.borrow_mut() = wanted;
         }
         for action in self.hotkeys.pressed() {
-            if action == Action::Popover {
-                let toggle = self.toggle_popover.borrow().clone();
-                if let Some(toggle) = toggle {
-                    toggle();
+            // Taken out first: what they open may come back here.
+            let run = |f: &RefCell<Option<Rc<dyn Fn()>>>| {
+                let f = f.borrow().clone();
+                if let Some(f) = f {
+                    f();
                 }
-                continue;
-            }
-            if action == Action::Settings {
-                let open = self.open_settings.borrow().clone();
-                if let Some(open) = open {
-                    open();
-                }
-                continue;
-            }
-            if action == Action::JoinNext {
-                self.join_next();
-                continue;
-            }
-            let Some(e) = self.current() else { continue };
-            match action {
-                Action::Join if !e.event.links.is_empty() => self.join(),
-                Action::Snooze => {
-                    let now = jiff::Timestamp::now().as_second();
-                    let c = self.config.borrow();
-                    let can = scheduler::snooze_secs(e.event.start, now, c.snooze_minutes, c.final_alert_secs).is_some();
-                    drop(c);
-                    if can {
-                        self.snooze();
-                    }
-                }
-                Action::Close => self.advance(),
-                Action::Join | Action::Popover | Action::Settings | Action::JoinNext => {}
+            };
+            match (action, self.current()) {
+                (Action::Popover, _) => run(&self.toggle_popover),
+                (Action::Settings, _) => run(&self.open_settings),
+                (Action::JoinNext, _) => self.join_next(),
+                (Action::Join, Some(e)) if !e.event.links.is_empty() => self.join(),
+                (Action::Snooze, Some(e)) if self.snooze_secs(&e).is_some() => self.snooze(),
+                (Action::Close, Some(_)) => self.advance(),
+                _ => {}
             }
         }
     }
@@ -781,9 +764,8 @@ impl Alerts {
         *self.current.borrow_mut() = None;
         self.final_alert.set(false);
         self.silence();
-        self.each(|p| {
-            p.window().hide().ok();
-        });
+        self.screens_timer.stop();
+        self.each(hide);
         let now = jiff::Timestamp::now().as_second();
         self.show_next(now);
     }
@@ -821,13 +803,8 @@ impl Alerts {
 
     /// Join from the shortcut, with or without an alert on screen (see `join_next::pick`).
     fn join_next(&self) {
-        let now = jiff::Timestamp::now();
-        let day_end = now
-            .to_zoned_datetime(jiff::tz::TimeZone::system())
-            .tomorrow()
-            .and_then(|t| t.start_of_day())
-            .map_or(now.as_second() + 86_400, |t| t.timestamp().as_second());
-        let now = now.as_second();
+        let now = jiff::Timestamp::now().as_second();
+        let day_end = crate::ui::live::day_bounds(0).1;
         // One past `now` at least, so a meeting just after midnight is found too.
         let events = self.store.lock_recover().events_between(now, day_end.max(now + 3600)).unwrap_or_else(|e| {
             tracing::error!("cannot read events: {e}");
@@ -886,12 +863,16 @@ impl Alerts {
         }
     }
 
+    /// How long a snooze would last now; None when there is no time left for one.
+    fn snooze_secs(&self, e: &StoredEvent) -> Option<i64> {
+        let c = self.config.borrow();
+        scheduler::snooze_secs(e.event.start, jiff::Timestamp::now().as_second(), c.snooze_minutes, c.final_alert_secs)
+    }
+
     fn snooze(&self) {
         if let Some(e) = self.current() {
-            let now = jiff::Timestamp::now().as_second();
-            let c = self.config.borrow();
-            if let Some(secs) = scheduler::snooze_secs(e.event.start, now, c.snooze_minutes, c.final_alert_secs) {
-                self.with_state(&e, |s| s.snoozed_until = Some(now + secs));
+            if let Some(secs) = self.snooze_secs(&e) {
+                self.with_state(&e, |s| s.snoozed_until = Some(jiff::Timestamp::now().as_second() + secs));
             }
         }
         self.advance();

@@ -9,6 +9,8 @@ pub mod hotkeys;
 
 use std::sync::OnceLock;
 
+use crate::config::Config;
+
 /// What a shortcut does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
@@ -24,7 +26,10 @@ pub enum Action {
 }
 
 impl Action {
-    pub const ALL: [Action; 3] = [Action::Join, Action::Snooze, Action::Close];
+    /// Those of an alert, registered only while one is on screen.
+    pub const ALERT: [Action; 3] = [Action::Join, Action::Snooze, Action::Close];
+    /// All of them, in the order of the fields in Settings.
+    pub const ALL: [Action; 6] = [Action::Join, Action::Snooze, Action::Close, Action::Popover, Action::Settings, Action::JoinNext];
 
     /// Stable number used as the hotkey id.
     pub fn id(self) -> i32 {
@@ -39,7 +44,41 @@ impl Action {
     }
 
     pub fn from_id(id: i32) -> Option<Action> {
-        Action::ALL.into_iter().chain([Action::Popover, Action::Settings, Action::JoinNext]).find(|a| a.id() == id)
+        Action::ALL.into_iter().find(|a| a.id() == id)
+    }
+
+    /// Its combination as the settings keep it; empty when it is off.
+    pub fn saved(self, c: &Config) -> &str {
+        match self {
+            Action::Join => &c.alert_join_key,
+            Action::Snooze => &c.alert_snooze_key,
+            Action::Close => &c.alert_close_key,
+            Action::Popover => &c.popover_key,
+            Action::Settings => &c.settings_key,
+            Action::JoinNext => &c.join_next_key,
+        }
+    }
+
+    pub fn save(self, c: &mut Config, text: String) {
+        *match self {
+            Action::Join => &mut c.alert_join_key,
+            Action::Snooze => &mut c.alert_snooze_key,
+            Action::Close => &mut c.alert_close_key,
+            Action::Popover => &mut c.popover_key,
+            Action::Settings => &mut c.settings_key,
+            Action::JoinNext => &mut c.join_next_key,
+        } = text;
+    }
+
+    pub fn name(self) -> String {
+        match self {
+            Action::Join => crate::t!("Join the meeting"),
+            Action::Snooze => crate::t!("Snooze"),
+            Action::Close => crate::t!("Close"),
+            Action::Popover => crate::t!("Open Outatime"),
+            Action::Settings => crate::t!("Open settings"),
+            Action::JoinNext => crate::t!("Join the next meeting"),
+        }
     }
 }
 
@@ -155,7 +194,7 @@ impl Combo {
 /// that repeats an earlier one, is left out.
 pub fn bindings(saved: [&str; 3]) -> Vec<(Action, u32, u32)> {
     let mut out: Vec<(Action, u32, u32)> = Vec::new();
-    for (action, text) in Action::ALL.into_iter().zip(saved) {
+    for (action, text) in Action::ALERT.into_iter().zip(saved) {
         let Some(c) = Combo::parse(text).filter(|c| c.check().is_ok()) else { continue };
         let Some(vk) = c.vk() else { continue };
         if !out.iter().any(|&(_, f, k)| f == c.flags() && k == vk) {
@@ -165,22 +204,8 @@ pub fn bindings(saved: [&str; 3]) -> Vec<(Action, u32, u32)> {
     out
 }
 
-/// The hotkey that opens the popover, if its saved combination can be used.
-pub fn popover_binding(saved: &str) -> Option<(Action, u32, u32)> {
-    always_on_binding(Action::Popover, saved)
-}
-
-/// The hotkey that opens Settings, if its saved combination can be used.
-pub fn settings_binding(saved: &str) -> Option<(Action, u32, u32)> {
-    always_on_binding(Action::Settings, saved)
-}
-
-/// The hotkey that joins the meeting from anywhere, if its saved combination can be used.
-pub fn join_next_binding(saved: &str) -> Option<(Action, u32, u32)> {
-    always_on_binding(Action::JoinNext, saved)
-}
-
-fn always_on_binding(action: Action, saved: &str) -> Option<(Action, u32, u32)> {
+/// The hotkey of an action that works at any time, if its saved combination can be used.
+pub fn always_on_binding(action: Action, saved: &str) -> Option<(Action, u32, u32)> {
     let c = Combo::parse(saved).filter(|c| c.check().is_ok())?;
     Some((action, c.flags(), c.vk()?))
 }
@@ -188,22 +213,36 @@ fn always_on_binding(action: Action, saved: &str) -> Option<(Action, u32, u32)> 
 /// What the alert shows about the shortcuts.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Captions {
-    /// The three combinations share their modifiers: the buttons show only the key, and a line at
+    /// The combinations in use share their modifiers: the buttons show only the key, and a line at
     /// the bottom names the modifiers.
     Shared { keys: [String; 3], modifiers: String },
     /// They differ (too long for the buttons): the buttons show nothing and a line at the bottom
     /// lists the whole combinations, in the order Join, Snooze, Close.
+    /// One that is off is empty, here and above.
     Listed([String; 3]),
 }
 
 pub fn captions(saved: [&str; 3]) -> Captions {
     let combos: Vec<Option<Combo>> = saved.iter().map(|s| Combo::parse(s)).collect();
-    let same = combos.iter().all(|c| c.is_some()) && combos.windows(2).all(|w| w[0].as_ref().map(Combo::modifiers_shown) == w[1].as_ref().map(Combo::modifiers_shown));
+    let modifiers: Vec<String> = combos.iter().flatten().map(Combo::modifiers_shown).collect();
+    let same = !modifiers.is_empty() && modifiers.iter().all(|m| *m == modifiers[0]);
     let text = |i: usize, f: fn(&Combo) -> String| combos[i].as_ref().map(f).unwrap_or_default();
     if same {
-        Captions::Shared { keys: [text(0, |c| c.key.clone()), text(1, |c| c.key.clone()), text(2, |c| c.key.clone())], modifiers: text(0, Combo::modifiers_shown) }
+        Captions::Shared { keys: [text(0, |c| c.key.clone()), text(1, |c| c.key.clone()), text(2, |c| c.key.clone())], modifiers: modifiers[0].clone() }
     } else {
         Captions::Listed([text(0, Combo::shown), text(1, Combo::shown), text(2, Combo::shown)])
+    }
+}
+
+/// The line at the bottom of an alert and the keys on its buttons (Join, Snooze, Close).
+pub fn alert_captions(c: &crate::config::Config) -> (String, [String; 3]) {
+    match captions([&c.alert_join_key, &c.alert_snooze_key, &c.alert_close_key]) {
+        Captions::Shared { keys, modifiers } => (crate::t!("Hold {} and press the key shown on a button", modifiers), keys),
+        Captions::Listed(combos) => {
+            let names = [crate::t!("Join"), crate::t!("Snooze"), crate::t!("Close")];
+            let used: Vec<String> = names.iter().zip(&combos).filter(|(_, c)| !c.is_empty()).map(|(name, c)| format!("{name}: {c}")).collect();
+            (used.join("   ·   "), Default::default())
+        }
     }
 }
 
@@ -330,7 +369,7 @@ mod tests {
     #[test]
     fn bindings_skip_unusable_and_repeated_combinations() {
         let b = bindings(["Ctrl+Alt+Enter", "Ctrl+Alt+S", "Ctrl+Alt+Esc"]);
-        assert_eq!(b.iter().map(|x| x.0).collect::<Vec<_>>(), Action::ALL);
+        assert_eq!(b.iter().map(|x| x.0).collect::<Vec<_>>(), Action::ALERT);
         assert_eq!(b[1], (Action::Snooze, 0x3, 0x53));
         let b = bindings(["Ctrl+Alt+J", "ctrl+alt+j", "S"]);
         assert_eq!(b.len(), 1);
@@ -345,17 +384,19 @@ mod tests {
         assert!(!popover.shift && settings.shift);
         assert_eq!((settings.ctrl, settings.alt, settings.win, &settings.key), (popover.ctrl, popover.alt, popover.win, &popover.key));
         assert!(settings.check().is_ok());
-        assert_eq!(settings_binding(&d.settings_key), Some((Action::Settings, 0x7, 0x4F)));
-        assert_ne!(popover_binding(&d.popover_key).map(|b| (b.1, b.2)), settings_binding(&d.settings_key).map(|b| (b.1, b.2)), "two different hotkeys");
+        let settings = always_on_binding(Action::Settings, &d.settings_key);
+        assert_eq!(settings, Some((Action::Settings, 0x7, 0x4F)));
+        assert_ne!(always_on_binding(Action::Popover, &d.popover_key).map(|b| (b.1, b.2)), settings.map(|b| (b.1, b.2)), "two different hotkeys");
         assert_eq!(Action::from_id(Action::Settings.id()), Some(Action::Settings));
     }
 
     #[test]
     fn the_popover_binding_needs_a_usable_combination() {
-        assert_eq!(popover_binding("Ctrl+Alt+S"), Some((Action::Popover, 0x3, 0x53)));
-        assert_eq!(popover_binding("S"), None, "a bare key is refused");
-        assert_eq!(popover_binding(""), None);
-        assert_eq!(popover_binding("nonsense"), None);
+        let binding = |saved: &str| always_on_binding(Action::Popover, saved);
+        assert_eq!(binding("Ctrl+Alt+S"), Some((Action::Popover, 0x3, 0x53)));
+        assert_eq!(binding("S"), None, "a bare key is refused");
+        assert_eq!(binding(""), None);
+        assert_eq!(binding("nonsense"), None);
     }
 
     #[test]
@@ -363,6 +404,16 @@ mod tests {
         assert_eq!(captions(["Ctrl+Alt+Enter", "Ctrl+Alt+S", "Ctrl+Alt+Esc"]), Captions::Shared { keys: ["Enter".into(), "S".into(), "Esc".into()], modifiers: "Ctrl + Alt".into() });
         assert_eq!(captions(["Alt+E", "Alt+S", "Alt+C"]), Captions::Shared { keys: ["E".into(), "S".into(), "C".into()], modifiers: "Alt".into() });
         assert_eq!(captions(["Alt+E", "Alt+S", "Ctrl+Alt+C"]), Captions::Listed(["Alt + E".into(), "Alt + S".into(), "Ctrl + Alt + C".into()]));
+    }
+
+    #[test]
+    fn a_shortcut_turned_off_leaves_the_others_as_they_are() {
+        assert_eq!(captions(["Alt+E", "", "Alt+C"]), Captions::Shared { keys: ["E".into(), "".into(), "C".into()], modifiers: "Alt".into() });
+        assert_eq!(bindings(["Alt+E", "", "Alt+C"]).iter().map(|b| b.0).collect::<Vec<_>>(), [Action::Join, Action::Close]);
+        let config = |join: &str, snooze: &str, close: &str| crate::config::Config { alert_join_key: join.into(), alert_snooze_key: snooze.into(), alert_close_key: close.into(), ..Default::default() };
+        let (hint, keys) = alert_captions(&config("Alt+E", "", "Ctrl+C"));
+        assert_eq!((hint.as_str(), keys), ("Join: Alt + E   ·   Close: Ctrl + C", Default::default()));
+        assert_eq!(alert_captions(&config("", "", "")), Default::default(), "all off: nothing is written");
     }
 
     #[test]

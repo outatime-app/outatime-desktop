@@ -1,34 +1,105 @@
 <!doctype html>
-<html lang="{LANG}">
+<html lang="{LANG}" class="{KIND}">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>OUTATIME</title>
 <style>
-  :root { --bg:#fbfaf7; --surface:#f4f2ec; --border:#e4e1d8; --text:#1d1c19; --muted:#7a766b; --accent:#d95f06; --ok:#3f7d4e; }
+  @font-face { font-family:Clock; font-weight:700; src:url(data:font/ttf;base64,{FONT_CLOCK}); }
+  @font-face { font-family:Page; font-weight:400; src:url(data:font/ttf;base64,{FONT_TEXT}); }
+  @font-face { font-family:Page; font-weight:600 700; src:url(data:font/ttf;base64,{FONT_BOLD}); }
+  :root { --bg:#e4e8f0; --card:#fff; --ink:#0f1b2d; --mute:#566275; --line:#b9c0cc; --join:#0f1b2d; --on-join:#fff; --band:#3d4fc4; }
   @media (prefers-color-scheme: dark) {
-    :root { --bg:#1a1917; --surface:#22211e; --border:#34322d; --text:#efece4; --muted:#8d8879; --accent:#ff8a3c; --ok:#6fb383; }
+    :root { --bg:#0c1220; --card:#1b2437; --ink:#eef1f7; --mute:#9aa5b8; --line:#46526b; --join:#eef1f7; --on-join:#0f1b2d; }
   }
-  * { box-sizing: border-box; }
-  body { margin:0; min-height:100vh; display:grid; place-items:center; padding:24px; background:var(--bg); color:var(--text);
-         font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; }
-  .card { width:100%; max-width:400px; background:var(--surface); border:1px solid var(--border); border-radius:16px;
-          padding:40px 32px 32px; text-align:center; position:relative; overflow:hidden; }
-  .card::before { content:""; position:absolute; inset:0 0 auto 0; height:4px; background:var(--tone); }
-  .ok { --tone:var(--ok); } .fail { --tone:var(--accent); }
-  .logo { width:72px; height:72px; border-radius:16px; display:block; margin:0 auto 12px; }
-  .brand { font-size:13px; font-weight:700; letter-spacing:.22em; color:var(--muted); margin:0 0 28px; }
-  .mark { width:44px; height:44px; border-radius:50%; margin:0 auto 16px; display:grid; place-items:center;
-          color:#fff; background:var(--tone); font-size:24px; font-weight:700; line-height:1; }
-  h1 { font-size:22px; font-weight:650; margin:0 0 8px; letter-spacing:-.01em; }
-  p { margin:0; color:var(--muted); font-size:15px; line-height:1.5; }
+  /* The last seconds look like the final alert, and so does a failure. */
+  .fail, .final { --band:#c24e00; }
+  .final { --join:#c24e00; --on-join:#fff; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; padding:24px; background:var(--bg); color:var(--ink);
+         font-family:Page,"Segoe UI",system-ui,sans-serif; }
+  main { width:100%; max-width:564px; background:var(--card); border-radius:14px; overflow:hidden; box-shadow:0 18px 50px #0f1b2d40; }
+  .band { display:flex; justify-content:space-between; align-items:center; gap:16px; min-height:271px; padding:22px 28px 22px 31px; color:#fff;
+          background:linear-gradient(90deg,#ffc233 9px,#fff 9px 13px,transparent 13px) var(--band); }
+  .top { display:flex; align-items:center; gap:10px; font-weight:600; font-size:18px; }
+  .top img { width:26px; height:26px; border-radius:6px; }
+  .clock { margin:14px 0 8px -2px; font:700 101px/1 Clock,"Arial Narrow",sans-serif; white-space:nowrap; }
+  .clock small { margin-left:9px; font-size:27px; }
+  h1 { margin:0 0 6px; font-size:27px; line-height:1.15; text-wrap:balance; }
+  .band p { margin:0; font-size:17px; line-height:1.3; }
+  .dial { flex:none; position:relative; width:192px; height:192px; display:grid; place-content:center; justify-items:center; text-align:center; }
+  .ticks { position:absolute; inset:0; stroke:#fff; stroke-opacity:.32; stroke-width:3.5; stroke-linecap:round; }
+  .ticks .on { stroke:#ffc233; stroke-opacity:1; }
+  .left { font:700 58px/1 Clock,"Arial Narrow",sans-serif; }
+  .unit { max-width:140px; font-size:16px; }
+  .mark { width:72px; height:72px; fill:none; stroke:#fff; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
+  .keys { display:flex; gap:10px; padding:18px 28px 0; }
+  .key { flex:1; min-height:50px; display:grid; place-items:center; padding:6px 12px; border-radius:9px; border:1px solid var(--line); background:none;
+         color:var(--ink); font:600 18px/1.2 Page,"Segoe UI",sans-serif; text-align:center; text-decoration:none; cursor:pointer; }
+  .key.main { flex:1.6; border-color:transparent; background:var(--join); color:var(--on-join); }
+  .key:focus-visible { outline:3px solid #ffc233; outline-offset:2px; }
+  .tip { margin:0; padding:20px 28px 22px; text-align:center; color:var(--mute); font-size:16px; line-height:1.4; }
+  .counting .mark, :not(.counting) > body .left, :not(.counting) > body .unit, :not(.counting):not(.start) > body .keys, .start.rest .keys, .start .stay { display:none; }
+  @media (max-width:520px) { .band { flex-direction:column; align-items:flex-start; } .dial { align-self:center; } }
 </style>
 <body>
-  <main class="card {KIND}">
-    <img class="logo" alt="" src="data:image/png;base64,{ICON}">
-    <p class="brand">OUTATIME</p>
-    <div class="mark">{MARK}</div>
-    <h1>{TITLE}</h1>
-    <p>{TIP}</p>
+  <main>
+    <div class="band">
+      <div>
+        <div class="top"><img alt="" src="data:image/svg+xml;base64,{ICON}">OUTATIME</div>
+        <div class="clock">{CLOCK}<small>{SUFFIX}</small></div>
+        <h1>{TITLE}</h1>
+        <p>{SUB}</p>
+      </div>
+      <div class="dial">
+        <svg class="ticks" viewBox="0 0 160 160" aria-hidden="true"></svg>
+        <span class="left" data-text="{SECS}"></span><span class="unit">{UNIT}</span>
+        <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="{MARK}"/></svg>
+      </div>
+    </div>
+    <div class="keys"><a class="key main" href="{HREF}" target="_blank" role="button">{GO}</a><button class="key stay">{STAY}</button></div>
+    <p class="tip" role="status" data-counting="{COUNTING}">{TIP}</p>
   </main>
+<script>
+  const WHOLE = 20, FINAL = 7; // seconds
+  const root = document.documentElement, $ = s => document.querySelector(s), kind = root.className;
+  const go = $('.main'), tip = $('.tip'), done = tip.textContent;
+  $('.ticks').innerHTML = Array.from({ length: 60 }, (_, i) => `<path d="M80 14V3.5" transform="rotate(${i * 6} 80 80)"/>`).join('');
+  const light = n => [...$('.ticks').children].forEach((t, i) => t.classList.toggle('on', i >= 60 - n));
+  // A browser only closes a tab that a page opened, or one that never left its first page.
+  // When it does not, the page says that the tab can be closed.
+  function leave() { rest(); window.close(); }
+  let timer;
+  function rest() {
+    clearInterval(timer);
+    root.className = kind + ' rest';
+    light(kind == 'fail' ? 0 : 60);
+    tip.textContent = done;
+  }
+  if (kind == 'start') {
+    light(60);
+    tip.textContent = tip.dataset.counting;
+    go.onclick = e => {
+      e.preventDefault();
+      if (window.open(go.href, '_blank')) setTimeout(leave, 400);
+      else location.href = go.href; // pop-ups are blocked
+    };
+  } else if (kind == 'ok') {
+    const end = Date.now() + WHOLE * 1000;
+    const step = () => {
+      const left = Math.max(0, (end - Date.now()) / 1000);
+      $('.left').textContent = $('.left').dataset.text.replace('{}', Math.ceil(left));
+      root.classList.toggle('final', left <= FINAL);
+      light(Math.ceil(left / WHOLE * 60));
+      if (left <= 0) leave();
+    };
+    root.classList.add('counting');
+    tip.textContent = tip.dataset.counting;
+    go.onclick = e => { e.preventDefault(); leave(); };
+    $('.stay').onclick = rest;
+    timer = setInterval(step, 100);
+    step();
+  }
+</script>
 </body>
 </html>

@@ -1,0 +1,535 @@
+import { Theme, Pal, Motion } from "theme.slint";
+import { Icon } from "icons.slint";
+import { Label, Tx, Para, Press, Btn, Segments, RowGlow, EventItem } from "widgets.slint";
+import { AlertView } from "alert_view.slint";
+import { DayHead, NextBlock, EventRow, DayFoot, ListCaption, Join } from "day_view.slint";
+
+// The pictures at the right of Settings. They show what the controls at their left do, from the same
+// properties; they are drawings, without timers or focus of their own.
+
+/// What the drawn alerts say. Filled by Rust: the clock format and the keys follow the settings.
+export global Sample {
+    in property <string> clock: "2:45";
+    in property <string> suffix: "PM";
+    in property <string> until;
+    in property <string> key-join;
+    in property <string> key-snooze;
+    in property <string> key-close;
+    in property <string> key-hint;
+    // The tray icon with hours, minutes, a few minutes, less than a minute, and at the start.
+    in property <[image]> tray;
+}
+
+component SampleAlert inherits AlertView {
+    in property <bool> final: false;
+    live: false;
+    event-title: @tr("Test alert");
+    calendar: @tr("Sample calendar");
+    account: "OUTATIME";
+    provider: "google";
+    calendar-tone: #7a5cd6;
+    start-clock: Sample.clock;
+    start-suffix: Sample.suffix;
+    until-text: Sample.until;
+    link-kind: "Meet";
+    link-label: Join.label("Meet");
+    postpone-mins: [2, 5, 10];
+    secs: root.final ? Math.ceil(root.final-seconds * 0.8) : 116;
+    total-secs: 120;
+}
+
+export component PreviewHead inherits Rectangle {
+    in property <string> title;
+    in property <string> sub;
+    height: 96px;
+    Tx { x: 0; cy: 42px; width: parent.width; text: root.title; font-size: 20px * max(0.8, min(1, (root.width - 1px) / whole-title.preferred-width)); font-weight: 700; overflow: elide; }
+    whole-title := Label { visible: false; text: root.title; font-size: 20px; font-weight: 700; }
+    whole-sub := Label { visible: false; text: root.sub; font-weight: 400; }
+    // Long translations take two smaller lines in a narrow window.
+    if whole-sub.preferred-width <= root.width : Tx { x: 0; cy: 66px; width: parent.width; text: root.sub; color: Theme.mute; font-weight: 400; overflow: elide; }
+    if whole-sub.preferred-width > root.width : Para { x: 0; y: 57px; width: parent.width; text: root.sub; font-size: 12px; leading: 16px; }
+}
+
+// ---------- Alerts ----------
+
+// A small screen with the alert where it will appear. A click on a spot, or the arrow keys, move it.
+export component ScreenPreview inherits Rectangle {
+    in-out property <bool> final;
+    in-out property <int> position-index;
+    in-out property <int> size-index;
+    in property <[string]> sizes;
+    in property <int> final-seconds;
+    in property <int> snooze-minutes;
+    in property <bool> masked;
+    // How high the screen may be.
+    in property <length> room;
+    callback changed();
+    callback test-alert();
+    callback test-final-alert();
+
+    property <length> sh: max(214px, min(330px + (root.width - 324px) * 1.218, root.room));
+    property <length> usable: root.sh - 20px;
+    // In a small window the three sizes shrink together, so they still differ.
+    property <float> fit: min(1, min((root.width - 24px) / 282px, (root.usable - 24px) / 235px));
+    property <float> k: (root.size-index == 1 ? 0.5 : root.size-index == 2 ? 0.6 : 0.42) * root.fit;
+    property <length> pw: 470px * root.k;
+    property <length> ph: 392px * root.k;
+    // The spots in reading order: top left, top right, center, bottom left, bottom right.
+    property <[int]> order: [1, 2, 0, 3, 4];
+    property <[int]> place: [2, 0, 1, 3, 4];
+    property <length> m: 14px;
+    function put(i: int) {
+        if (root.position-index != i) {
+            root.position-index = i;
+            root.changed();
+        }
+    }
+    pure function spot-x(i: int, w: length) -> length { i == 0 ? (root.width - w) / 2 : i == 1 || i == 3 ? root.m : root.width - root.m - w }
+    pure function spot-y(i: int, h: length) -> length { i == 0 ? (root.usable - h) / 2 : i < 3 ? root.m : root.usable - root.m - h }
+
+    Segments { x: 0; y: 26px; width: parent.width; options: [@tr("Reminder"), @tr("Final alert")]; index: root.final ? 1 : 0; follows: true; selected(i) => { root.final = i == 1; } }
+    RowGlow { label: @tr("Popup position"); pinned: true; x: -8px; y: 76px; width: parent.width + 16px; height: root.sh + 16px; }
+    screen := Rectangle {
+        x: 0;
+        y: 84px;
+        height: root.sh;
+        border-radius: 12px;
+        background: Theme.dark ? #0c111d : #1f2a40;
+        Rectangle {
+            y: parent.height - 20px;
+            height: 20px;
+            border-bottom-left-radius: 12px;
+            border-bottom-right-radius: 12px;
+            background: Theme.dark ? #070a12 : #0c111d;
+            Rectangle { x: parent.width - 60px; y: 5px; width: 10px; height: 10px; border-radius: 2px; background: Theme.blue; }
+        }
+        keys := FocusScope {
+            key-pressed(e) => {
+                let at = root.place[root.position-index];
+                if (e.text == Key.LeftArrow) { root.put(root.order[Math.max(0, at - 1)]); return accept; }
+                if (e.text == Key.RightArrow) { root.put(root.order[Math.min(4, at + 1)]); return accept; }
+                if (e.text == Key.UpArrow) { root.put(root.position-index == 3 ? 1 : root.position-index == 4 ? 2 : root.position-index == 0 ? 1 : root.position-index); return accept; }
+                if (e.text == Key.DownArrow) { root.put(root.position-index == 1 ? 3 : root.position-index == 2 ? 4 : root.position-index == 0 ? 4 : root.position-index); return accept; }
+                reject
+            }
+        }
+        for i in 5 : Rectangle {
+            visible: i != root.position-index;
+            x: root.spot-x(i, 28px);
+            y: root.spot-y(i, 28px);
+            width: 28px;
+            height: 28px;
+            border-radius: 6px;
+            background: #ffffff.with-alpha(spot.has-hover ? 0.4 : 0.16);
+            animate background { duration: Motion.quick; }
+            accessible-role: button;
+            accessible-label: [@tr("Center"), @tr("Top left"), @tr("Top right"), @tr("Bottom left"), @tr("Bottom right")][i];
+            spot := TouchArea {
+                enabled: i != root.position-index;
+                mouse-cursor: pointer;
+                clicked => { keys.focus(); root.put(i); }
+            }
+        }
+        SampleAlert {
+            x: root.spot-x(root.position-index, root.pw);
+            y: root.spot-y(root.position-index, root.ph);
+            animate x, y { duration: Motion.normal; easing: ease-out; }
+            k: root.k;
+            final: root.final;
+            final-seconds: root.final-seconds > 0 ? root.final-seconds : 30;
+            snooze-minutes: root.snooze-minutes;
+            privacy: root.masked;
+        }
+        if keys.has-focus : Rectangle { x: -4px; y: -4px; width: parent.width + 8px; height: parent.height + 8px; border-radius: 16px; border-width: 2px; border-color: Theme.link; }
+    }
+    hint := Para { x: 0; y: 84px + root.sh + 9px; width: parent.width; height: self.preferred-height; text: @tr("Click a spot to place the alert."); horizontal-alignment: TextHorizontalAlignment.center; }
+    property <length> below: hint.y + hint.height + 15px;
+    RowGlow { label: @tr("Popup size"); pinned: true; x: -8px; y: root.below - 7px; width: parent.width + 16px; height: 72px; }
+    Tx { x: 0; cy: root.below + 7px; text: @tr("Popup size"); font-size: 15px; font-weight: 600; }
+    Segments { x: 0; y: root.below + 22px; width: parent.width; size: root.sizes.length > 3 || root.width < 260px ? 13px : 14px; options: root.sizes; index <=> root.size-index; selected(i) => { root.changed(); } }
+    RowGlow { label: @tr("Test alert"); pinned: true; x: -8px; y: root.below + 66px; width: parent.width + 16px; height: 56px; }
+    Btn {
+        x: 0;
+        y: root.below + 74px;
+        width: parent.width;
+        kind: "fill";
+        icon: "monitor";
+        text: @tr("Show it on my screen");
+        enabled: !root.final || root.final-seconds > 0;
+        clicked => { if (root.final) { root.test-final-alert(); } else { root.test-alert(); } }
+    }
+    if root.final && root.final-seconds == 0 : Para { x: 0; y: root.below + 123px; width: parent.width; text: @tr("The final alert is off."); horizontal-alignment: TextHorizontalAlignment.center; }
+}
+
+// ---------- Calendars ----------
+
+export component DayPreview inherits Rectangle {
+    in property <string> day-label;
+    in property <string> day-sub;
+    in property <bool> has-next;
+    in property <EventItem> next;
+    in property <string> next-in;
+    in property <[EventItem]> events;
+    in property <string> quiet-text;
+    in property <string> sync-text;
+    in property <bool> sync-problem;
+    in property <bool> privacy;
+    in property <bool> empty;
+    property <float> k: root.width / 410px;
+    height: 96px + 600px * root.k;
+    PreviewHead { x: 0; y: 0; width: parent.width; title: @tr("Your day"); sub: @tr("With the calendars you turned on"); }
+    Rectangle {
+        x: 0;
+        y: 96px;
+        height: 600px * root.k;
+        border-radius: 12px * root.k;
+        background: Theme.card;
+        if root.empty : Rectangle {
+            Rectangle {
+                x: (parent.width - 60px) / 2;
+                y: parent.height * 0.43 - 30px;
+                width: 60px;
+                height: 60px;
+                border-radius: 30px;
+                background: Theme.soft;
+                Icon { name: "calendar"; size: 32px; tone: Theme.mute; }
+            }
+            Para { x: 16px; y: parent.height * 0.43 + 42px; width: parent.width - 32px; text: @tr("No calendar connected yet"); font-size: 15px; font-weight: 500; horizontal-alignment: TextHorizontalAlignment.center; }
+        }
+        if !root.empty : Rectangle {
+            DayHead { x: 0; y: 0; width: parent.width; k: root.k; live: false; day-label: root.day-label; day-sub: root.day-sub; }
+            Rectangle {
+                x: 0;
+                y: 84px * root.k;
+                height: parent.height - 142px * root.k;
+                clip: true;
+                VerticalLayout {
+                    y: 0;
+                    width: parent.width;
+                    height: self.preferred-height;
+                    if root.has-next : NextBlock { k: root.k; live: false; ev: root.next; when: root.next-in; masked: root.privacy; }
+                    if root.events.length > 0 : ListCaption { k: root.k; text: root.has-next ? @tr("Later today") : @tr("Schedule"); }
+                    for ev[i] in root.events : Rectangle {
+                        height: 65px * root.k;
+                        EventRow { y: 0; k: root.k; live: false; ev: ev; masked: root.privacy; }
+                        if i < root.events.length - 1 : Rectangle { x: 20px * root.k; y: 64px * root.k; width: parent.width - 40px * root.k; height: 1px; background: Theme.line; }
+                    }
+                }
+                if root.events.length == 0 && !root.has-next : Tx { x: (parent.width - self.width) / 2; cy: parent.height / 2; text: @tr("Nothing scheduled."); font-size: 18px * root.k; font-weight: 600; }
+            }
+            Rectangle { y: parent.height - 58px * root.k; height: 1px; background: Theme.line; }
+            DayFoot { x: 0; y: parent.height - 58px * root.k; width: parent.width; k: root.k; live: false; quiet-text: root.quiet-text; sync-text: root.sync-text; sync-problem: root.sync-problem; privacy: root.privacy; }
+        }
+        Rectangle { border-radius: 12px * root.k; border-width: 1px; border-color: Theme.line; }
+    }
+}
+
+// ---------- Sound & voice ----------
+
+// The sound as it is played: a bar for each slice of its length, as high as that slice is loud.
+component Wave inherits Rectangle {
+    in property <[float]> bars;
+    in property <color> tone;
+    height: 58px;
+    for level[i] in root.bars : Rectangle {
+        x: i * root.width / root.bars.length;
+        width: root.width / root.bars.length * 0.55;
+        height: max(self.width, root.height * level);
+        y: (root.height - self.height) / 2;
+        border-radius: self.width / 2;
+        background: root.tone;
+    }
+}
+
+component SoundCard inherits Rectangle {
+    in property <string> title;
+    in property <string> text;
+    in property <color> tone;
+    in property <[float]> bars;
+    // Where its second part starts: the voice, or the louder repeat.
+    in property <float> split: 1;
+    in property <bool> playable: true;
+    // Written above the part that is louder; empty for no mark.
+    in property <string> mark;
+    // While it plays, how far it has got: 0 to 1 in the first part of the drawing, 1 to 2 in the second.
+    in property <bool> playing: false;
+    in property <float> at;
+    callback play();
+    callback stop();
+    property <float> reached: root.at < 1 ? root.at * root.split : root.split + (root.at - 1) * (1 - root.split);
+    property <length> mark-x: 18px + (root.width - 36px) * root.split;
+    preferred-height: max(108px, words.y + max(34px, words.preferred-height) + 12px + (root.mark != "" ? 22px : 8px) + 58px + 20px);
+    height: self.preferred-height;
+    border-radius: 12px;
+    border-width: 1px;
+    border-color: Theme.line;
+    background: Theme.card;
+    Tx { x: 18px; cy: 26px; text: root.title; font-size: 17px; font-weight: 700; }
+    words := Para { x: 18px; y: 38.8px; width: parent.width - 90px; height: self.preferred-height; text: root.text; }
+    if root.playable : Rectangle {
+        x: parent.width - 59px;
+        y: 15px;
+        width: 42px;
+        height: 42px;
+        border-radius: 21px;
+        background: press.pressed ? root.tone.darker(0.25) : press.has-hover ? root.tone.darker(0.12) : root.tone;
+        if !root.playing : Icon { x: 11px; y: 10px; size: 22px; name: "play"; solid: true; tone: #ffffff; }
+        // A second click stops it.
+        if root.playing : Rectangle { x: 14px; y: 14px; width: 14px; height: 14px; border-radius: 2px; background: #ffffff; }
+        press := Press { radius: 21px; clicked => { if (root.playing) { root.stop(); } else { root.play(); } } }
+    }
+    if root.mark != "" : Tx { x: min(root.mark-x, parent.width - self.width - 8px); cy: parent.height - 94px; text: root.mark; color: Theme.mute; font-size: 12px; font-weight: 600; }
+    Wave { x: 18px; y: parent.height - 79px; width: parent.width - 36px; bars: root.bars; tone: root.tone; }
+    // Moves along the drawing while the sound plays.
+    if root.playing : Rectangle { x: 18px + (parent.width - 36px) * root.reached - 1px; y: parent.height - 86px; width: 2px; height: 72px; border-radius: 1px; background: Theme.mute; }
+}
+
+component MuteCard inherits Rectangle {
+    in property <string> title;
+    in property <string> text;
+    height: 96px;
+    border-radius: 12px;
+    border-width: 1px;
+    border-color: Theme.line;
+    background: Theme.card;
+    Icon { x: 18px; y: 32px; size: 32px; name: "mute"; tone: Theme.mute; }
+    Tx { x: 66px; cy: 38px; text: root.title; font-size: 17px; font-weight: 700; }
+    Tx { x: 66px; cy: 60px; width: parent.width - 76px; text: root.text; color: Theme.mute; font-size: 13px; font-weight: 400; overflow: elide; }
+}
+
+export component SoundPreview inherits Rectangle {
+    in property <string> sound;
+    in property <bool> silent;
+    in property <float> volume;
+    in property <bool> louder;
+    in property <int> boost-index;
+    in property <float> final-volume;
+    in property <bool> final-louder;
+    in property <bool> final-on;
+    in property <bool> voice;
+    in property <bool> voice-only;
+    in property <[float]> reminder-bars;
+    in property <float> reminder-split: 1;
+    in property <[float]> final-bars;
+    in property <float> final-split: 1;
+    // What is playing (-1 nothing, 0 the reminder, 1 the final alert) and how far it has got.
+    in property <int> playing: -1;
+    in property <float> at;
+    callback play(bool);
+    callback stop();
+    property <bool> speaks: root.final-on && root.voice;
+    preferred-height: lay.preferred-height;
+    height: self.preferred-height;
+    // What is really added, as in `Loudness::repeat_percent`: whole tens below 100, or what is left when less than ten.
+    property <int> headroom: 100 - Math.round(root.volume);
+    property <int> boost: root.headroom >= 10 ? Math.min((root.boost-index + 1) * 10, Math.floor(root.headroom / 10) * 10) : root.headroom;
+    lay := VerticalLayout {
+        alignment: start;
+        PreviewHead { title: @tr("What you will hear"); sub: @tr("Before a meeting"); }
+        VerticalLayout {
+            spacing: 16px;
+            if root.silent : MuteCard { title: @tr("Reminder"); text: @tr("Silent"); }
+            if root.silent : MuteCard { title: @tr("Final alert"); text: !root.final-on ? @tr("Off") : root.speaks ? @tr("Voice only") : @tr("Silent"); }
+            if !root.silent : SoundCard {
+                title: @tr("Reminder");
+                text: root.sound + ", " + Math.round(root.volume) + "%." + (root.louder && root.boost > 0 ? " " + @tr("Gets louder if you ignore it.") : "");
+                tone: Theme.dark ? #7c8cf0 : Theme.blue;
+                bars: root.reminder-bars;
+                split: root.reminder-split;
+                mark: root.louder && root.boost > 0 ? @tr("After 30 s, {}", "+" + root.boost + "%") : "";
+                playing: root.playing == 0;
+                at: root.at;
+                play => { root.play(false); }
+                stop => { root.stop(); }
+            }
+            if !root.silent : SoundCard {
+                title: @tr("Final alert");
+                text: !root.final-on ? @tr("Off")
+                    : root.speaks && root.voice-only ? @tr("Voice only")
+                    : root.speaks ? @tr("{}, then the voice", root.sound + ", " + Math.round(root.final-volume) + "%")
+                    : root.sound + ", " + Math.round(root.final-volume) + "%." + (root.final-louder ? " " + @tr("Gets louder if you ignore it.") : "");
+                tone: Theme.dark ? #e8702a : Theme.final;
+                bars: root.final-on ? root.final-bars : [];
+                split: root.final-split;
+                playable: root.final-on;
+                playing: root.playing == 1;
+                at: root.at;
+                play => { root.play(true); }
+                stop => { root.stop(); }
+            }
+        }
+    }
+}
+
+// ---------- Quiet hours ----------
+
+export component QuietPreview inherits Rectangle {
+    in property <bool> on;
+    in property <int> from;
+    in property <int> to;
+    in property <[bool]> days;
+    in property <[string]> names;
+    in property <int> now;
+    in property <int> today;
+    in property <length> room;
+    property <bool> any-day: root.days[0] || root.days[1] || root.days[2] || root.days[3] || root.days[4] || root.days[5] || root.days[6];
+    property <length> h: Math.clamp(root.room, 320px, 440px);
+    property <length> gh: root.h - 60px;
+    property <length> gw: (root.width - 56px) / 7;
+    height: 96px + root.h;
+    PreviewHead { x: 0; y: 0; width: parent.width; title: @tr("Your quiet week"); sub: root.on || root.any-day ? @tr("Blue means no alerts") : @tr("Alerts are always on"); }
+    Rectangle {
+        x: 0;
+        y: 96px;
+        height: root.h;
+        border-radius: 12px;
+        border-width: 1px;
+        border-color: Theme.line;
+        background: Theme.card;
+        for i in 5 : Tx { x: 14px; cy: 40px + root.gh * i / 4; text: (i < 2 ? "0" : "") + i * 6; color: Theme.mute; font-size: 12px; font-weight: 400; }
+        for name[i] in root.names : Rectangle {
+            x: 42px + i * root.gw;
+            y: 0;
+            width: root.gw;
+            Tx { x: (parent.width - self.width) / 2; cy: 20px; text: name; font-size: 13px; font-weight: 600; }
+            Rectangle {
+                x: 3px;
+                y: 40px;
+                width: parent.width - 6px;
+                height: root.gh;
+                border-radius: 5px;
+                background: root.days[i] ? Theme.blue : Theme.soft;
+                // Across midnight the quiet hours are two pieces of the same day.
+                if root.on && !root.days[i] && root.from > root.to : Rectangle { y: 0; height: root.gh * root.to / 1440; border-radius: 5px; background: Theme.blue; }
+                if root.on && !root.days[i] && root.from != root.to : Rectangle {
+                    y: root.gh * root.from / 1440;
+                    height: root.gh * ((root.from > root.to ? 1440 : root.to) - root.from) / 1440;
+                    border-radius: 5px;
+                    background: Theme.blue;
+                }
+                if i == root.today : Rectangle { x: -3px; y: root.gh * root.now / 1440 - 1px; width: parent.width + 6px; height: 2px; background: Theme.yellow; }
+            }
+        }
+    }
+}
+
+// ---------- Shortcuts ----------
+
+export component KeysPreview inherits Rectangle {
+    in property <int> snooze-minutes;
+    height: 96px + 392px * alert.k;
+    Tx { x: 0; cy: 42px; width: parent.width; text: @tr("On the alert"); font-size: 20px; font-weight: 700; overflow: elide; }
+    Para { x: 0; y: 57px; width: parent.width; text: Sample.key-hint; font-size: root.width < 300px ? 12px : 14px; }
+    alert := SampleAlert {
+        x: 0;
+        y: 96px + (Sample.key-join == "" ? 14px : 0px);
+        k: root.width / 470px;
+        snooze-minutes: root.snooze-minutes;
+        key-join: Sample.key-join;
+        key-snooze: Sample.key-snooze;
+        key-close: Sample.key-close;
+        caps-lit: true;
+    }
+    Rectangle { x: 0; y: alert.y; width: alert.width; height: alert.height; border-radius: alert.border-radius; border-width: 1px; border-color: Theme.line; }
+}
+
+// ---------- General ----------
+
+component LookCard inherits Rectangle {
+    in property <Pal> pal;
+    in property <string> name;
+    in property <bool> on;
+    callback pick();
+    height: 392px * art.k + 34px;
+    art := SampleAlert { x: 0; y: 0; k: root.width / 470px; pal: root.pal; }
+    if root.on : Rectangle { x: -4px; y: -4px; width: parent.width + 8px; height: art.height + 8px; border-radius: 9px; border-width: 2.5px; border-color: Theme.link; }
+    Tx { x: (parent.width - self.width) / 2; cy: art.height + 24px; text: root.name; font-weight: root.on ? 700 : 600; }
+    Press { radius: 5px; y: 0; height: art.height; clicked => { root.pick(); } }
+}
+
+export component LookPreview inherits Rectangle {
+    callback theme-changed(int);
+    property <length> w: (root.width - 12px) / 2;
+    height: tray-text.y + tray-text.preferred-height;
+    PreviewHead { x: 0; y: 0; width: parent.width; title: @tr("Look"); sub: @tr("Theme, as you will see it"); }
+    day := LookCard { x: 0; y: 96px; width: root.w; pal: Theme.day; name: @tr("Light"); on: !Theme.dark; pick => { root.theme-changed(1); } }
+    LookCard { x: root.w + 12px; y: 96px; width: root.w; pal: Theme.night; name: @tr("Dark"); on: Theme.dark; pick => { root.theme-changed(2); } }
+    property <length> below: day.y + day.height + 36px;
+    Tx { x: 0; cy: root.below; text: @tr("In the tray"); font-size: 18px; font-weight: 700; }
+    Rectangle {
+        x: 0;
+        y: root.below + 18px;
+        height: 64px;
+        border-radius: 10px;
+        background: Theme.dark ? #070a12 : #1f2a40;
+        for picture[i] in Sample.tray : Image { x: 20px * min(1, root.width / 324px) + i * (62px * root.width / 324px); y: 16px; width: 32px; height: 32px; source: picture; image-rendering: pixelated; }
+    }
+    tray-text := Para {
+        x: 0;
+        y: root.below + 95px;
+        width: parent.width;
+        height: self.preferred-height;
+        leading: 18px;
+        text: @tr("A number alone is minutes. Blue when there is time, yellow in the last 10 minutes, orange in the last 2.");
+    }
+}
+
+// ---------- Info ----------
+
+// A line of the release notes: 0 plain, 1 the name of a version, 2 one item of a list.
+export struct NoteLine { text: string, kind: int }
+
+export component InfoPreview inherits Rectangle {
+    in property <[NoteLine]> notes;
+    in property <string> status;
+    in property <length> room;
+    PreviewHead { x: 0; y: 0; width: parent.width; title: root.notes.length > 0 ? @tr("What's new") : @tr("Your data stays here"); sub: root.notes.length > 0 ? root.status : @tr("Read-only access, no server, no telemetry"); }
+    height: 96px + root.room;
+    if root.notes.length > 0 : Rectangle {
+        x: 0;
+        y: 96px;
+        height: Math.clamp(lines.preferred-height, min(330px, root.room), root.room);
+        border-radius: 12px;
+        border-width: 1px;
+        border-color: Theme.line;
+        background: Theme.card;
+        clip: true;
+        Flickable {
+            content-width: self.width;
+            content-height: max(lines.preferred-height, self.height);
+            lines := VerticalLayout {
+                width: parent.width;
+                padding: 18px;
+                alignment: start;
+                spacing: 5px;
+                for l[i] in root.notes : HorizontalLayout {
+                    padding-top: l.kind == 1 && i > 0 ? 14px : 0px;
+                    spacing: 9px;
+                    if l.kind == 2 : VerticalLayout { padding-left: 2px; padding-top: 7px; alignment: start; Rectangle { width: 5px; height: 5px; border-radius: 2.5px; background: Theme.link; } }
+                    Para { horizontal-stretch: 1; text: l.text; color: Theme.ink; font-size: l.kind == 1 ? 16px : 14px; font-weight: l.kind == 1 ? 700 : l.kind == 2 ? 400 : 600; leading: 19px; }
+                }
+            }
+        }
+    }
+    if root.notes.length == 0 : VerticalLayout {
+        x: 0;
+        y: 96px;
+        width: parent.width;
+        height: self.preferred-height;
+        spacing: 12px;
+        for card in [
+            { title: @tr("Calendars"), text: @tr("Read only, straight from the provider") },
+            { title: @tr("Sign-in tokens"), text: @tr("Windows Credential Manager") },
+            { title: @tr("Updates"), text: @tr("Signed and checked before installing") },
+            { title: @tr("Analytics"), text: @tr("None") },
+        ] : Rectangle {
+            preferred-height: max(70px, words.preferred-height + 52px);
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Theme.line;
+            background: Theme.card;
+            Tx { x: 18px; cy: 25px; text: card.title; font-size: 16px; font-weight: 700; }
+            words := Para { x: 18px; y: 37.7px; width: parent.width - 30px; height: self.preferred-height; text: card.text; font-size: 13.5px; }
+        }
+    }
+}

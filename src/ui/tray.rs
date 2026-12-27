@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use slint::ComponentHandle;
 use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
-use tray_icon::{Icon, MouseButton, MouseButtonState, Rect, TrayIcon, TrayIconBuilder, TrayIconEvent};
+use tray_icon::{Icon, Rect, TrayIcon, TrayIconBuilder};
 
 use crate::t;
 use crate::alerts::Alerts;
@@ -24,7 +24,7 @@ const ID_MUTE: &str = "mute";
 const ID_PRIVACY: &str = "privacy";
 const ID_QUIT: &str = "quit";
 /// "Mute alerts" from the tray menu lasts this long.
-const MUTE_SECS: i64 = 3600;
+pub const MUTE_SECS: i64 = 3600;
 /// How far ahead the tray looks for the next event.
 const LOOKAHEAD_SECS: i64 = 7 * 86_400;
 /// How far back to look for a joined meeting that is still running.
@@ -34,11 +34,11 @@ const JOINED_LOOKBACK_SECS: i64 = 12 * 3600;
 /// Used to place the popover when it is opened from the menu.
 static LAST_RECT: Mutex<Option<(f64, f64, f64, f64)>> = Mutex::new(None);
 
-fn rect_tuple(r: Rect) -> (f64, f64, f64, f64) {
+pub fn rect_tuple(r: Rect) -> (f64, f64, f64, f64) {
     (r.position.x, r.position.y, r.size.width as f64, r.size.height as f64)
 }
 
-fn remember(r: Rect) {
+pub fn remember(r: Rect) {
     if let Ok(mut last) = LAST_RECT.lock() {
         *last = Some(rect_tuple(r));
     }
@@ -48,11 +48,21 @@ pub fn last_rect() -> Option<(f64, f64, f64, f64)> {
     LAST_RECT.lock().ok().and_then(|l| *l)
 }
 
+/// Is the mouse pointer on the icon, as far as we know where it is?
+pub fn pointer_on_icon() -> bool {
+    match (last_rect(), platform::pointer()) {
+        (Some((x, y, w, h)), Some((px, py))) => (x..x + w).contains(&px) && (y..y + h).contains(&py),
+        _ => false,
+    }
+}
+
 /// The tray icon and the menu item that mutes alerts. Keep both alive for as long as the app runs.
 pub struct Tray {
     pub icon: Rc<TrayIcon>,
     pub mute: CheckMenuItem,
     pub privacy: CheckMenuItem,
+    /// Whether the native menu and tooltip are in use, instead of the ones the app draws.
+    pub native: Rc<std::cell::Cell<bool>>,
     /// Sets the menu texts again, after a language change.
     pub relabel: Rc<dyn Fn()>,
 }
@@ -86,7 +96,7 @@ pub fn create() -> Result<Tray, String> {
         .with_icon(icon)
         .build()
         .map_err(|e| e.to_string())?;
-    Ok(Tray { icon: Rc::new(icon), mute, privacy, relabel })
+    Ok(Tray { icon: Rc::new(icon), mute, privacy, native: Rc::new(std::cell::Cell::new(true)), relabel })
 }
 
 // ---- countdown icon ----
@@ -130,29 +140,9 @@ pub fn countdown(secs: i64) -> Countdown {
     Countdown { text, urgency }
 }
 
-/// 3x5 pixel font; each row holds 3 bits, leftmost pixel is the highest bit.
-fn glyph(c: char) -> [u8; 5] {
-    match c {
-        '0' => [0b111, 0b101, 0b101, 0b101, 0b111],
-        '1' => [0b010, 0b110, 0b010, 0b010, 0b111],
-        '2' => [0b111, 0b001, 0b111, 0b100, 0b111],
-        '3' => [0b111, 0b001, 0b111, 0b001, 0b111],
-        '4' => [0b101, 0b101, 0b111, 0b001, 0b001],
-        '5' => [0b111, 0b100, 0b111, 0b001, 0b111],
-        '6' => [0b111, 0b100, 0b111, 0b101, 0b111],
-        '7' => [0b111, 0b001, 0b010, 0b010, 0b010],
-        '8' => [0b111, 0b101, 0b111, 0b101, 0b111],
-        '9' => [0b111, 0b101, 0b111, 0b001, 0b111],
-        'h' => [0b100, 0b100, 0b111, 0b101, 0b101],
-        'm' => [0b101, 0b111, 0b111, 0b101, 0b101],
-        'd' => [0b001, 0b001, 0b111, 0b101, 0b111],
-        '<' => [0b001, 0b010, 0b100, 0b010, 0b001],
-        '!' => [0b010, 0b010, 0b010, 0b000, 0b010],
-        _ => [0; 5],
-    }
-}
-
 const CREAM: [u8; 3] = [0xfb, 0xfa, 0xf7];
+/// On the yellow icon cream could not be read.
+const INK: [u8; 3] = [0x0f, 0x1b, 0x2d];
 
 /// Side in pixels of the icons Windows draws in the tray at the current display scaling: 16 at
 /// 100%, 20 at 125%, 24 at 150%, 32 at 200%. The artwork has one drawing per size, so every
@@ -183,14 +173,19 @@ macro_rules! tray_art {
         }
     };
 }
-tray_art!("base-normal", "base-soon", "base-urgent", "now", "joined", "quiet", "muted", "privacy-normal", "privacy-urgent", "idle");
+tray_art!("base-normal", "base-soon", "base-urgent", "now", "joined", "quiet", "muted", "privacy-normal", "privacy-urgent", "idle", "idle-on-blue");
+
+/// The RGBA pixels of an embedded PNG.
+fn pixels(png: &[u8]) -> Vec<u8> {
+    image::load_from_memory(png).expect("embedded art is a valid PNG").to_rgba8().into_raw()
+}
 
 /// RGBA pixels and side of the drawing of `state` that suits a tray of `n` pixels (the next size
 /// up when there is no exact one, 32 at most; Windows scales the rest).
 fn art(state: &str, n: usize) -> (Vec<u8>, usize) {
     let size = SIZES.iter().copied().find(|&s| s >= n).unwrap_or(32);
     let bytes = art_bytes(state, size).expect("every tray state has a drawing at every size");
-    (image::load_from_memory(bytes).expect("embedded tray art is a valid PNG").to_rgba8().into_raw(), size)
+    (pixels(bytes), size)
 }
 
 /// Quiet hours: the grey icon with a moon.
@@ -203,7 +198,7 @@ pub fn muted_icon(n: usize) -> (Vec<u8>, usize) {
     art("muted", n)
 }
 
-/// Privacy mode: the crossed-out eye, red when the event is urgent and blue otherwise.
+/// Privacy mode: the crossed-out eye, orange when the event is urgent and blue otherwise.
 pub fn privacy_icon(n: usize, urgency: Urgency) -> (Vec<u8>, usize) {
     art(if urgency == Urgency::Urgent { "privacy-urgent" } else { "privacy-normal" }, n)
 }
@@ -213,47 +208,136 @@ pub fn idle_icon(n: usize) -> (Vec<u8>, usize) {
     art("idle", n)
 }
 
-/// Where the text goes on the base icons: `(x0, y0, x1, y1)`, inclusive, flat color.
-fn text_box(size: usize) -> (usize, usize, usize, usize) {
-    match size {
-        16 => (1, 6, 14, 14),
-        20 => (1, 7, 18, 18),
-        24 => (1, 8, 22, 22),
-        _ => (2, 11, 29, 29),
+/// The app icon for a title bar. On a blue bar its square is dark, or it could not be told from the
+/// bar.
+pub fn title_icon(on_blue: bool) -> (Vec<u8>, usize) {
+    art(if on_blue { "idle-on-blue" } else { "idle" }, tray_size())
+}
+
+/// The app icon for the taskbar, whose icons are 24 px at a scale of 100 %.
+pub fn taskbar_icon(scale: f32) -> (Vec<u8>, usize) {
+    const DRAWN: [(usize, &[u8]); 6] = [
+        (24, include_bytes!("../../assets/icon/icon-24.png")),
+        (32, include_bytes!("../../assets/icon/icon-32.png")),
+        (40, include_bytes!("../../assets/icon/icon-40.png")),
+        (48, include_bytes!("../../assets/icon/icon-48.png")),
+        (64, include_bytes!("../../assets/icon/icon-64.png")),
+        (128, include_bytes!("../../assets/icon/icon-128.png")),
+    ];
+    let (size, bytes) = DRAWN.into_iter().find(|&(s, _)| s as f32 >= 24.0 * scale).unwrap_or(DRAWN[5]);
+    (pixels(bytes), size)
+}
+
+/// The strokes of a character, like on a calculator: a top, b/c right, d bottom, e/f left, g middle.
+fn strokes(c: char) -> &'static str {
+    match c {
+        '0' => "abcdef",
+        '2' => "abged",
+        '3' => "abgcd",
+        '4' => "fgbc",
+        '5' => "afgcd",
+        '6' => "afgedc",
+        '7' => "abc",
+        '8' => "abcdefg",
+        '9' => "abcdfg",
+        'h' => "fegc",
+        'd' => "bcdeg",
+        _ => "",
     }
 }
 
-/// Write `text` in cream, centered in the text box, with the largest whole-pixel font that fits.
-fn draw_text(px: &mut [u8], size: usize, text: &str) {
-    let (x0, y0, x1, y1) = text_box(size);
-    // Three wide letters need one more pixel at 32 px; the body is flat there up to the edges.
-    let wide = usize::from(size >= 32);
-    let (bx, bw, bh) = (x0 - wide, x1 - x0 + 1 + 2 * wide, y1 - y0 + 1);
-    let glyphs: Vec<[u8; 5]> = text.chars().map(glyph).collect();
-    let width = |sc: usize| glyphs.len() * 3 * sc + glyphs.len().saturating_sub(1);
-    let scale = (1..=4).rev().find(|&sc| width(sc) <= bw && 5 * sc <= bh).unwrap_or(1);
-    let (left, top) = (bx + bw.saturating_sub(width(scale)) / 2, y0 + bh.saturating_sub(5 * scale) / 2);
-    for (gi, g) in glyphs.iter().enumerate() {
-        for (row, bits) in g.iter().enumerate() {
-            for col in 0..3 {
-                if bits & (0b100 >> col) == 0 {
-                    continue;
-                }
-                for sy in 0..scale {
-                    for sx in 0..scale {
-                        let (x, y) = (left + gi * (3 * scale + 1) + col * scale + sx, top + row * scale + sy);
-                        let i = (y * size + x) * 4;
-                        px[i..i + 3].copy_from_slice(&CREAM);
-                        px[i + 3] = 255;
-                    }
-                }
+/// How the characters are drawn: width, height and stroke in pixels.
+#[derive(Clone, Copy)]
+struct Pen {
+    w: usize,
+    h: usize,
+    stroke: usize,
+    /// Thickness of the horizontal strokes.
+    flat: usize,
+}
+
+/// The pixels of a character and its width. `plain_one` draws a 1 without the flag.
+fn glyph(c: char, pen: Pen, plain_one: bool) -> (Vec<(usize, usize)>, usize) {
+    let Pen { w, h, stroke: s, flat } = pen;
+    let mut px = Vec::new();
+    let mut bar = |x: usize, y: usize, bw: usize, bh: usize| px.extend((0..bh).flat_map(|j| (0..bw).map(move |i| (x + i, y + j))));
+    if c == '<' {
+        let n = h * 36 / 100;
+        for k in 0..=2 * n {
+            let x = (k.abs_diff(n) * (w - s) + n / 2) / n;
+            bar(x, h / 2 + k - n, s, 1);
+        }
+        return (px, w);
+    }
+    if c == '1' {
+        let flag = if plain_one { 0 } else { s.min(2) };
+        bar(flag, 0, s, h);
+        bar(0, s.div_ceil(2), flag, s);
+        return (px, s + flag);
+    }
+    let middle = (h - flat) / 2;
+    let on = strokes(c);
+    for q in on.chars() {
+        match q {
+            'a' => bar(0, 0, w, flat),
+            'b' => bar(w - s, 0, s, middle + s),
+            'c' => bar(w - s, middle, s, h - middle),
+            'd' => bar(0, h - flat, w, flat),
+            'e' => bar(0, middle, s, h - middle),
+            'f' => bar(0, 0, s, middle + s),
+            _ => bar(0, middle, w, flat),
+        }
+    }
+    // Corners softened where two strokes meet, so 0, 8 and d do not look like boxes.
+    if s > 1 {
+        for (x, y, a, b) in [(0, 0, 'a', 'f'), (w - 1, 0, 'a', 'b'), (0, h - 1, 'd', 'e'), (w - 1, h - 1, 'c', 'd')] {
+            if on.contains(a) && on.contains(b) {
+                px.retain(|&p| p != (x, y));
             }
         }
+    }
+    (px, w)
+}
+
+/// Write `text` over the whole icon, centered. Minutes lose their letter here: a bare number is
+/// minutes, hours and days keep "h" and "d".
+fn draw_text(px: &mut [u8], size: usize, text: &str, color: [u8; 3]) {
+    let chars: Vec<char> = text.strip_suffix('m').unwrap_or(text).chars().collect();
+    let long = chars.len() > 2;
+    let pen = |w, h, stroke| Pen { w, h, stroke, flat: stroke };
+    let (mut pen, gap) = match (size, long) {
+        (16, false) => (pen(6, 10, 2), 1),
+        (16, true) => (pen(4, 10, 1), 1),
+        (20, false) => (pen(7, 12, 2), 2),
+        (20, true) => (pen(5, 12, 2), 1),
+        (24, false) => (pen(9, 14, 3), 2),
+        (24, true) => (pen(6, 14, 2), 1),
+        (_, false) => (pen(12, 20, 4), 2),
+        (_, true) => (pen(8, 18, 3), 2),
+    };
+    // Three characters at 16 px: thin upright strokes, unless the first is a 1 and leaves room.
+    let tiny = size == 16 && long;
+    let one_first = tiny && chars[0] == '1';
+    if one_first {
+        pen = Pen { w: 5, h: 10, stroke: 2, flat: 2 };
+    } else if tiny {
+        pen.flat = 2;
+    }
+    let glyphs: Vec<_> = chars.iter().enumerate().map(|(i, &c)| glyph(c, pen, one_first && i == 0)).collect();
+    let width = glyphs.iter().map(|g| g.1).sum::<usize>() + gap * glyphs.len().saturating_sub(1);
+    let (mut left, top) = (size.saturating_sub(width).div_ceil(2), (size - pen.h).div_ceil(2));
+    for (pixels, w) in glyphs {
+        for (x, y) in pixels {
+            let i = ((top + y) * size + left + x) * 4;
+            px[i..i + 3].copy_from_slice(&color);
+            px[i + 3] = 255;
+        }
+        left += w + gap;
     }
 }
 
 /// The icon for a countdown: the exclamation mark once the event has started, else the blue,
-/// amber or red base with the time left written on it.
+/// yellow or orange base with the time left written on it.
 pub fn countdown_icon(c: &Countdown, n: usize) -> (Vec<u8>, usize) {
     if c.urgency == Urgency::Joined {
         return art("joined", n);
@@ -267,33 +351,74 @@ pub fn countdown_icon(c: &Countdown, n: usize) -> (Vec<u8>, usize) {
         Urgency::Urgent => "base-urgent",
     };
     let (mut px, size) = art(base, n);
-    draw_text(&mut px, size, &c.text);
+    draw_text(&mut px, size, &c.text, if c.urgency == Urgency::Soon { INK } else { CREAM });
     (px, size)
+}
+
+/// The event the tray talks about.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NextEvent {
+    pub countdown: Countdown,
+    pub title: String,
+    pub start: i64,
+}
+
+/// Everything the icon, the tooltip and the hover card say.
+#[derive(Debug, Clone, Default)]
+pub struct Status {
+    pub next: Option<NextEvent>,
+    /// The time left is shown on the icon; without it nothing is said about events.
+    pub counting: bool,
+    pub muted: bool,
+    /// Quiet hours (or a quiet day) silence the alerts without the user muting anything.
+    pub quiet_until: Option<String>,
+    pub privacy: bool,
+    /// The calendar data may be stale, or sign-in is needed.
+    pub hint: Option<String>,
+}
+
+pub fn status(store: &Mutex<Store>, cfg: &Config, alerts: &Alerts, now: i64) -> Status {
+    let accounts = store.lock().ok().and_then(|s| s.accounts().ok()).unwrap_or_default();
+    let quiet = crate::alerts::quiet::Quiet::from_config(cfg).is_muted(jiff::ZonedDateTime::now().datetime());
+    Status {
+        next: if cfg.tray_countdown { next_event(store, now, cfg) } else { None },
+        counting: cfg.tray_countdown,
+        muted: alerts.muted_until() > now,
+        quiet_until: quiet.then(|| cfg.quiet_to.to_string()),
+        privacy: cfg.privacy_mode,
+        hint: sync_hint(&accounts, now),
+    }
+}
+
+/// The tooltip about an event.
+fn tip(n: &NextEvent, now: i64) -> String {
+    let text = match n.start - now {
+        _ if n.countdown.urgency == Urgency::Joined => t!("{} in progress", n.title),
+        secs if secs <= 0 => t!("{} started", n.title),
+        secs => t!("{} in {}", n.title, fmt_span(secs)),
+    };
+    format!("OUTATIME\n{text}")
 }
 
 /// The next event for the tray: a countdown to the next start, or "!" for five minutes after
 /// a start, unless the user already closed, dismissed or joined it. A meeting the user joined
 /// shows as in progress until it ends, but a countdown that is close (10 minutes or less) comes
-/// first. Returns the countdown and a tooltip.
-pub fn next_countdown(store: &Mutex<Store>, now: i64, privacy: bool, cfg: &Config) -> Option<(Countdown, String)> {
+/// first.
+pub fn next_event(store: &Mutex<Store>, now: i64, cfg: &Config) -> Option<NextEvent> {
     use crate::alerts::handled::{self, Outcome};
     let events = store.lock().ok()?.events_between(now - JOINED_LOOKBACK_SECS, now + LOOKAHEAD_SECS).ok()?;
     // Same filters as the alerts: no countdown for an event that will never alert.
     let params = crate::alerts::params(cfg);
     let usable: Vec<_> = events.into_iter().filter(|e| !e.event.all_day && e.event.end > now && !crate::alerts::scheduler::is_filtered(&e.event, &params)).collect();
-    let title_of = |e: &crate::model::StoredEvent| if privacy { t!("Next event") } else { e.event.title.clone() };
+    let title_of = |e: &crate::model::StoredEvent| if cfg.privacy_mode { t!("Next event") } else { e.event.title.clone() };
     let upcoming = usable.iter().find(|e| {
         e.event.start >= now - CATCHUP_SECS && (e.event.start > now || handled::outcome(e).is_none())
     });
     let running = usable.iter().find(|e| e.event.start <= now && handled::outcome(e) == Some(Outcome::Joined));
-    let countdown_of = |e: &crate::model::StoredEvent| {
-        let secs = e.event.start - now;
-        let tip = if secs <= 0 { format!("OUTATIME\n{}", t!("{} started", title_of(e))) } else { format!("OUTATIME\n{}", t!("{} in {}", title_of(e), fmt_span(secs))) };
-        (countdown(secs), tip)
-    };
+    let countdown_of = |e: &crate::model::StoredEvent| NextEvent { countdown: countdown(e.event.start - now), title: title_of(e), start: e.event.start };
     match (upcoming, running) {
         (Some(u), Some(_)) if countdown(u.event.start - now).urgency != Urgency::Normal => Some(countdown_of(u)),
-        (_, Some(r)) => Some((Countdown { text: String::new(), urgency: Urgency::Joined }, format!("OUTATIME\n{}", t!("{} in progress", title_of(r))))),
+        (_, Some(r)) => Some(NextEvent { countdown: Countdown { text: String::new(), urgency: Urgency::Joined }, title: title_of(r), start: r.event.start }),
         (Some(u), None) => Some(countdown_of(u)),
         (None, None) => None,
     }
@@ -334,11 +459,11 @@ pub fn request_refresh() {
 
 /// Keeps the tray icon and tooltip in step with the clock. Keep the returned timer alive.
 pub fn start_countdown(tray: &Tray, store: Arc<Mutex<Store>>, config: Rc<RefCell<Config>>, alerts: Rc<Alerts>) -> slint::Timer {
-    let (icon, mute, privacy_item) = (tray.icon.clone(), tray.mute.clone(), tray.privacy.clone());
+    let (icon, mute, privacy_item, native) = (tray.icon.clone(), tray.mute.clone(), tray.privacy.clone(), tray.native.clone());
     // What the icon shows now: countdown, mode, privacy, size.
     type Shown = (Option<Countdown>, u8, bool, usize);
     let shown: RefCell<Option<Shown>> = RefCell::new(None);
-    let last_tip = RefCell::new(String::new());
+    let last_tip = RefCell::new(Some("OUTATIME".to_string()));
     let update = move || {
         // Ask where the icon is (it moves with the taskbar), so a shortcut can open the popover
         // next to it before the pointer has ever touched the icon.
@@ -346,38 +471,35 @@ pub fn start_countdown(tray: &Tray, store: Arc<Mutex<Store>>, config: Rc<RefCell
             remember(r);
         }
         let now = jiff::Timestamp::now().as_second();
-        let muted = alerts.muted_until() > now;
+        let cfg = config.borrow();
+        let Status { next, muted, quiet_until, privacy, hint, .. } = status(&store, &cfg, &alerts, now);
         if mute.is_checked() != muted {
             mute.set_checked(muted);
         }
-        let cfg = config.borrow();
-        let privacy = cfg.privacy_mode;
         if privacy_item.is_checked() != privacy {
             privacy_item.set_checked(privacy);
         }
-        let next = if cfg.tray_countdown { next_countdown(&store, now, privacy, &cfg) } else { None };
-        let (cd, tip) = match next {
-            Some((c, t)) => (Some(c), t),
-            None => (None, "OUTATIME".to_string()),
-        };
-        let mut tail = String::new();
-        // Quiet hours (or a quiet day) silence the alerts without the user muting anything.
-        let quiet_now = crate::alerts::params(&cfg).quiet.is_muted(jiff::ZonedDateTime::now().datetime());
-        if muted {
-            tail.push_str(&format!("\n{}", t!("Alerts muted")));
-        } else if quiet_now {
-            tail.push_str(&format!("\n{}", t!("Quiet hours until {}", cfg.quiet_to)));
-        }
-        let accounts = store.lock().ok().and_then(|s| s.accounts().ok()).unwrap_or_default();
-        if let Some(hint) = sync_hint(&accounts, now) {
-            tail.push_str(&format!("\n{hint}"));
-        }
+        let quiet_now = quiet_until.is_some();
+        // The hover card replaces the tooltip: never both.
+        let text = native.get().then(|| {
+            let head = next.as_ref().map_or_else(|| "OUTATIME".to_string(), |n| tip(n, now));
+            let mut tail = String::new();
+            if muted {
+                tail.push_str(&format!("\n{}", t!("Alerts muted")));
+            } else if let Some(until) = &quiet_until {
+                tail.push_str(&format!("\n{}", t!("Quiet hours until {}", until)));
+            }
+            if let Some(hint) = &hint {
+                tail.push_str(&format!("\n{hint}"));
+            }
+            fit_tooltip(&head, &tail)
+        });
         // Setting the tooltip is a shell call; skip it when the text has not changed.
-        let tip = fit_tooltip(&tip, &tail);
-        if *last_tip.borrow() != tip {
-            let _ = icon.set_tooltip(Some(tip.clone()));
-            *last_tip.borrow_mut() = tip;
+        if *last_tip.borrow() != text {
+            let _ = icon.set_tooltip(text.as_deref());
+            *last_tip.borrow_mut() = text;
         }
+        let cd = next.map(|n| n.countdown);
         // What the icon shows, most important first: muted for a while, quiet hours, privacy mode.
         let mode = if muted { 2 } else if quiet_now { 1 } else { 0 };
         let hide = privacy && cd.is_some();
@@ -407,6 +529,7 @@ pub fn start_countdown(tray: &Tray, store: Arc<Mutex<Store>>, config: Rc<RefCell
     let ticks = std::cell::Cell::new(0u32);
     timer.start(slint::TimerMode::Repeated, Duration::from_secs(1), move || {
         ticks.set(ticks.get() + 1);
+        crate::ui::tray_panel::choose_kind();
         if REFRESH.swap(false, std::sync::atomic::Ordering::Relaxed) || ticks.get() >= 15 {
             ticks.set(0);
             update();
@@ -414,22 +537,10 @@ pub fn start_countdown(tray: &Tray, store: Arc<Mutex<Store>>, config: Rc<RefCell
     });
     timer
 }
-/// Route tray and menu events to the windows. Tray icon events come from a handler on another
-/// thread, so they hop back to the UI thread through weak handles.
-pub fn connect(popover: &TrayPopover, settings: &SettingsWindow, alerts: Rc<Alerts>, mute: CheckMenuItem, privacy: CheckMenuItem, on_privacy: Rc<dyn Fn(bool)>) -> slint::Timer {
-    let popover_weak = popover.as_weak();
-    TrayIconEvent::set_event_handler(Some(move |event: TrayIconEvent| match event {
-        TrayIconEvent::Click { rect, button: MouseButton::Left, button_state: MouseButtonState::Up, .. } => {
-            remember(rect);
-            let icon = rect_tuple(rect);
-            let _ = popover_weak.upgrade_in_event_loop(move |p| platform::toggle_popover(&p, Some(icon)));
-        }
-        TrayIconEvent::Enter { rect, .. } | TrayIconEvent::Move { rect, .. } | TrayIconEvent::Click { rect, .. } => {
-            remember(rect);
-        }
-        _ => {}
-    }));
 
+/// Carry out the choices made in the native menu, which stands in for the drawn one while a screen
+/// reader is running.
+pub fn connect(popover: &TrayPopover, settings: &SettingsWindow, alerts: Rc<Alerts>, mute: CheckMenuItem, privacy: CheckMenuItem, on_privacy: Rc<dyn Fn(bool)>) -> slint::Timer {
     // Menu clicks arrive on a channel; poll it on the UI thread. Keep the returned timer alive.
     let popover_weak = popover.as_weak();
     let settings_weak = settings.as_weak();
@@ -445,7 +556,7 @@ pub fn connect(popover: &TrayPopover, settings: &SettingsWindow, alerts: Rc<Aler
                 }
                 ID_SETTINGS => {
                     if let Some(s) = settings_weak.upgrade() {
-                        platform::show_and_focus(s.window());
+                        platform::show_settings(&s);
                     }
                 }
                 ID_MUTE => {
@@ -486,7 +597,7 @@ mod tests {
             let a = s.events_between(now - 3600, now + 7200).unwrap().into_iter().find(|e| e.event.title == "A").unwrap();
             handled::record(&a, d);
         }
-        next_countdown(&Mutex::new(s), now, false, &Config::default())
+        next_event(&Mutex::new(s), now, &Config::default()).map(|n| (n.countdown.clone(), tip(&n, now)))
     }
 
     #[test]
@@ -518,7 +629,7 @@ mod tests {
 
     #[test]
     fn every_state_has_art_at_every_size() {
-        for state in ["base-normal", "base-soon", "base-urgent", "now", "joined", "quiet", "muted", "privacy-normal", "privacy-urgent", "idle"] {
+        for state in ["base-normal", "base-soon", "base-urgent", "now", "joined", "quiet", "muted", "privacy-normal", "privacy-urgent", "idle", "idle-on-blue"] {
             for size in SIZES {
                 let bytes = art_bytes(state, size).unwrap_or_else(|| panic!("{state} at {size}"));
                 let img = image::load_from_memory(bytes).unwrap().to_rgba8();
@@ -531,30 +642,36 @@ mod tests {
         assert_eq!(art("idle", 48).1, 32);
     }
 
+    /// Every text at every size, pixel by pixel, against the drawings of the design.
     #[test]
-    fn text_stays_on_the_flat_color_of_the_base_icons() {
-        for urgency_secs in [30, 5 * 60, 30 * 60] {
-            for size in SIZES {
-                let c = countdown(urgency_secs);
-                let (before, _) = art(match c.urgency { Urgency::Joined | Urgency::Normal => "base-normal", Urgency::Soon => "base-soon", Urgency::Urgent => "base-urgent" }, size);
-                for text in ["<1m", "12m", "23h", "5m", "3d"] {
-                    let mut px = before.clone();
-                    draw_text(&mut px, size, text);
-                    let (x0, y0, x1, y1) = text_box(size);
-                    let flat = &before[((y0 + (y1 - y0) / 2) * size + size / 2) * 4..][..4];
-                    let mut drawn = 0;
-                    for i in 0..size * size {
-                        if px[i * 4..i * 4 + 4] != before[i * 4..i * 4 + 4] {
-                            drawn += 1;
-                            assert_eq!(&before[i * 4..i * 4 + 4], flat, "{text} at {size}: pixel {i} was not the flat color");
-                            let (x, y) = (i % size, i / size);
-                            assert!((x0 - usize::from(size >= 32)..=x1 + usize::from(size >= 32)).contains(&x) && (y0..=y1).contains(&y), "{text} at {size}: pixel ({x},{y}) outside the text box");
+    fn every_text_matches_the_design() {
+        let sheet = include_str!("../../assets/tray/countdown.txt");
+        let mut lines = sheet.lines().skip(1);
+        let mut compared = 0;
+        while let Some(head) = lines.next() {
+            let (size, text) = head.split_once(' ').unwrap();
+            let size: usize = size.parse().unwrap();
+            let rows: Vec<&str> = lines.by_ref().take(size).collect();
+            for (urgency, base) in [(Urgency::Normal, "base-normal"), (Urgency::Soon, "base-soon"), (Urgency::Urgent, "base-urgent")] {
+                let color = if urgency == Urgency::Soon { INK } else { CREAM };
+                let (before, _) = art(base, size);
+                let (px, _) = countdown_icon(&Countdown { text: text.to_string(), urgency }, size);
+                for (y, row) in rows.iter().enumerate() {
+                    assert_eq!(row.len(), size, "{text} at {size}: row {y}");
+                    for (x, cell) in row.bytes().enumerate() {
+                        let i = (y * size + x) * 4;
+                        let what = format!("{text} at {size} on {base}: pixel ({x},{y})");
+                        match cell {
+                            b'#' => assert_eq!((&px[i..i + 3], px[i + 3]), (&color[..], 255), "{what}"),
+                            b'.' => assert_eq!((&px[i..i + 4], px[i + 3]), (&before[i..i + 4], 255), "{what}"),
+                            _ => assert_eq!(px[i + 3], 0, "{what}"),
                         }
                     }
-                    assert!(drawn > 8, "{text} at {size} is drawn");
                 }
             }
+            compared += 1;
         }
+        assert_eq!(compared, 4 * 90, "90 texts at the four sizes");
     }
 
     fn account(status: &str, last_sync: Option<i64>) -> crate::model::Account {
@@ -598,8 +715,12 @@ mod tests {
         let (px, size) = countdown_icon(&countdown(45 * 60), 32);
         assert_eq!((px.len(), size), (32 * 32 * 4, 32));
         assert_eq!(px[3], 0, "top-left corner is transparent");
-        let cream = px.chunks(4).filter(|p| p[..3] == [0xfb, 0xfa, 0xf7] && p[3] == 255).count();
+        let cream = px.chunks(4).filter(|p| p[..3] == CREAM && p[3] == 255).count();
         assert!(cream > 40, "text is drawn ({cream} pixels)");
+        // Dark on the yellow icon, and no cream at all there.
+        let (px, _) = countdown_icon(&countdown(5 * 60), 32);
+        let count = |color: [u8; 3]| px.chunks(4).filter(|p| p[..3] == color && p[3] == 255).count();
+        assert!(count(INK) > 40 && count(CREAM) == 0, "dark text on yellow");
     }
 
     /// Writes a contact sheet when OUTATIME_DUMP_ICONS names a file: one row per tray size, on a
@@ -632,10 +753,41 @@ mod tests {
         big.save(path).unwrap();
     }
     #[test]
+    fn the_title_icon_has_no_blue_on_a_blue_bar() {
+        let has = |on_blue: bool, c: [u8; 3]| title_icon(on_blue).0.chunks(4).any(|p| p[..3] == c && p[3] == 255);
+        assert!(has(false, [0x3d, 0x4f, 0xc4]) && !has(true, [0x3d, 0x4f, 0xc4]));
+        assert!(has(true, INK) && has(true, [0xff, 0xff, 0xff]));
+    }
+
+    /// The arrows of the app icon stand in the middle: same margin left and right (to a pixel: a tip and an end
+    /// round differently), top and bottom.
+    #[test]
+    fn the_icon_is_centred() {
+        let icons = SIZES.iter().map(|&n| idle_icon(n)).chain([1.0, 1.5, 2.0, 3.0].map(taskbar_icon));
+        for (px, n) in icons {
+            // A pixel is arrow when more than half covered: red is 0x3d in the square, 0xff in both arrows.
+            let arrow: Vec<(usize, usize)> =
+                (0..n * n).filter(|i| px[i * 4] > 158 && px[i * 4 + 3] == 255).map(|i| (i % n, i / n)).collect();
+            let margins = |at: fn(&(usize, usize)) -> usize| {
+                (arrow.iter().map(at).min().unwrap(), n - 1 - arrow.iter().map(at).max().unwrap())
+            };
+            let (across, down) = (margins(|p| p.0), margins(|p| p.1));
+            assert!(across.0.abs_diff(across.1) <= 1 && down.0 == down.1, "{n} px: {across:?} {down:?}");
+        }
+    }
+
+    #[test]
+    fn the_taskbar_icon_follows_the_scale() {
+        let sizes = [1.0, 1.25, 1.5, 2.0, 2.5, 4.0].map(|s| taskbar_icon(s).1);
+        assert_eq!(sizes, [24, 32, 40, 48, 64, 128]);
+    }
+
+    #[test]
     fn every_countdown_text_fits_in_the_icon() {
         for secs in [-1, 10, 59, 600, 3600, 36_000, 5 * 86_400] {
             let (px, _) = countdown_icon(&countdown(secs), 32);
-            assert!(px.chunks(4).any(|p| p[..3] == [0xfb, 0xfa, 0xf7]), "text for {secs}s");
+            let color = if countdown(secs).urgency == Urgency::Soon { INK } else { CREAM };
+            assert!(px.chunks(4).any(|p| p[..3] == color), "text for {secs}s");
         }
     }
 }

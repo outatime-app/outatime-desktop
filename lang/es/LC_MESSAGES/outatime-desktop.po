@@ -12,8 +12,17 @@ msgstr " · principal"
 msgid "<1m"
 msgstr "<1 min"
 
+msgid "A number alone is minutes. Blue when there is time, yellow in the last 10 minutes, orange in the last 2."
+msgstr "Un número solo son minutos. Azul cuando hay tiempo, amarillo en los últimos 10 minutos, naranja en los últimos 2."
+
 msgid "Accounts"
 msgstr "Cuentas"
+
+msgid "After 30 s, {}"
+msgstr "Tras 30 s, {}"
+
+msgid "Alerts are always on"
+msgstr "Las alertas están siempre activas"
 
 msgid "Alerts"
 msgstr "Alertas"
@@ -25,10 +34,55 @@ msgid "All day"
 msgstr "Todo el día"
 
 msgid "All screens"
-msgstr "Todas las pantallas"
+msgstr "Todas"
 
-msgid "App behavior and appearance."
-msgstr "Comportamiento y aspecto de la aplicación."
+msgid "Analytics"
+msgstr "Estadísticas de uso"
+
+msgid "Before a meeting"
+msgstr "Antes de una reunión"
+
+msgid "Blue means no alerts"
+msgstr "Azul significa sin alertas"
+
+msgid "Click a spot to place the alert."
+msgstr "Haz clic en un punto para colocar la alerta."
+
+msgid "Gets louder if you ignore it."
+msgstr "Sube si lo ignoras."
+
+msgid "In the tray"
+msgstr "En la bandeja"
+
+msgid "Look"
+msgstr "Aspecto"
+
+msgid "None"
+msgstr "Ninguna"
+
+msgid "On the alert"
+msgstr "En la alerta"
+
+msgid "Read only, straight from the provider"
+msgstr "Solo lectura, directamente del servicio"
+
+msgid "Read-only access, no server, no telemetry"
+msgstr "Acceso de solo lectura, sin servidor, sin telemetría"
+
+msgid "Reminder"
+msgstr "Recordatorio"
+
+msgid "Show it on my screen"
+msgstr "Mostrarla en mi pantalla"
+
+msgid "Sign-in tokens"
+msgstr "Tokens de acceso"
+
+msgid "Signed and checked before installing"
+msgstr "Firmadas y comprobadas antes de instalar"
+
+msgid "The final alert is off."
+msgstr "La alerta final está desactivada."
 
 msgid "Theme"
 msgstr "Tema"
@@ -63,14 +117,8 @@ msgstr "Campanilla"
 msgid "Choose"
 msgstr "Elegir"
 
-msgid "Choose which calendars alert you, and pick a color for each so you can tell them apart at a glance."
-msgstr "Elige qué calendarios te avisan y un color para cada uno para distinguirlos de un vistazo."
-
 msgid "Close"
 msgstr "Cerrar"
-
-msgid "Connect the accounts that hold your calendars. Read-only access."
-msgstr "Conecta las cuentas que contienen tus calendarios. Acceso de solo lectura."
 
 msgid "Connected"
 msgstr "Conectada"
@@ -83,9 +131,6 @@ msgstr "Oscuro"
 
 msgid "Details hidden"
 msgstr "Detalles ocultos"
-
-msgid "Details ↗"
-msgstr "Detalles ↗"
 
 msgid "Dismiss"
 msgstr "Descartar"
@@ -156,9 +201,6 @@ msgstr "Se detectan los enlaces de Meet, Zoom, Teams y Webex."
 msgid "Meeting"
 msgstr "Reunión"
 
-msgid "Meeting link detected"
-msgstr "Enlace de reunión detectado"
-
 msgid "Minutes from the click. Choices that end after the event disappear."
 msgstr "Minutos desde el clic. Las opciones que terminan después del evento desaparecen."
 
@@ -186,9 +228,6 @@ msgstr "Ninguna cuenta conectada"
 msgid "No notifications at all on the selected days."
 msgstr "Ninguna notificación en los días seleccionados."
 
-msgid "No popups or sounds during quiet hours or on quiet days. The tray icon keeps updating."
-msgstr "Sin ventanas ni sonidos en las horas o días de silencio. El icono de la bandeja sigue actualizándose."
-
 msgid "No screens found."
 msgstr "No se encontraron pantallas."
 
@@ -203,9 +242,6 @@ msgstr "Solo eventos con enlace de reunión"
 
 msgid "Open link"
 msgstr "Abrir enlace"
-
-msgid "Open ↗"
-msgstr "Abrir ↗"
 
 msgid "Pick several to get more than one reminder."
 msgstr "Elige varias para recibir más de un aviso."
@@ -239,9 +275,6 @@ msgstr "Salir de OUTATIME"
 
 msgid "Reconnect"
 msgstr "Reconectar"
-
-msgid "Remind me"
-msgstr "Recuérdamelo"
 
 msgid "Remind me again in"
 msgstr "Recuérdamelo de nuevo en"
@@ -324,9 +357,6 @@ msgstr "Empezó"
 msgid "Starting now"
 msgstr "Empieza ahora"
 
-msgid "Starts in"
-msgstr "Empieza en"
-
 msgid "Sun"
 msgstr "Dom"
 
@@ -344,6 +374,9 @@ msgstr "Idioma del sistema"
 
 msgid "System follows the Windows light or dark setting."
 msgstr "Sistema sigue el ajuste claro u oscuro de Windows."
+
+msgid "Theme, as you will see it"
+msgstr "El tema, tal como lo verás"
 
 msgid "This build has no Google client configured (see secrets/google_client.json)."
 msgstr "Esta compilación no tiene un cliente de Google configurado (consulta secrets/google_client.json)."
@@ -369,9 +402,6 @@ msgstr "Error al actualizar: {}"
 msgid "Updates are not available in this build."
 msgstr "Las actualizaciones no están disponibles en esta compilación."
 
-msgid "Use default"
-msgstr "Usar predeterminado"
-
 msgid "Updated to version {}. The update was installed successfully."
 msgstr "Actualizado a la versión {}. La actualización se instaló correctamente."
 
@@ -390,20 +420,38 @@ msgstr "Esperando a que el navegador termine de iniciar sesión…"
 msgid "Wed"
 msgstr "Mié"
 
+msgid "What you will hear"
+msgstr "Lo que oirás"
+
 msgid "What's new"
 msgstr "Novedades"
 
-msgid "When and where reminders appear."
-msgstr "Cuándo y dónde aparecen los avisos."
-
 msgid "While a full-screen app or presentation is active. The final alert still shows."
 msgstr "Mientras hay una aplicación a pantalla completa o una presentación activa. La alerta final se muestra igualmente."
+
+msgid "Windows Credential Manager"
+msgstr "Administrador de credenciales de Windows"
+
+msgid "With the calendars you turned on"
+msgstr "Con los calendarios que has activado"
 
 msgid "You are up to date."
 msgstr "Estás al día."
 
 msgid "You signed in as {}, but this account is {}."
 msgstr "Iniciaste sesión como {}, pero esta cuenta es {}."
+
+msgid "Your data stays here"
+msgstr "Tus datos se quedan aquí"
+
+msgid "Your day"
+msgstr "Tu día"
+
+msgid "Your quiet week"
+msgstr "Tu semana de silencio"
+
+msgid "in progress"
+msgstr "en curso"
 
 msgid "in {}"
 msgstr "en {}"
@@ -423,7 +471,13 @@ msgstr "sincronizado: {}"
 msgid "last sync {}"
 msgstr "última sincronización: {}"
 
+msgid "to start"
+msgstr "para empezar"
+
 msgid "to {}"
+msgstr "a las {}"
+
+msgid "until {}"
 msgstr "hasta las {}"
 
 msgid "{} in {}"
@@ -440,6 +494,9 @@ msgstr "hace {}"
 
 msgid "{} started"
 msgstr "{} ha empezado"
+
+msgid "{}, then the voice"
+msgstr "{}, luego la voz"
 
 msgid "{}h"
 msgstr "{} h"
@@ -471,17 +528,47 @@ msgstr "HTTP {}: {}"
 msgid "bad response: {}"
 msgstr "respuesta no válida: {}"
 
-msgid "Signed in to OUTATIME"
-msgstr "Sesión iniciada en OUTATIME"
+msgid "Signed in"
+msgstr "Sesión iniciada"
+
+msgid "Connect your calendar"
+msgstr "Conecta tu calendario"
+
+msgid "The sign-in opens in a new tab"
+msgstr "El inicio de sesión se abre en una pestaña nueva"
+
+msgid "Continue in the new tab."
+msgstr "Continúa en la pestaña nueva."
+
+msgid "Go back to OUTATIME to pick your calendars"
+msgstr "Vuelve a OUTATIME y elige tus calendarios"
+
+msgid "Go back to OUTATIME and try again"
+msgstr "Vuelve a OUTATIME e inténtalo de nuevo"
+
+msgid "Continue with {}"
+msgstr "Continuar con {}"
+
+msgid "OUTATIME only reads your calendars."
+msgstr "OUTATIME solo lee tus calendarios."
+
+msgid "Close now"
+msgstr "Cerrar ahora"
+
+msgid "Keep it open"
+msgstr "Mantener abierta"
+
+msgid "This tab closes by itself."
+msgstr "Esta pestaña se cierra sola."
+
+msgid "to closing"
+msgstr "para el cierre"
 
 msgid "Sign-in failed"
 msgstr "Error al iniciar sesión"
 
 msgid "You can close this tab."
 msgstr "Puedes cerrar esta pestaña."
-
-msgid "Google client is not configured in this build"
-msgstr "El cliente de Google no está configurado en esta compilación"
 
 msgid "cannot listen locally: {}"
 msgstr "no se puede escuchar en local: {}"
@@ -549,8 +636,8 @@ msgstr "Invitados"
 msgid "+{} more"
 msgstr "+{} más"
 
-msgid "Open in calendar ↗"
-msgstr "Abrir en el calendario ↗"
+msgid "Open in calendar"
+msgstr "Abrir en el calendario"
 
 msgid "Hide details"
 msgstr "Ocultar detalles"
@@ -569,9 +656,6 @@ msgstr "no"
 
 msgid "maybe"
 msgstr "quizás"
-
-msgid "no reply"
-msgstr "sin respuesta"
 
 msgid "Reset size"
 msgstr "Restablecer"
@@ -663,12 +747,6 @@ msgstr "Aviso de prueba"
 msgid "Sample calendar"
 msgstr "Calendario de ejemplo"
 
-msgid "Shows a sample popup with the position and size above."
-msgstr "Muestra un aviso de ejemplo con la posición y el tamaño de arriba."
-
-msgid "Show"
-msgstr "Mostrar"
-
 msgid "Bell"
 msgstr "Campana"
 
@@ -689,12 +767,6 @@ msgstr "Gorjeo"
 
 msgid "Click a sound to hear it."
 msgstr "Haz clic en un sonido para oírlo."
-
-msgid "Use the arrows to hear each sound."
-msgstr "Usa las flechas para escuchar cada sonido."
-
-msgid "no reminders"
-msgstr "sin recordatorios"
 
 msgid "No calendar connected yet"
 msgstr "Aún no hay ningún calendario conectado"
@@ -819,15 +891,6 @@ msgstr "Este tipo de cuenta se añade iniciando sesión."
 msgid "This account type is added with an address."
 msgstr "Este tipo de calendario se añade con una dirección."
 
-msgid "No calendars yet"
-msgstr "Aún no hay calendarios"
-
-msgid "Connect an account in Accounts and its calendars will show up here, ready to be switched on or off."
-msgstr "Conecta una cuenta en Cuentas y sus calendarios aparecerán aquí, listos para activar o desactivar."
-
-msgid "Go to Accounts"
-msgstr "Ir a Cuentas"
-
 msgid "Remove this account and its calendars?"
 msgstr "¿Quitar esta cuenta y sus calendarios?"
 
@@ -894,8 +957,6 @@ msgstr "Menos fundidos y transiciones, para una interfaz más sobria y ágil."
 msgid "Shortcuts"
 msgstr "Atajos"
 
-
-
 msgid "Join the meeting"
 msgstr "Unirse a la reunión"
 
@@ -956,20 +1017,11 @@ msgstr "Avisarme de problemas de sincronización"
 msgid "A note near the tray when an account keeps failing to sync."
 msgstr "Una nota junto a la bandeja cuando una cuenta no deja de fallar al sincronizar."
 
-msgid "Connect your accounts and choose which of their calendars alert you."
-msgstr "Conecta tus cuentas y elige cuáles de sus calendarios te avisan."
-
 msgid "{} of {} calendars on"
 msgstr "{} de {} calendarios activos"
 
 msgid "Info"
 msgstr "Info"
-
-msgid "About OUTATIME, updates and support."
-msgstr "Acerca de OUTATIME, actualizaciones y apoyo."
-
-msgid "Support"
-msgstr "Apoyo"
 
 msgid "Links"
 msgstr "Enlaces"
@@ -994,9 +1046,6 @@ msgstr "Recordatorios: según Alertas"
 
 msgid "Color"
 msgstr "Color"
-
-msgid "Done"
-msgstr "Listo"
 
 msgid "Pick a color"
 msgstr "Elegir un color"
@@ -1030,9 +1079,6 @@ msgstr "Anunciar por voz"
 
 msgid "Says how many seconds are left, once, after the sound."
 msgstr "Dice cuántos segundos faltan, una sola vez, después del sonido."
-
-msgid "Show final alert"
-msgstr "Mostrar aviso final"
 
 msgid "Voice"
 msgstr "Voz"
@@ -1076,29 +1122,17 @@ msgstr "{} en curso"
 msgid "Sound & voice"
 msgstr "Sonido y voz"
 
-msgid "What you hear when an alert appears."
-msgstr "Lo que oyes cuando aparece un aviso."
-
 msgid "Needs the final alert, which is off. Turn it on in Alerts."
 msgstr "Necesita la alerta final, que está desactivada. Actívala en Alertas."
 
 msgid "When to stay quiet"
 msgstr "Cuándo no molestar"
 
-msgid "When reminders leave you alone."
-msgstr "Cuándo los avisos te dejan tranquilo."
-
-msgid "Key combinations"
-msgstr "Combinaciones de teclas"
-
 msgid "During an alert"
 msgstr "Durante un aviso"
 
 msgid "At any time"
 msgstr "En cualquier momento"
-
-msgid "Keys to answer an alert or open the app."
-msgstr "Teclas para responder a un aviso o abrir la aplicación."
 
 msgid "Join the next meeting"
 msgstr "Unirse a la próxima reunión"
@@ -1117,3 +1151,12 @@ msgstr "Outatime necesita permiso para leer tus calendarios. Vuelve a iniciar se
 
 msgid "Microsoft did not return a refresh token. Try again."
 msgstr "Microsoft no ha devuelto un token de actualización. Inténtalo de nuevo."
+
+msgid "Turned off"
+msgstr "Desactivado"
+
+msgid "Turn off"
+msgstr "Desactivar"
+
+msgid "Restore the default"
+msgstr "Restaurar predeterminado"

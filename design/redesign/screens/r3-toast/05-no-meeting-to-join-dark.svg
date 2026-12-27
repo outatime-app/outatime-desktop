@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="340" height="120" viewBox="0 0 340 120"><clipPath id="clip"><rect width="340" height="120" rx="12"/></clipPath><g clip-path="url(#clip)"><rect width="340" height="120" fill="#1B2437"/>
+<rect x="0" y="0" width="52" height="120" rx="0" fill="#3D4FC4"/>
+<path d="M 14.75 53.75 L 29.75 53.75 L 29.75 66.25 L 14.75 66.25 Z M 29.75 58.75 L 37.25 54.38 L 37.25 65.63 L 29.75 61.25 Z" fill="none" stroke="#FFFFFF" stroke-width="2.375" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 313 17 L 323 27 M 323 17 L 313 27" fill="none" stroke="#9AA5B8" stroke-width="1.5833333333333333" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="68" y="33.6" font-family="Barlow" font-size="16" font-weight="700" fill="#EEF1F7" xml:space="preserve">No meeting to join</text>
+<text x="68" y="56.55" font-family="Barlow" font-size="13" font-weight="400" fill="#9AA5B8" xml:space="preserve">Nothing with a meeting link is running or</text>
+<text x="68" y="74.55" font-family="Barlow" font-size="13" font-weight="400" fill="#9AA5B8" xml:space="preserve">coming up today.</text>
+<rect x="52" y="116" width="288" height="4" rx="0" fill="#2E384C"/>
+<rect x="52" y="116" width="172.8" height="4" rx="0" fill="#FFC233"/>
+<rect x="0.5" y="0.5" width="339" height="119" rx="11.5" fill="none" stroke="#2E384C" stroke-width="1"/></g></svg>

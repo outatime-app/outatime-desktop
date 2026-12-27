@@ -8,9 +8,9 @@ use serde_json::Value;
 use crate::platform::links::{self, EntryPoint};
 use crate::model::{Account, Attendee, EventRec, ProviderKind, RemoteCalendar};
 use crate::providers::oauth::{self, OAuthConfig};
-use crate::providers::provider::{self, ApiError, CalendarSource, ConnectInput, Connected, Credential, EventsRequest, EventsResult, Provider};
+use crate::providers::provider::{ApiError, CalendarSource, ConnectInput, Connected, Credential, EventsRequest, EventsResult, Provider};
 use crate::timeutil::{local_day_start, rfc3339};
-use crate::{providers::http, providers::secrets};
+use crate::providers::{http::{self, text}, secrets};
 
 const API: &str = "https://www.googleapis.com/calendar/v3";
 
@@ -78,16 +78,8 @@ impl Provider for GoogleProvider {
             return Err(crate::t!("Outatime needs both calendar permissions. Sign in again and select all of them."));
         }
         let identity = self.account_email(&tokens.access_token).await.map_err(|e| e.to_string())?;
-        if let Some(expected) = expect {
-            if expected != identity {
-                return Err(provider::identity_mismatch(&identity, expected));
-            }
-        }
-        let Some(refresh) = tokens.refresh_token.as_deref() else {
-            return Err(crate::t!("Google did not return a refresh token. Remove the app's access in your Google account and try again."));
-        };
-        secrets::save(ProviderKind::Google, &identity, refresh).map_err(|e| crate::t!("Cannot store the sign-in securely: {}", e))?;
-        Ok(Connected { identity, label: None, credential: Credential::bearer(tokens.access_token, tokens.expires_in) })
+        let no_refresh = crate::t!("Google did not return a refresh token. Remove the app's access in your Google account and try again.");
+        oauth::finish_sign_in(ProviderKind::Google, identity, expect, tokens, no_refresh)
     }
 
     async fn authorize(&self, acc: &Account) -> Result<Credential, ApiError> {
@@ -166,7 +158,6 @@ fn encode_path(s: &str) -> String {
 }
 
 pub fn parse_calendar_list(v: &Value) -> Vec<RemoteCalendar> {
-    let s = |x: &Value| x.as_str().unwrap_or_default().to_string();
     v["items"]
         .as_array()
         .map(|items| {
@@ -175,13 +166,13 @@ pub fn parse_calendar_list(v: &Value) -> Vec<RemoteCalendar> {
                 .filter(|c| !c["deleted"].as_bool().unwrap_or(false) && !c["hidden"].as_bool().unwrap_or(false))
                 .filter(|c| c["id"].is_string())
                 .map(|c| RemoteCalendar {
-                    remote_id: s(&c["id"]),
-                    name: if c["summaryOverride"].is_string() { s(&c["summaryOverride"]) } else { s(&c["summary"]) },
-                    color: if c["backgroundColor"].is_string() { s(&c["backgroundColor"]) } else { "#5b6bb5".into() },
+                    remote_id: text(&c["id"]),
+                    name: if c["summaryOverride"].is_string() { text(&c["summaryOverride"]) } else { text(&c["summary"]) },
+                    color: if c["backgroundColor"].is_string() { text(&c["backgroundColor"]) } else { "#5b6bb5".into() },
                     primary: c["primary"].as_bool().unwrap_or(false),
                     selected: c["selected"].as_bool().unwrap_or(false),
-                    access_role: s(&c["accessRole"]),
-                    time_zone: s(&c["timeZone"]),
+                    access_role: text(&c["accessRole"]),
+                    time_zone: text(&c["timeZone"]),
                 })
                 .collect()
         })
@@ -217,7 +208,6 @@ fn parse_when(w: &Value) -> Option<(i64, bool, String)> {
 }
 
 pub fn parse_event(e: &Value) -> Option<EventRec> {
-    let s = |x: &Value| x.as_str().unwrap_or_default().to_string();
     let (start, all_day, start_tz) = parse_when(&e["start"])?;
     let (end, _, _) = parse_when(&e["end"]).unwrap_or((start, all_day, String::new()));
 
@@ -226,9 +216,9 @@ pub fn parse_event(e: &Value) -> Option<EventRec> {
         .map(|a| {
             a.iter()
                 .map(|x| Attendee {
-                    name: s(&x["displayName"]),
-                    email: s(&x["email"]),
-                    response: s(&x["responseStatus"]),
+                    name: text(&x["displayName"]),
+                    email: text(&x["email"]),
+                    response: text(&x["responseStatus"]),
                     organizer: x["organizer"].as_bool().unwrap_or(false),
                     is_self: x["self"].as_bool().unwrap_or(false),
                     optional: x["optional"].as_bool().unwrap_or(false),
@@ -253,32 +243,32 @@ pub fn parse_event(e: &Value) -> Option<EventRec> {
                 .collect()
         })
         .unwrap_or_default();
-    let location = s(&e["location"]);
-    let description = s(&e["description"]);
+    let location = text(&e["location"]);
+    let description = text(&e["description"]);
     let links = links::extract(&entry_points, e["hangoutLink"].as_str().unwrap_or_default(), &location, &description);
 
     Some(EventRec {
-        remote_id: s(&e["id"]),
-        ical_uid: s(&e["iCalUID"]),
-        html_link: s(&e["htmlLink"]),
-        title: if e["summary"].is_string() { s(&e["summary"]) } else { "(No title)".into() },
+        remote_id: text(&e["id"]),
+        ical_uid: text(&e["iCalUID"]),
+        html_link: text(&e["htmlLink"]),
+        title: if e["summary"].is_string() { text(&e["summary"]) } else { "(No title)".into() },
         start,
         end,
         all_day,
         start_tz,
         location,
         description,
-        status: s(&e["status"]),
-        recurring_id: s(&e["recurringEventId"]),
-        organizer_email: s(&e["organizer"]["email"]),
+        status: text(&e["status"]),
+        recurring_id: text(&e["recurringEventId"]),
+        organizer_email: text(&e["organizer"]["email"]),
         organizer_self: e["organizer"]["self"].as_bool().unwrap_or(false),
-        creator_email: s(&e["creator"]["email"]),
+        creator_email: text(&e["creator"]["email"]),
         creator_self: e["creator"]["self"].as_bool().unwrap_or(false),
         my_response,
-        transparency: if e["transparency"].is_string() { s(&e["transparency"]) } else { "opaque".into() },
-        visibility: s(&e["visibility"]),
-        event_type: if e["eventType"].is_string() { s(&e["eventType"]) } else { "default".into() },
-        updated: s(&e["updated"]),
+        transparency: if e["transparency"].is_string() { text(&e["transparency"]) } else { "opaque".into() },
+        visibility: text(&e["visibility"]),
+        event_type: if e["eventType"].is_string() { text(&e["eventType"]) } else { "default".into() },
+        updated: text(&e["updated"]),
         attachments_json: e["attachments"].to_string(),
         attendees,
         links,

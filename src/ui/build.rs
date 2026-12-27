@@ -25,10 +25,10 @@ pub struct DayView {
     pub list: Vec<(EventItem, Urls)>,
 }
 
-/// Supplies popover content: fake data in preview mode, the local cache in the real app.
 /// Dots drawn under a day number in the picker.
 pub const MAX_MARKS: usize = 3;
 
+/// Supplies popover content: fake data in preview mode, the local cache in the real app.
 pub trait DaySource: Send + Sync {
     fn days(&self) -> usize;
     fn view(&self, day: usize) -> DayView;
@@ -198,47 +198,21 @@ pub fn build_popover(settings: &SettingsWindow, start_day: usize, source: Source
         });
     }
 
-    {
+    // Opens a link of the day on screen: of the next event, or of a row of the list.
+    let open_link = |of: fn(&DayView, i32) -> Option<String>| {
         let (weak, source) = (popover.as_weak(), source.clone());
-        popover.on_join(move || {
-            if let Some(p) = weak.upgrade() {
-                if let Some((_, _, urls)) = source.view(current_day(&p, source.as_ref())).next {
-                    crate::platform::links::open(&urls.join);
-                }
+        move |i| {
+            if let Some(url) = weak.upgrade().and_then(|p| of(&source.view(current_day(&p, source.as_ref())), i)) {
+                crate::platform::links::open(&url);
             }
-        });
-    }
-    {
-        let (weak, source) = (popover.as_weak(), source.clone());
-        popover.on_open_next(move || {
-            if let Some(p) = weak.upgrade() {
-                if let Some((_, _, urls)) = source.view(current_day(&p, source.as_ref())).next {
-                    crate::platform::links::open(&urls.details);
-                }
-            }
-        });
-    }
-    {
-        let (weak, source) = (popover.as_weak(), source.clone());
-        popover.on_open_event(move |i| {
-            if let Some(p) = weak.upgrade() {
-                if let Some((_, urls)) = source.view(current_day(&p, source.as_ref())).list.get(i as usize) {
-                    crate::platform::links::open(&urls.details);
-                }
-            }
-        });
-    }
-
-    {
-        let (weak, source) = (popover.as_weak(), source.clone());
-        popover.on_join_event(move |i| {
-            if let Some(p) = weak.upgrade() {
-                if let Some((_, urls)) = source.view(current_day(&p, source.as_ref())).list.get(i as usize) {
-                    crate::platform::links::open(&urls.join);
-                }
-            }
-        });
-    }
+        }
+    };
+    let next = open_link(|day, _| day.next.as_ref().map(|(_, _, urls)| urls.join.clone()));
+    popover.on_join(move || next(0));
+    let next = open_link(|day, _| day.next.as_ref().map(|(_, _, urls)| urls.details.clone()));
+    popover.on_open_next(move || next(0));
+    popover.on_open_event(open_link(|day, i| day.list.get(i as usize).map(|(_, urls)| urls.details.clone())));
+    popover.on_join_event(open_link(|day, i| day.list.get(i as usize).map(|(_, urls)| urls.join.clone())));
 
     {
         let weak = popover.as_weak();
@@ -263,14 +237,14 @@ pub fn build_popover(settings: &SettingsWindow, start_day: usize, source: Source
     let settings_weak = settings.as_weak();
     popover.on_open_settings(move || {
         if let Some(s) = settings_weak.upgrade() {
-            platform::show_and_focus(s.window());
+            platform::show_settings(&s);
         }
     });
     let settings_weak = settings.as_weak();
     popover.on_open_update(move || {
         if let Some(s) = settings_weak.upgrade() {
             s.set_page(6); // Info
-            platform::show_and_focus(s.window());
+            platform::show_settings(&s);
         }
     });
     popover
@@ -280,6 +254,7 @@ pub fn build_popover(settings: &SettingsWindow, start_day: usize, source: Source
 pub fn build_settings() -> SettingsWindow {
     let s = SettingsWindow::new().unwrap();
     platform::setup_frame_theme(&s);
+    crate::ui::samples::tray_icons(&s);
     s.set_tagline(crate::ui::brand::pick("").into());
     let weak = s.as_weak();
     s.on_tagline_tick(move || {
