@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="470" height="392" viewBox="0 0 470 392"><clipPath id="clip"><rect width="470" height="392" rx="12"/></clipPath><g clip-path="url(#clip)"><rect width="470" height="392" fill="#FFFFFF"/>
+<g id="header">
+<rect x="0" y="0" width="470" height="226" rx="0" fill="#3D4FC4"/>
+<text x="26" y="35.25" font-family="Barlow" font-size="15" font-weight="500" fill="#FFFFFF" xml:space="preserve">Details hidden</text>
+<text x="26" y="127.4" font-family="Barlow Condensed" font-size="44" font-weight="700" fill="#FFFFFF" xml:space="preserve">Meeting</text>
+<path d="M 368.00 41.20 L 368.00 28.00 M 374.98 41.57 L 376.36 28.44" fill="none" stroke="#FFFFFF" stroke-width="2.962962962962963" stroke-linecap="round" stroke-linejoin="round" opacity="0.32"/>
+<path d="M 381.89 42.66 L 384.63 29.75 M 388.64 44.47 L 392.72 31.92 M 395.17 46.98 L 400.54 34.92 M 401.40 50.15 L 408.00 38.72 M 407.26 53.96 L 415.02 43.28 M 412.70 58.36 L 421.53 48.55 M 417.64 63.30 L 427.45 54.47 M 422.04 68.74 L 432.72 60.98 M 425.85 74.60 L 437.28 68.00 M 429.02 80.83 L 441.08 75.46 M 431.53 87.36 L 444.08 83.28 M 433.34 94.11 L 446.25 91.37 M 434.43 101.02 L 447.56 99.64 M 434.80 108.00 L 448.00 108.00 M 434.43 114.98 L 447.56 116.36 M 433.34 121.89 L 446.25 124.63 M 431.53 128.64 L 444.08 132.72 M 429.02 135.17 L 441.08 140.54 M 425.85 141.40 L 437.28 148.00 M 422.04 147.26 L 432.72 155.02 M 417.64 152.70 L 427.45 161.53 M 412.70 157.64 L 421.53 167.45 M 407.26 162.04 L 415.02 172.72 M 401.40 165.85 L 408.00 177.28 M 395.17 169.02 L 400.54 181.08 M 388.64 171.53 L 392.72 184.08 M 381.89 173.34 L 384.63 186.25 M 374.98 174.43 L 376.36 187.56 M 368.00 174.80 L 368.00 188.00 M 361.02 174.43 L 359.64 187.56 M 354.11 173.34 L 351.37 186.25 M 347.36 171.53 L 343.28 184.08 M 340.83 169.02 L 335.46 181.08 M 334.60 165.85 L 328.00 177.28 M 328.74 162.04 L 320.98 172.72 M 323.30 157.64 L 314.47 167.45 M 318.36 152.70 L 308.55 161.53 M 313.96 147.26 L 303.28 155.02 M 310.15 141.40 L 298.72 148.00 M 306.98 135.17 L 294.92 140.54 M 304.47 128.64 L 291.92 132.72 M 302.66 121.89 L 289.75 124.63 M 301.57 114.98 L 288.44 116.36 M 301.20 108.00 L 288.00 108.00 M 301.57 101.02 L 288.44 99.64 M 302.66 94.11 L 289.75 91.37 M 304.47 87.36 L 291.92 83.28 M 306.98 80.83 L 294.92 75.46 M 310.15 74.60 L 298.72 68.00 M 313.96 68.74 L 303.28 60.98 M 318.36 63.30 L 308.55 54.47 M 323.30 58.36 L 314.47 48.55 M 328.74 53.96 L 320.98 43.28 M 334.60 50.15 L 328.00 38.72 M 340.83 46.98 L 335.46 34.92 M 347.36 44.47 L 343.28 31.92 M 354.11 42.66 L 351.37 29.75 M 361.02 41.57 L 359.64 28.44" fill="none" stroke="#FFC233" stroke-width="2.962962962962963" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="340.34" y="115.6" font-family="Barlow Condensed" font-size="40" font-weight="600" fill="#FFFFFF" xml:space="preserve">1:56</text>
+<text x="346.64" y="135.02" font-family="Barlow" font-size="13.200000000000001" font-weight="500" fill="#FFFFFF" xml:space="preserve">to start</text>
+<path d="M 438.29 21 C 441.96 14.58 452.04 14.58 455.71 21 C 452.04 27.42 441.96 27.42 438.29 21 Z M 447 18.43 C 447.92 18.43 448.76 18.92 449.22 19.72 C 449.69 20.51 449.69 21.49 449.22 22.28 C 448.76 23.08 447.92 23.57 447 23.57 C 446.08 23.57 445.24 23.08 444.78 22.28 C 444.31 21.49 444.31 20.51 444.78 19.72 C 445.24 18.92 446.08 18.43 447 18.43 Z M 440.58 28.33 L 453.42 13.67" fill="none" stroke="#FFFFFF" stroke-width="1.7416666666666665" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g id="join">
+<rect x="24" y="238" width="422" height="48" rx="8" fill="#0F1B2D"/>
+<text x="185.96" y="267.95" font-family="Barlow" font-size="17" font-weight="600" fill="#FFFFFF" xml:space="preserve">Join meeting</text>
+<rect x="395.8" y="253.5" width="35.7" height="17" rx="4.5" fill="#0F1B2D" stroke="#FFFFFF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="400.3" y="265.85" font-family="Barlow" font-size="11" font-weight="600" fill="#FFFFFF" xml:space="preserve">Enter</text>
+</g>
+<g id="buttons">
+<rect x="24.5" y="298.5" width="122.22" height="39" rx="7.5" fill="none" stroke="#B9C1CF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="46.24" y="322.9" font-family="Barlow" font-size="14" font-weight="600" fill="#0F1B2D" xml:space="preserve">Snooze 1 min</text>
+<rect x="123.72" y="289.5" width="17" height="17" rx="4.5" fill="#F3F5F9" stroke="#B9C1CF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="128.97" y="301.85" font-family="Barlow" font-size="11" font-weight="600" fill="#0F1B2D" xml:space="preserve">S</text>
+<rect x="155.72" y="298.5" width="102.59" height="39" rx="7.5" fill="none" stroke="#B9C1CF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="177.46" y="322.9" font-family="Barlow" font-size="14" font-weight="600" fill="#0F1B2D" xml:space="preserve">Postpone</text>
+<rect x="267.31" y="298.5" width="77.6" height="39" rx="7.5" fill="none" stroke="#B9C1CF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="289.05" y="322.9" font-family="Barlow" font-size="14" font-weight="600" fill="#0F1B2D" xml:space="preserve">Close</text>
+<rect x="321.91" y="289.5" width="17" height="17" rx="4.5" fill="#F3F5F9" stroke="#B9C1CF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="327.07" y="301.85" font-family="Barlow" font-size="11" font-weight="600" fill="#0F1B2D" xml:space="preserve">C</text>
+<rect x="353.91" y="298.5" width="91.59" height="39" rx="7.5" fill="none" stroke="#B9C1CF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="375.65" y="322.9" font-family="Barlow" font-size="14" font-weight="600" fill="#B42318" xml:space="preserve">Dismiss</text>
+</g>
+<text x="119.63" y="369.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">Hold Alt and press the key shown on a button</text>
+<rect x="0.5" y="0.5" width="469" height="391" rx="11.5" fill="none" stroke="#C9D0DC" stroke-width="1"/></g></svg>

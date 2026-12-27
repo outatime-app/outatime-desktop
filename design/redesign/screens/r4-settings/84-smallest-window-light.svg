@@ -1,0 +1,169 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="560" viewBox="0 0 760 560"><clipPath id="clip"><rect width="760" height="560" rx="0"/></clipPath><g clip-path="url(#clip)"><rect width="760" height="560" fill="#F3F5F9"/>
+<g id="column">
+<rect x="96" y="0" width="400" height="560" rx="0" fill="#FFFFFF"/>
+</g>
+<g id="rail">
+<rect x="0" y="0" width="96" height="560" rx="0" fill="#3D4FC4"/>
+<rect x="28" y="14" width="40" height="40" rx="8.75" fill="#0F1B2D"/>
+<path d="M 48 23.06 L 48 18.69 M 53.47 24.53 L 55.66 20.74 M 57.47 28.53 L 61.26 26.34" fill="none" stroke="#FFFFFF" stroke-width="2.625" stroke-linecap="round" stroke-linejoin="round" opacity="0.38"/>
+<path d="M 58.94 34 L 63.31 34 M 57.47 39.47 L 61.26 41.66 M 53.47 43.47 L 55.66 47.26 M 48 44.94 L 48 49.31 M 42.53 43.47 L 40.34 47.26 M 38.53 39.47 L 34.74 41.66 M 37.06 34 L 32.69 34 M 38.53 28.53 L 34.74 26.34 M 42.53 24.53 L 40.34 20.74" fill="none" stroke="#FFC233" stroke-width="2.625" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 42.69 29.31 L 47.38 34 L 42.69 38.69 M 48.31 29.31 L 53 34 L 48.31 38.69" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="10.4" y="75.6" font-family="Racing Sans One" font-size="16" font-weight="400" fill="#FFFFFF" xml:space="preserve">OUTATIME</text>
+<path d="M 41.58 103.5 L 54.42 103.5 L 54.42 116.33 L 41.58 116.33 Z M 41.58 107.63 L 54.42 107.63 M 45.25 101.21 L 45.25 104.42 M 50.75 101.21 L 50.75 104.42" fill="none" stroke="#FFFFFF" stroke-width="1.7416666666666665" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="21.58" y="135.2" font-family="Barlow" font-size="12" font-weight="600" fill="#FFFFFF" xml:space="preserve">Calendars</text>
+<rect x="8" y="152" width="80" height="56" rx="8" fill="#FFFFFF"/>
+<path d="M 42.5 175.13 L 53.5 175.13 L 52.13 172.83 L 52.13 169.17 C 52.13 166.88 50.29 165.04 48 165.04 C 45.71 165.04 43.88 166.88 43.88 169.17 L 43.88 172.83 Z M 46.63 177.88 L 49.38 177.88 M 48 163.21 L 48 164.58" fill="none" stroke="#3D4FC4" stroke-width="1.7416666666666665" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="31.97" y="197.2" font-family="Barlow" font-size="12" font-weight="600" fill="#3D4FC4" xml:space="preserve">Alerts</text>
+<path d="M 40.67 230.71 L 43.88 230.71 L 48 227.04 L 48 238.96 L 43.88 235.29 L 40.67 235.29 Z M 51.21 230.25 C 52.58 231.9 52.58 234.1 51.21 235.75 M 53.5 227.96 C 56.25 230.98 56.25 235.02 53.5 238.04" fill="none" stroke="#FFFFFF" stroke-width="1.7416666666666665" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="10.4" y="259.2" font-family="Barlow" font-size="12" font-weight="600" fill="#FFFFFF" xml:space="preserve">Sound &amp; voice</text>
+<path d="M 54.88 297.29 C 49.38 299.58 43.88 294.08 46.17 288.13 C 42.5 289.5 40.67 292.71 41.13 295.92 C 42.04 302.33 51.21 304.17 54.88 297.29 Z" fill="none" stroke="#FFFFFF" stroke-width="1.7416666666666665" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="17.95" y="321.2" font-family="Barlow" font-size="12" font-weight="600" fill="#FFFFFF" xml:space="preserve">Quiet hours</text>
+<path d="M 39.75 351.96 L 56.25 351.96 L 56.25 362.04 L 39.75 362.04 Z M 42.96 355.17 L 43.42 355.17 M 46.17 355.17 L 46.63 355.17 M 49.38 355.17 L 49.83 355.17 M 52.58 355.17 L 53.04 355.17 M 44.33 358.83 L 51.67 358.83" fill="none" stroke="#FFFFFF" stroke-width="1.7416666666666665" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="21.72" y="383.2" font-family="Barlow" font-size="12" font-weight="600" fill="#FFFFFF" xml:space="preserve">Shortcuts</text>
+<path d="M 40.67 414.42 L 55.33 414.42 M 40.67 419 L 55.33 419 M 40.67 423.58 L 55.33 423.58 M 45.25 412.58 L 45.25 416.25 M 50.75 417.17 L 50.75 420.83 M 43.88 421.75 L 43.88 425.42" fill="none" stroke="#FFFFFF" stroke-width="1.7416666666666665" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="27.74" y="445.2" font-family="Barlow" font-size="12" font-weight="600" fill="#FFFFFF" xml:space="preserve">General</text>
+<path d="M 48 504.75 C 50.95 504.75 53.67 506.33 55.14 508.88 C 56.62 511.42 56.62 514.58 55.14 517.13 C 53.67 519.67 50.95 521.25 48 521.25 C 45.05 521.25 42.33 519.67 40.86 517.13 C 39.38 514.58 39.38 511.42 40.86 508.88 C 42.33 506.33 45.05 504.75 48 504.75 Z M 48 512.08 L 48 517.13 M 48 508.97 L 48 509.06" fill="none" stroke="#FFFFFF" stroke-width="1.7416666666666665" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="37.57" y="539.2" font-family="Barlow" font-size="12" font-weight="600" fill="#FFFFFF" xml:space="preserve">Info</text>
+</g>
+<g id="title">
+<text x="120" y="53.9" font-family="Barlow" font-size="34" font-weight="700" fill="#0F1B2D" xml:space="preserve">Alerts</text>
+</g>
+<g id="search">
+<rect x="120" y="70" width="364" height="36" rx="8" fill="#E9ECF5"/>
+<path d="M 137.88 82.38 C 139.48 82.38 140.97 83.23 141.78 84.63 C 142.58 86.02 142.58 87.73 141.78 89.13 C 140.97 90.52 139.48 91.38 137.88 91.38 C 136.27 91.38 134.79 90.52 133.98 89.13 C 133.17 87.73 133.17 86.02 133.98 84.63 C 134.79 83.23 136.27 82.38 137.88 82.38 Z M 141.25 90.25 L 145 94" fill="none" stroke="#566275" stroke-width="1.4249999999999998" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="156" y="92.9" font-family="Barlow" font-size="14" font-weight="400" fill="#566275" xml:space="preserve">Search settings</text>
+<text x="440.4" y="92.2" font-family="Barlow" font-size="12" font-weight="400" fill="#566275" xml:space="preserve">Ctrl+F</text>
+</g>
+<text x="120" y="144.65" font-family="Barlow" font-size="19" font-weight="700" fill="#0F1B2D" xml:space="preserve">Timing</text>
+<text x="392.26" y="143.38" font-family="Barlow" font-size="12.5" font-weight="600" fill="#3D4FC4" xml:space="preserve">Restore defaults</text>
+<rect x="120" y="155" width="364" height="2" rx="0" fill="#0F1B2D"/>
+<text x="120" y="184.25" font-family="Barlow" font-size="15" font-weight="600" fill="#0F1B2D" xml:space="preserve">Remind me before</text>
+<text x="120" y="203.55" font-family="Barlow" font-size="13" font-weight="400" fill="#566275" xml:space="preserve">Pick several to get more than one reminder.</text>
+<rect x="120" y="217" width="364" height="36" rx="8" fill="#E9ECF5"/>
+<text x="149.35" y="239.9" font-family="Barlow" font-size="14" font-weight="500" fill="#0F1B2D" xml:space="preserve">1m</text>
+<rect x="195.2" y="220" width="69.2" height="30" rx="6" fill="#3D4FC4"/>
+<text x="220.14" y="239.9" font-family="Barlow" font-size="14" font-weight="600" fill="#FFFFFF" xml:space="preserve">2m</text>
+<text x="292.56" y="239.9" font-family="Barlow" font-size="14" font-weight="500" fill="#0F1B2D" xml:space="preserve">5m</text>
+<rect x="339.6" y="220" width="69.2" height="30" rx="6" fill="#3D4FC4"/>
+<text x="361.95" y="239.9" font-family="Barlow" font-size="14" font-weight="600" fill="#FFFFFF" xml:space="preserve">10m</text>
+<text x="432.99" y="239.9" font-family="Barlow" font-size="14" font-weight="500" fill="#0F1B2D" xml:space="preserve">30m</text>
+<text x="120" y="281.25" font-family="Barlow" font-size="15" font-weight="600" fill="#0F1B2D" xml:space="preserve">Snooze for</text>
+<text x="120" y="300.55" font-family="Barlow" font-size="13" font-weight="400" fill="#566275" xml:space="preserve">Never goes past the final alert.</text>
+<rect x="120" y="314" width="364" height="36" rx="8" fill="#E9ECF5"/>
+<text x="151.4" y="336.9" font-family="Barlow" font-size="14" font-weight="500" fill="#0F1B2D" xml:space="preserve">1 min</text>
+<rect x="213.25" y="317" width="87.25" height="30" rx="6" fill="#3D4FC4"/>
+<text x="240.22" y="336.9" font-family="Barlow" font-size="14" font-weight="600" fill="#FFFFFF" xml:space="preserve">2 min</text>
+<text x="330.7" y="336.9" font-family="Barlow" font-size="14" font-weight="500" fill="#0F1B2D" xml:space="preserve">5 min</text>
+<text x="418.19" y="336.9" font-family="Barlow" font-size="14" font-weight="500" fill="#0F1B2D" xml:space="preserve">10 min</text>
+<text x="120" y="378.25" font-family="Barlow" font-size="15" font-weight="600" fill="#0F1B2D" xml:space="preserve">Final alert</text>
+<text x="120" y="397.55" font-family="Barlow" font-size="13" font-weight="400" fill="#566275" xml:space="preserve">Reopens before the start unless you dismiss the event.</text>
+<rect x="120" y="411" width="364" height="36" rx="8" fill="#E9ECF5"/>
+<text x="157.13" y="433.9" font-family="Barlow" font-size="14" font-weight="500" fill="#0F1B2D" xml:space="preserve">Off</text>
+<text x="245.94" y="433.9" font-family="Barlow" font-size="14" font-weight="500" fill="#0F1B2D" xml:space="preserve">15 s</text>
+<rect x="303.5" y="414" width="87.25" height="30" rx="6" fill="#3D4FC4"/>
+<text x="334.58" y="433.9" font-family="Barlow" font-size="14" font-weight="600" fill="#FFFFFF" xml:space="preserve">30 s</text>
+<text x="424.94" y="433.9" font-family="Barlow" font-size="14" font-weight="500" fill="#0F1B2D" xml:space="preserve">60 s</text>
+<text x="120" y="475.25" font-family="Barlow" font-size="15" font-weight="600" fill="#0F1B2D" xml:space="preserve">Postpone choices</text>
+<text x="120" y="494.55" font-family="Barlow" font-size="13" font-weight="400" fill="#566275" xml:space="preserve">Minutes from the click. Choices that end after the event</text>
+<text x="120" y="511.55" font-family="Barlow" font-size="13" font-weight="400" fill="#566275" xml:space="preserve">disappear.</text>
+<rect x="120" y="525" width="364" height="36" rx="8" fill="#E9ECF5"/>
+<rect x="123" y="528" width="69.2" height="30" rx="6" fill="#3D4FC4"/>
+<text x="147.94" y="547.9" font-family="Barlow" font-size="14" font-weight="600" fill="#FFFFFF" xml:space="preserve">2m</text>
+<rect x="195.2" y="528" width="69.2" height="30" rx="6" fill="#3D4FC4"/>
+<text x="220.29" y="547.9" font-family="Barlow" font-size="14" font-weight="600" fill="#FFFFFF" xml:space="preserve">5m</text>
+<rect x="267.4" y="528" width="69.2" height="30" rx="6" fill="#3D4FC4"/>
+<text x="289.75" y="547.9" font-family="Barlow" font-size="14" font-weight="600" fill="#FFFFFF" xml:space="preserve">10m</text>
+<text x="362.29" y="547.9" font-family="Barlow" font-size="14" font-weight="500" fill="#0F1B2D" xml:space="preserve">15m</text>
+<text x="432.99" y="547.9" font-family="Barlow" font-size="14" font-weight="500" fill="#0F1B2D" xml:space="preserve">30m</text>
+<text x="120" y="607.65" font-family="Barlow" font-size="19" font-weight="700" fill="#0F1B2D" xml:space="preserve">Which events</text>
+<text x="392.26" y="606.38" font-family="Barlow" font-size="12.5" font-weight="600" fill="#3D4FC4" xml:space="preserve">Restore defaults</text>
+<rect x="120" y="618" width="364" height="2" rx="0" fill="#0F1B2D"/>
+<text x="120" y="649.25" font-family="Barlow" font-size="15" font-weight="600" fill="#0F1B2D" xml:space="preserve">Only events with a meeting link</text>
+<text x="120" y="667.55" font-family="Barlow" font-size="13" font-weight="400" fill="#566275" xml:space="preserve">Meet, Zoom, Teams and Webex links are detected.</text>
+<rect x="440" y="641" width="44" height="24" rx="12" fill="#B9C1CF"/>
+<ellipse cx="452" cy="653" rx="9" ry="9" fill="#FFFFFF"/>
+<text x="120" y="701.25" font-family="Barlow" font-size="15" font-weight="600" fill="#0F1B2D" xml:space="preserve">Skip all-day events</text>
+<rect x="440" y="685" width="44" height="24" rx="12" fill="#3D4FC4"/>
+<ellipse cx="472" cy="697" rx="9" ry="9" fill="#FFFFFF"/>
+<text x="120" y="739.25" font-family="Barlow" font-size="15" font-weight="600" fill="#0F1B2D" xml:space="preserve">Skip declined events</text>
+<rect x="440" y="723" width="44" height="24" rx="12" fill="#3D4FC4"/>
+<ellipse cx="472" cy="735" rx="9" ry="9" fill="#FFFFFF"/>
+<text x="120" y="793.65" font-family="Barlow" font-size="19" font-weight="700" fill="#0F1B2D" xml:space="preserve">Where it appears</text>
+<text x="392.26" y="792.38" font-family="Barlow" font-size="12.5" font-weight="600" fill="#3D4FC4" xml:space="preserve">Restore defaults</text>
+<rect x="120" y="804" width="364" height="2" rx="0" fill="#0F1B2D"/>
+<text x="120" y="833.25" font-family="Barlow" font-size="15" font-weight="600" fill="#0F1B2D" xml:space="preserve">Show alert on</text>
+<rect x="120" y="847" width="364" height="36" rx="8" fill="#E9ECF5"/>
+<rect x="123" y="850" width="117.33" height="30" rx="6" fill="#3D4FC4"/>
+<text x="157.57" y="869.9" font-family="Barlow" font-size="14" font-weight="600" fill="#FFFFFF" xml:space="preserve">Primary</text>
+<text x="268.51" y="869.9" font-family="Barlow" font-size="14" font-weight="500" fill="#0F1B2D" xml:space="preserve">All screens</text>
+<text x="399.36" y="869.9" font-family="Barlow" font-size="14" font-weight="500" fill="#0F1B2D" xml:space="preserve">Choose</text>
+<text x="120" y="913.25" font-family="Barlow" font-size="15" font-weight="600" fill="#0F1B2D" xml:space="preserve">Privacy mode</text>
+<text x="120" y="931.55" font-family="Barlow" font-size="13" font-weight="400" fill="#566275" xml:space="preserve">Hides event titles and details in popups until you click</text>
+<text x="120" y="948.55" font-family="Barlow" font-size="13" font-weight="400" fill="#566275" xml:space="preserve">the eye.</text>
+<rect x="440" y="905" width="44" height="24" rx="12" fill="#B9C1CF"/>
+<ellipse cx="452" cy="917" rx="9" ry="9" fill="#FFFFFF"/>
+<rect x="520" y="26" width="220" height="36" rx="8" fill="#E9ECF5"/>
+<rect x="523" y="29" width="105.5" height="30" rx="6" fill="#3D4FC4"/>
+<text x="545.94" y="48.9" font-family="Barlow" font-size="14" font-weight="600" fill="#FFFFFF" xml:space="preserve">Reminder</text>
+<text x="653.86" y="48.9" font-family="Barlow" font-size="14" font-weight="500" fill="#0F1B2D" xml:space="preserve">Final alert</text>
+<rect x="520" y="84" width="220" height="214" rx="12" fill="#1F2A40"/>
+<rect x="520" y="278" width="220" height="20" rx="0" fill="#0C111D"/>
+<rect x="680" y="283" width="10" height="10" rx="2" fill="#3D4FC4"/>
+<rect x="534" y="98" width="28" height="28" rx="6" fill="#FFFFFF" opacity="0.16"/>
+<rect x="698" y="98" width="28" height="28" rx="6" fill="#FFFFFF" opacity="0.16"/>
+<rect x="534" y="236" width="28" height="28" rx="6" fill="#FFFFFF" opacity="0.16"/>
+<rect x="698" y="236" width="28" height="28" rx="6" fill="#FFFFFF" opacity="0.16"/>
+<g id="live alert">
+<rect x="531.3" y="98.68" width="197.4" height="164.64" rx="5.04" fill="#FFFFFF"/>
+</g>
+<g id="header">
+<rect x="531.3" y="98.68" width="197.4" height="94.92" rx="0" fill="#3D4FC4"/>
+<rect x="531.3" y="98.68" width="3.36" height="94.92" rx="0" fill="#7A5CD6"/>
+<rect x="534.66" y="98.68" width="0.84" height="94.92" rx="0" fill="#FFFFFF" opacity="0.85"/>
+<rect x="541.8" y="107.08" width="8.4" height="8.4" rx="2.1" fill="#FFFFFF"/>
+<path d="M 544.39 110.02 C 544.75 109.56 545.29 109.27 545.87 109.24 C 546.46 109.2 547.03 109.42 547.45 109.84" fill="none" stroke="#EA4335" stroke-width="1.0464999999999998" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 544.39 112.54 C 544.14 112.22 543.99 111.83 543.96 111.42 C 543.93 111.02 544.02 110.61 544.23 110.26" fill="none" stroke="#FBBC05" stroke-width="1.0464999999999998" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 547.42 112.75 C 547.02 113.14 546.48 113.35 545.93 113.33 C 545.37 113.31 544.85 113.07 544.48 112.65" fill="none" stroke="#34A853" stroke-width="1.0464999999999998" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 548.05 111.28 C 548.05 111.81 547.84 112.32 547.47 112.7" fill="none" stroke="#4285F4" stroke-width="1.0464999999999998" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 546.11 111.28 L 548.05 111.28" fill="none" stroke="#4285F4" stroke-width="0.9554999999999999" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="553.9799999999999" y="113.49" font-family="Barlow" font-size="6.3" font-weight="600" fill="#FFFFFF" xml:space="preserve">Work</text>
+<text x="572.8716" y="113.19" font-family="Barlow" font-size="5.46" font-weight="400" opacity="0.86" fill="#FFFFFF" xml:space="preserve">matteo@example.com</text>
+<text x="541.38" y="148.83" font-family="Barlow Condensed" font-size="35.28" font-weight="700" fill="#FFFFFF" xml:space="preserve">2:45</text>
+<text x="602.4563999999999" y="148.53" font-family="Barlow Condensed" font-size="9.24" font-weight="600" fill="#FFFFFF" xml:space="preserve">PM</text>
+<text x="542.2199999999999" y="168.86" font-family="Barlow" font-size="10.92" font-weight="700" fill="#FFFFFF" xml:space="preserve">Product sync</text>
+<text x="542.2199999999999" y="180.54" font-family="Barlow" font-size="5.88" font-weight="400" opacity="0.92" fill="#FFFFFF" xml:space="preserve">until 4:30 PM, 1h 45m</text>
+<path d="M 685.86 115.98 L 685.86 110.44 M 688.79 116.14 L 689.37 110.62" fill="none" stroke="#FFFFFF" stroke-width="1.2444444444444442" stroke-linecap="round" stroke-linejoin="round" opacity="0.32"/>
+<path d="M 691.69 116.6 L 692.84 111.18 M 694.53 117.36 L 696.24 112.09 M 697.27 118.41 L 699.53 113.35 M 699.89 119.74 L 702.66 114.94 M 702.35 121.34 L 705.61 116.86 M 704.63 123.19 L 708.34 119.07 M 706.71 125.27 L 710.83 121.56 M 708.56 127.55 L 713.04 124.29 M 710.16 130.01 L 714.96 127.24 M 711.49 132.63 L 716.55 130.37 M 712.54 135.37 L 717.81 133.66 M 713.3 138.21 L 718.72 137.06 M 713.76 141.11 L 719.28 140.53 M 713.92 144.04 L 719.46 144.04 M 713.76 146.97 L 719.28 147.55 M 713.3 149.87 L 718.72 151.02 M 712.54 152.71 L 717.81 154.42 M 711.49 155.45 L 716.55 157.71 M 710.16 158.07 L 714.96 160.84 M 708.56 160.53 L 713.04 163.79 M 706.71 162.81 L 710.83 166.52 M 704.63 164.89 L 708.34 169.01 M 702.35 166.74 L 705.61 171.22 M 699.89 168.34 L 702.66 173.14 M 697.27 169.67 L 699.53 174.73 M 694.53 170.72 L 696.24 175.99 M 691.69 171.48 L 692.84 176.91 M 688.79 171.94 L 689.37 177.46 M 685.86 172.1 L 685.86 177.64 M 682.93 171.94 L 682.35 177.46 M 680.03 171.48 L 678.88 176.91 M 677.19 170.72 L 675.48 175.99 M 674.45 169.67 L 672.19 174.73 M 671.83 168.34 L 669.06 173.14 M 669.37 166.74 L 666.11 171.22 M 667.09 164.89 L 663.38 169.01 M 665.01 162.81 L 660.89 166.52 M 663.16 160.53 L 658.68 163.79 M 661.56 158.07 L 656.76 160.84 M 660.23 155.45 L 655.17 157.71 M 659.18 152.71 L 653.91 154.42 M 658.42 149.87 L 652.99 151.02 M 657.96 146.97 L 652.44 147.55 M 657.8 144.04 L 652.26 144.04 M 657.96 141.11 L 652.44 140.53 M 658.42 138.21 L 652.99 137.06 M 659.18 135.37 L 653.91 133.66 M 660.23 132.63 L 655.17 130.37 M 661.56 130.01 L 656.76 127.24 M 663.16 127.55 L 658.68 124.29 M 665.01 125.27 L 660.89 121.56 M 667.09 123.19 L 663.38 119.07 M 669.37 121.34 L 666.11 116.86 M 671.83 119.74 L 669.06 114.94 M 674.45 118.41 L 672.19 113.35 M 677.19 117.36 L 675.48 112.09 M 680.03 116.6 L 678.88 111.18 M 682.93 116.14 L 682.35 110.62" fill="none" stroke="#FFC233" stroke-width="1.2444444444444442" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="674.2428" y="147.23" font-family="Barlow Condensed" font-size="16.8" font-weight="600" fill="#FFFFFF" xml:space="preserve">1:56</text>
+<text x="676.8888" y="155.39" font-family="Barlow" font-size="5.5440000000000005" font-weight="500" fill="#FFFFFF" xml:space="preserve">to start</text>
+</g>
+<g id="join">
+<rect x="541.38" y="198.64" width="177.24" height="20.16" rx="3.36" fill="#0F1B2D"/>
+<path d="M 597.86 206.8 L 602.48 206.8 L 602.48 210.64 L 597.86 210.64 Z M 602.48 208.33 L 604.79 206.99 L 604.79 210.45 L 602.48 209.11 Z" fill="#FFC233"/>
+<text x="609.3065999999999" y="211.22" font-family="Barlow" font-size="7.14" font-weight="600" fill="#FFFFFF" xml:space="preserve">Join Google Meet</text>
+</g>
+<g id="buttons">
+<rect x="541.59" y="224.05" width="51.33" height="16.38" rx="3.15" fill="none" stroke="#B9C1CF" stroke-width="0.42" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="550.7207999999999" y="234.3" font-family="Barlow" font-size="5.88" font-weight="600" fill="#0F1B2D" xml:space="preserve">Snooze 1 min</text>
+<rect x="596.7" y="224.05" width="43.09" height="16.38" rx="3.15" fill="none" stroke="#B9C1CF" stroke-width="0.42" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="605.8331999999999" y="234.3" font-family="Barlow" font-size="5.88" font-weight="600" fill="#0F1B2D" xml:space="preserve">Postpone</text>
+<rect x="643.57" y="224.05" width="32.59" height="16.38" rx="3.15" fill="none" stroke="#B9C1CF" stroke-width="0.42" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="652.7009999999999" y="234.3" font-family="Barlow" font-size="5.88" font-weight="600" fill="#0F1B2D" xml:space="preserve">Close</text>
+<rect x="679.94" y="224.05" width="38.47" height="16.38" rx="3.15" fill="none" stroke="#B9C1CF" stroke-width="0.42" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="689.073" y="234.3" font-family="Barlow" font-size="5.88" font-weight="600" fill="#B42318" xml:space="preserve">Dismiss</text>
+</g>
+<g id="live alert">
+<rect x="531.8" y="99.18" width="196.4" height="163.64" rx="4.54" fill="none" stroke="#C9D0DC" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="547.21" y="320.55" font-family="Barlow" font-size="13" font-weight="400" fill="#566275" xml:space="preserve">Click a spot to place the alert.</text>
+<text x="520" y="352.25" font-family="Barlow" font-size="15" font-weight="600" fill="#0F1B2D" xml:space="preserve">Popup size</text>
+<rect x="520" y="362" width="220" height="36" rx="8" fill="#E9ECF5"/>
+<rect x="523" y="365" width="69.33" height="30" rx="6" fill="#3D4FC4"/>
+<text x="535.33" y="384.9" font-family="Barlow" font-size="14" font-weight="600" fill="#FFFFFF" xml:space="preserve">Normal</text>
+<text x="612.24" y="384.9" font-family="Barlow" font-size="14" font-weight="500" fill="#0F1B2D" xml:space="preserve">Large</text>
+<text x="686.5" y="384.9" font-family="Barlow" font-size="14" font-weight="500" fill="#0F1B2D" xml:space="preserve">Huge</text>
+<rect x="520" y="414" width="220" height="40" rx="8" fill="#3D4FC4"/>
+<path d="M 552.98 428.75 L 566.48 428.75 L 566.48 437 L 552.98 437 Z M 559.73 437 L 559.73 440 M 556.73 440 L 562.73 440" fill="none" stroke="#FFFFFF" stroke-width="1.4249999999999998" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="576.73" y="438.9" font-family="Barlow" font-size="14" font-weight="600" fill="#FFFFFF" xml:space="preserve">Show it on my screen</text>
+<rect x="488" y="128" width="5" height="220" rx="2.5" fill="#B9C1CF"/>
+</g></svg>

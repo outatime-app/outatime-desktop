@@ -7,3 +7,10 @@ installer/Output/
 
 # Spoken clips (tools/make-voices.py, assets/voice)
 tools/.voices/
+
+# Local Penpot secrets (design/penpot)
+/design/penpot/.env
+
+# Scratch output of the redesign boards (design/redesign/tool)
+/design/redesign/tool/out/
+/design/redesign/*.penpot

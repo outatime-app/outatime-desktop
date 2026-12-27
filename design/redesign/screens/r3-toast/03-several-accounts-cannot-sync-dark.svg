@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="380" height="150" viewBox="0 0 380 150"><clipPath id="clip"><rect width="380" height="150" rx="12"/></clipPath><g clip-path="url(#clip)"><rect width="380" height="150" fill="#1B2437"/>
+<rect x="0" y="0" width="52" height="150" rx="0" fill="#C24E00"/>
+<path d="M 26 31 L 37.25 50.38 L 14.75 50.38 Z M 26 38.5 L 26 43.5 M 26 47 L 26 47.13" fill="none" stroke="#FFFFFF" stroke-width="2.375" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 353 17 L 363 27 M 363 17 L 353 27" fill="none" stroke="#9AA5B8" stroke-width="1.5833333333333333" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="68" y="33.6" font-family="Barlow" font-size="16" font-weight="700" fill="#EEF1F7" xml:space="preserve">3 accounts can’t sync</text>
+<text x="68" y="56.55" font-family="Barlow" font-size="13" font-weight="400" fill="#9AA5B8" xml:space="preserve">matteo@example.com, team@example.org, Team</text>
+<text x="68" y="74.55" font-family="Barlow" font-size="13" font-weight="400" fill="#9AA5B8" xml:space="preserve">Rome</text>
+<rect x="68" y="102" width="86.36" height="34" rx="8" fill="#3D4FC4"/>
+<text x="80" y="123.9" font-family="Barlow" font-size="14" font-weight="600" fill="#FFFFFF" xml:space="preserve">Retry now</text>
+<text x="166.36" y="123.55" font-family="Barlow" font-size="13" font-weight="600" fill="#EEF1F7" xml:space="preserve">Open settings</text>
+<rect x="52" y="146" width="328" height="4" rx="0" fill="#2E384C"/>
+<rect x="52" y="146" width="196.8" height="4" rx="0" fill="#FFC233"/>
+<rect x="0.5" y="0.5" width="379" height="149" rx="11.5" fill="none" stroke="#2E384C" stroke-width="1"/></g></svg>
