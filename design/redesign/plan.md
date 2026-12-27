@@ -24,8 +24,8 @@ Demo names, dates and times on the boards are examples. Do not hard-code them.
 
 ## 2. Before starting
 
-1. The branch `outlook-calendars` must be merged in `main` first: the design uses its `provider`, `source`, `account-id` and
-   `kind`. If it is not merged, stop and ask the user.
+1. Done: `outlook-calendars` is in `main` (6a0e6c6) and in `redesign/ui`. The design uses its `provider`, `source`, `account-id` and
+   `kind`.
 2. Update `redesign/ui` from `main`. Note the commit as `BASE`: `check-interface.sh BASE` compares against it.
 3. Build and run `cargo test` and `cargo clippy --all-targets -- -D warnings` on `BASE`. Both must pass before any change.
 4. Barlow and Barlow Condensed (Google Fonts, SIL OFL) are needed as TTF files. The user has agreed to add them. Take them from the `google/fonts` repository (`ofl/barlow`, `ofl/barlowcondensed`) and check that they open as fonts.
