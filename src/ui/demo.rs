@@ -51,6 +51,7 @@ fn ev(e: Ev) -> EventItem {
         duration: e.duration.into(),
         title: e.title.into(),
         calendar: e.calendar.into(),
+        source: ["google", "microsoft", "ics"][e.tone % 3].into(),
         tone: pal(e.tone),
         link: e.link.into(),
         live: false,
@@ -103,9 +104,9 @@ pub fn events_for(day: usize) -> Vec<EventItem> {
 }
 
 pub fn accounts() -> Vec<AccountItem> {
-    let acc = |id: i32, email: &str| AccountItem { id, email: email.into(), provider: "Google".into(), kind: "google".into(), status: "Connected".into(), needs_reauth: false, failing: false, calendars: "2 of 3 calendars on".into() };
+    let acc = |id: i32, email: &str, kind: &str| AccountItem { id, email: email.into(), provider: if kind == "google" { "Google" } else { "Microsoft" }.into(), kind: kind.into(), status: "Connected".into(), needs_reauth: false, failing: false, calendars: "2 of 3 calendars on".into() };
     let ics = AccountItem { id: 3, email: "Team Rome".into(), provider: "ICS".into(), kind: "ics".into(), status: "Connected".into(), needs_reauth: false, failing: false, calendars: "1 of 1 calendars on".into() };
-    vec![acc(1, "matteo@example.com"), acc(2, "team@example.org"), ics]
+    vec![acc(1, "matteo@example.com", "google"), acc(2, "team@example.org", "microsoft"), ics]
 }
 
 pub struct DemoSource;
@@ -160,6 +161,7 @@ pub fn calendars() -> Vec<CalendarItem> {
         id: 0,
         name: name.into(),
         account: account.into(),
+        account_id: if account == "matteo@example.com" { 1 } else if account == "team@example.org" { 2 } else { 3 },
         tone: pal(tone),
         hex: "".into(),
         enabled,

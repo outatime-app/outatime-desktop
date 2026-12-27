@@ -259,6 +259,7 @@ fn to_item(e: &StoredEvent, now: i64, today: bool) -> (EventItem, Urls) {
         duration: if ev.all_day { "".into() } else { fmt_span(ev.end - ev.start).into() },
         title: ev.title.clone().into(),
         calendar: e.calendar_name.clone().into(),
+        source: e.provider.clone().into(),
         tone: color_from_hex(&e.calendar_color),
         link: ev.links.first().map(|l| l.kind.clone()).unwrap_or_default().into(),
         live: today && !ev.all_day && ev.start <= now && now < ev.end,
@@ -370,7 +371,7 @@ pub fn refresh_settings(settings: &SettingsWindow, store: &Mutex<Store>) {
                 needs_reauth: health == Health::Reauth,
                 failing: health == Health::Failing,
                 calendars: {
-                    let mine: Vec<_> = calendars.iter().filter(|c| c.account_email == a.title()).collect();
+                    let mine: Vec<_> = calendars.iter().filter(|c| c.account_id == a.id).collect();
                     t!("{} of {} calendars on", mine.iter().filter(|c| c.enabled).count(), mine.len()).into()
                 },
             }
@@ -382,6 +383,7 @@ pub fn refresh_settings(settings: &SettingsWindow, store: &Mutex<Store>) {
             id: c.id as i32,
             name: c.name.clone().into(),
             account: c.account_email.clone().into(),
+            account_id: c.account_id as i32,
             tone: color_from_hex(c.color()),
             hex: c.color().into(),
             enabled: c.enabled,
@@ -458,6 +460,10 @@ pub fn attach_settings(settings: &SettingsWindow, service: Rc<Service>) {
     {
         let svc = service.clone();
         settings.on_add_account(move || svc.send(Cmd::AddAccount(ProviderKind::Google, ConnectInput::Interactive)));
+    }
+    {
+        let svc = service.clone();
+        settings.on_add_microsoft(move || svc.send(Cmd::AddAccount(ProviderKind::Microsoft, ConnectInput::Interactive)));
     }
     {
         let svc = service.clone();
@@ -646,6 +652,7 @@ mod tests {
             calendar_name: "Work".into(),
             calendar_color: "#5b6bb5".into(),
             account_email: "me@x.com".into(),
+            provider: "google".into(),
             calendar_leads: None,
         }
     }

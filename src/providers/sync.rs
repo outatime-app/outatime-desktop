@@ -340,7 +340,7 @@ impl Worker {
             }
             // A sync the user asked for shows its own result; the notice is for the background ones.
             if only.is_none() && self.fails.failed(acc.id, reauth) {
-                (self.notify)(Note::SyncFailed { id: acc.id, title: acc.title().to_string(), reason: err.to_string(), reauth });
+                (self.notify)(Note::SyncFailed { id: acc.id, title: format!("{} ({})", acc.title(), acc.kind().map_or("?", ProviderKind::display_name)), reason: err.to_string(), reauth });
             }
         }
         let _ = self.store.lock_recover().prune(now() - PAST_SECS);

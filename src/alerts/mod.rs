@@ -487,7 +487,7 @@ impl Alerts {
             links: vec![MeetingLink { kind: "Meet".into(), url: String::new(), code: None }],
             ..EventRec::default()
         };
-        let e = StoredEvent { event, calendar_id: TEST_CALENDAR, calendar_name: crate::t!("Sample calendar"), calendar_color: "#5b6bb5".into(), account_email: "OUTATIME".into(), calendar_leads: None };
+        let e = StoredEvent { event, calendar_id: TEST_CALENDAR, calendar_name: crate::t!("Sample calendar"), calendar_color: "#5b6bb5".into(), account_email: "OUTATIME".into(), provider: String::new(), calendar_leads: None };
         // A test shown before replaces the old one, so a changed setting shows up.
         if self.current.borrow().as_ref().is_some_and(|c| c.calendar_id == TEST_CALENDAR) {
             self.advance();
@@ -592,6 +592,7 @@ impl Alerts {
         p.set_calendar_tone(crate::ui::live::color_from_hex(&e.calendar_color));
         p.set_calendar(e.calendar_name.clone().into());
         p.set_account(e.account_email.clone().into());
+        p.set_provider(e.provider.clone().into());
         p.set_has_link(!e.event.links.is_empty());
         p.set_link_kind(e.event.links.first().map(|l| l.kind.clone()).unwrap_or_default().into());
         p.set_link_label(e.event.links.first().map(|l| crate::platform::links::button_label(&l.kind)).unwrap_or_default().into());
@@ -927,6 +928,7 @@ mod tests {
             calendar_name: "Work".into(),
             calendar_color: "#336699".into(),
             account_email: "a@example.com".into(),
+            provider: "google".into(),
             calendar_leads,
         }
     }

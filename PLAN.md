@@ -47,15 +47,16 @@ Se in futuro serve: chiave `iCalUID` + inizio istanza; si tiene la copia del cal
 - Suoni selezionabili per preavviso, volume, test dal settings.
 - Mute per singolo evento e per intera serie.
 - Nel popup: partecipanti, luogo, calendario di origine.
-- Futuri (fuori MVP): annuncio vocale, riepilogo giornaliero, provider Outlook.
+- Futuri (fuori MVP): annuncio vocale, riepilogo giornaliero.
 
 ## Decisioni prese
 
 - Nome: Outatime, slug `outatime-desktop` (da verificare su GitHub e crates.io). Dominio `outatime.app`.
 - Linguaggio: Rust. UI: **Slint** (pura Rust, niente webview).
 - UI inglese, stringhe con `@tr()` dall'inizio per multilingua futura.
-- Provider astratti dietro trait `CalendarProvider`: Google ora, Outlook/altri in futuro. Modello eventi interno unico.
+- Provider astratti dietro trait `CalendarProvider`: Google, Microsoft (Graph) e ICS; altri in futuro. Modello eventi interno unico.
 - Token OAuth in Windows Credential Manager (`keyring`). Cache eventi e stato alert in SQLite.
+- OAuth Microsoft: client pubblico (nessun secret, client id in `src/providers/microsoft.rs`), app registrata su Entra con redirect `http://127.0.0.1`, account personali e aziendali, scope `Calendars.Read User.Read offline_access`. App non verificata (account personale): alcuni tenant aziendali possono richiedere l'approvazione dell'amministratore.
 - OAuth Google: installed-app, loopback + PKCE, scope sola lettura. Fare attenzione alla scadenza refresh token in modalità "Testing" (vedi rischi).
 - Installer: Inno Setup, build automatica in CI.
 
