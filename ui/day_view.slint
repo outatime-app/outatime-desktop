@@ -183,7 +183,7 @@ export component NextBlock inherits Rectangle {
         visible: !root.masked;
         x: start.x + start.width + 9px * root.k;
         cy: 55px * root.k;
-        text: root.ev.end == "" ? root.ev.suffix : "– " + root.ev.end;
+        text: root.ev.suffix + (root.ev.end == "" ? "" : (root.ev.suffix == "" ? "– " : " – ") + root.ev.end);
         color: #ffffff;
         font-family: "Barlow Condensed";
         font-size: 18px * root.k;
