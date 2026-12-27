@@ -13,6 +13,7 @@ others: **only the look and the listed changes are new. Everything the app does 
 | `compare.py` | Draws reference and app side by side in `shots/compare/` |
 | `check-interface.sh` | Fails when a property, a callback or a Rust call that existed before is gone |
 | `assets/` | New icon (PNG, ICO, SVG) and the 40 tray PNGs. Not used by the app until phase 6 |
+| `site/` | Draft of the new website, with its preview (section 9.2) |
 | `tool/` | Generator of the references: `node render.mjs`. Only needed to change the design |
 
 The same boards are in the local Penpot file "OUTATIME redesign definitivo". Its texts are outlines, because Penpot
@@ -27,7 +28,8 @@ Demo names, dates and times on the boards are examples. Do not hard-code them.
    `kind`. If it is not merged, stop and ask the user.
 2. Update `redesign/ui` from `main`. Note the commit as `BASE`: `check-interface.sh BASE` compares against it.
 3. Build and run `cargo test` and `cargo clippy --all-targets -- -D warnings` on `BASE`. Both must pass before any change.
-4. Barlow and Barlow Condensed (Google Fonts, SIL OFL) are needed as TTF files. **Ask the user before downloading them.**
+4. Barlow and Barlow Condensed (Google Fonts, SIL OFL) are needed as TTF files. The user has agreed to add them. Take them from the `google/fonts` repository (`ofl/barlow`, `ofl/barlowcondensed`) and check that they open as fonts.
+   The licence allows shipping them inside the app and on the website; it asks to keep the copyright and licence text with them. Add `assets/fonts/OFL-Barlow.txt`, like `OFL-RacingSansOne.txt`, and handle it wherever that file is handled. Do not modify the files.
 5. Do not commit, push, open a pull request or change the version without the user's OK.
 6. Leave the `PLAN.md` in the repository root alone: it is another document.
 7. The boards and this plan do not describe every property of the app. Whatever exists and is not mentioned here
@@ -253,7 +255,8 @@ The global "Sync now" shown in earlier sketches is not part of the design.
 - Tray menu and hover card: section 9.1.
 - Title bar: `frame_theme::colors` in `src/platform/mod.rs`: `#3D4FC4` with white text and border in light, `#0C111D`, `#EEF1F7`, `#2E384C` in dark. The function `rgb` already converts to COLORREF.
 - `src/providers/auth_page.html`: new colours and logo, all its states, light and dark, no external requests.
-- Later, as a separate change and only if the user asks: website, README pictures, installer.
+- README and website: section 9.2.
+- Installer: any picture or icon it shows, with the new logo.
 
 ### 9.1 Tray menu and hover card
 
@@ -284,6 +287,27 @@ Check the setting each time the pointer enters the icon or a click arrives, so n
 **Memory.** Create each window at its first use and hide it afterwards; measure the memory before and after.
 
 If the menu or the card flickers, steals the focus or appears in the wrong place after three attempts, stop, keep the native one and tell the user.
+
+### 9.2 README and website
+
+Last, when the app is finished: the pictures must come from the real app, not from the boards.
+
+**Pictures**, in `docs/images/`, each in light and dark (`<name>-light.png`, `<name>-dark.png`): `popup-reminder`, `popup-soon`, `popup-final`, `popup-started`, `popover`, `settings-calendars`, `settings-alerts`.
+Take them from the preview with demo data, as `compare.py` does, but with `SLINT_SCALE_FACTOR=2`, so they are sharp on dense screens. Never use a real calendar or address. The tags are in `states.tsv`, on the rows of the boards named in `shots` in `site/preview.mjs`.
+Also `tray-<state>.png`, 32 px, made by `site/tray.py`. Delete the old pictures once nothing names them.
+
+**README.** New logo at the top; pictures with `<picture>` and `prefers-color-scheme`, at half their pixel size; the tray line says "`2h`, `45`, `<1`"; add the tray menu and hover card if a line fits. In "License", add Barlow (SIL OFL). Read the whole file again: every sentence must be true for the new app.
+
+**Website** (outatime.matteocarrano.it). The draft is ready in `design/redesign/site`, and `screens/r7-site` shows it, wide and on a phone.
+
+- Copy `home.html`, `layout.html` and `style.css` to `site/`. In `tools/build-site.mjs`, replace the copy lines, from `RacingSansOne` to the end of the pictures loop, with `site/build-site-copies.mjs.txt` of the draft. Copy `mark-on-blue.svg` to `assets/svg/`, and add `assets/svg/**` to the paths of `.github/workflows/pages.yml`.
+- Compare the draft with `site/` on `BASE` first: if the texts there have changed since, bring the changes over. Keep the link to the privacy policy on the home page and what it says about read-only access.
+- Set `width` and `height` of the pictures to half their pixel size, and check the texts against the real app.
+- The dial counts the minutes to the next full hour and the page turns orange in the last one. It is decoration (`aria-hidden`), and without JavaScript it stays still.
+- No requests to other sites: fonts and pictures come from the page itself. The privacy page keeps coming from `PRIVACY.md`.
+- Preview: `node design/redesign/site/preview.mjs`, serve `design/redesign/tool/out/site`, then `node design/redesign/site/shots.mjs <address>`. It also reports pictures that do not load and pages wider than the window, at 320, 390 and 1280 px.
+
+**Merging to `main` publishes the website at once.** Merge this part together with the release that has the new look, not before, and only with the user's OK.
 
 ## 10. New data and texts
 
@@ -331,6 +355,7 @@ Do one phase at a time. At the end of each, run the loop in section 12 on the bo
 | 6b | Tray menu and hover card (section 9.1), with the native fallback. Add `--view traymenu` and `--view traycard` to the preview | `r5` 04, 06 |
 | 7 | Translations, then everything again in five languages | all |
 | 8 | Final check with the real app | all |
+| 9 | README and website (section 9.2), after the user has approved phase 8 | `r7-site` |
 
 ## 12. The check loop
 
@@ -371,6 +396,7 @@ Accept only these differences: antialiasing, up to 2 px of position from text me
 - [ ] Every row of section 13 is ticked, tried in the running app.
 - [ ] Reduce animations: no movement anywhere. Keyboard only: every control can be reached and has a visible focus ring.
 - [ ] Clippy and all tests pass; coverage is at least 45 % (`cargo llvm-cov --summary-only --fail-under-lines 45`).
+- [ ] README and website show the new app, in light and dark, with no broken picture and no old one left in `docs/images`.
 - [ ] No colour of the old palette is left: search `ui/` and `src/` for `1a1917`, `fbfaf7` (except the tray text), `d95f06`, `ff8a3c`, `efece4`.
 - [ ] Idle CPU and memory are not clearly higher than on `BASE`: compare with the popover closed, and with a popup open for one minute.
 
