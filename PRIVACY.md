@@ -36,6 +36,18 @@ All data stays on your computer.
   check sends no personal data and can be turned off in Settings, Info.
 - A link to a donation page can open in your browser, only when you click it.
 
+## Sharing, transfer and disclosure of Google user data
+
+Outatime does not share, transfer, sell or disclose Google user data to anyone: not to the
+developer, and not to any third party. Google user data (your email address, your calendar list
+and your events) goes from Google directly to your computer and stays there.
+
+- The other services the app contacts (Microsoft, the servers of the ICS calendars you add, and
+  GitHub for updates) never receive Google user data from the app.
+- When you choose to join a meeting or open an event, its link opens in your default browser. The
+  site behind that link (for example Google Meet or Zoom) then receives the address you opened, as
+  with any link.
+
 ## Security
 
 - All communication with Google's and Microsoft's APIs and with the update server uses HTTPS (TLS), so data is
@@ -71,4 +83,4 @@ including the Limited Use requirements.
 
 Questions about this policy: open an issue in the project's GitHub repository.
 
-_Last updated: 26 December 2026._
+_Last updated: 28 December 2026._
