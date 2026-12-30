@@ -448,6 +448,8 @@ component LookCard inherits Rectangle {
 }
 
 export component LookPreview inherits Rectangle {
+    // "Show time remaining on tray icon": without it the icon is the logo.
+    in property <bool> countdown;
     callback theme-changed(int);
     property <length> w: (root.width - 12px) / 2;
     height: tray-text.y + tray-text.preferred-height;
@@ -462,7 +464,8 @@ export component LookPreview inherits Rectangle {
         height: 64px;
         border-radius: 10px;
         background: Theme.dark ? #070a12 : #1f2a40;
-        for picture[i] in Sample.tray : Image { x: 20px * min(1, root.width / 324px) + i * (62px * root.width / 324px); y: 16px; width: 32px; height: 32px; source: picture; image-rendering: pixelated; }
+        if !root.countdown : Image { x: 20px * min(1, root.width / 324px); y: 16px; width: 32px; height: 32px; source: @image-url("../assets/tray/idle_32.png"); image-rendering: pixelated; }
+        for picture[i] in root.countdown ? Sample.tray : [] : Image { x: 20px * min(1, root.width / 324px) + i * (62px * root.width / 324px); y: 16px; width: 32px; height: 32px; source: picture; image-rendering: pixelated; }
     }
     tray-text := Para {
         x: 0;
@@ -470,7 +473,7 @@ export component LookPreview inherits Rectangle {
         width: parent.width;
         height: self.preferred-height;
         leading: 18px;
-        text: @tr("A number alone is minutes. Blue when there is time, yellow in the last 10 minutes, orange in the last 2.");
+        text: root.countdown ? @tr("A number alone is minutes. Blue when there is time, yellow in the last 10 minutes, orange in the last 2.") : @tr("The logo, or a symbol when alerts are muted or during quiet hours.");
     }
 }
 
