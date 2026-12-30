@@ -1008,11 +1008,14 @@ export component SettingsWindow inherits Window {
     in property <[NoteLine]> note-lines;
 
     // The three parts: the rail (96 px), the column of settings and the preview. The column and the
-    // preview grow with the window up to a point; in the smallest one the preview gives way.
+    // preview grow with the window; from 1240 px only the column does, up to a point. The preview stays
+    // in the middle of the space at the right of the column, and gives way in the smallest window.
     property <float> more: Math.clamp((root.width - 880px) / 360px, 0, 1);
     property <float> less: Math.clamp((880px - root.width) / 120px, 0, 1);
-    property <length> cw: 364px + 96px * root.more;
-    property <length> vx: 532px + 158px * root.more - 12px * root.less;
+    property <float> wide: Math.clamp((root.width - 1240px) / 680px, 0, 1);
+    property <length> cw: 364px + 96px * root.more + 180px * root.wide;
+    property <length> column-w: root.cw + 48px - 12px * root.less;
+    property <length> vx: 96px + root.column-w + (root.width - 96px - root.column-w - root.vw) / 2;
     property <length> vw: 324px + 156px * root.more - 104px * root.less;
     property <[string]> sounds: [@tr("Chirp"), @tr("Chime"), @tr("Pulse"), @tr("Bell"), @tr("Marimba"), @tr("Harp"), @tr("Alarm"), @tr("Sonar"), @tr("Soft")];
     property <[string]> day-names: [@tr("Mon"), @tr("Tue"), @tr("Wed"), @tr("Thu"), @tr("Fri"), @tr("Sat"), @tr("Sun")];
@@ -1057,7 +1060,7 @@ export component SettingsWindow inherits Window {
         // The column: title, search (drawn last, over everything) and the page, which scrolls.
         column := Rectangle {
             x: 96px;
-            width: root.vx - 120px;
+            width: root.column-w;
             background: Theme.column;
             RowGlow { label: root.page-names[root.page]; pinned: true; x: 14px; y: 20px; width: root.cw + 20px; height: 44px; }
             Tx { x: 24px; cy: 42px; width: root.cw - (root.saved-shown ? saved.width + 8px : 0px); text: root.page-names[root.page]; font-size: 34px; font-weight: 700; overflow: elide; }
@@ -1339,7 +1342,7 @@ export component SettingsWindow inherits Window {
                 room: root.height - 120px;
             }
             if root.page == 4 : KeysPreview { y: 0; snooze-minutes: root.snooze-minutes; }
-            if root.page == 5 : LookPreview { y: 0; theme-changed(i) => { Theme.mode = i; root.theme-changed(i); root.saved-shown = true; } }
+            if root.page == 5 : LookPreview { y: 0; countdown: root.tray-countdown; theme-changed(i) => { Theme.mode = i; root.theme-changed(i); root.saved-shown = true; } }
             if root.page == 6 : InfoPreview { y: 0; notes: root.note-lines; status: root.update-status; room: root.height - 120px; }
         }
 

@@ -84,6 +84,9 @@ msgstr "Firmadas y comprobadas antes de instalar"
 msgid "The final alert is off."
 msgstr "La alerta final está desactivada."
 
+msgid "The logo, or a symbol when alerts are muted or during quiet hours."
+msgstr "El logotipo, o un símbolo cuando las alertas están silenciadas o durante las horas de silencio."
+
 msgid "Theme"
 msgstr "Tema"
 
