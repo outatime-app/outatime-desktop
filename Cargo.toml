@@ -13,7 +13,7 @@ toml = "1.2.3"
 dirs = "7.0.0"
 tracing = "0.1.44"
 tracing-appender = "0.2.5"
-tray-icon = "0.28.0"
+tray-icon = "0.29.0"
 auto-launch = "0.6.1"
 single-instance = "0.3.3"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter", "fmt"] }
